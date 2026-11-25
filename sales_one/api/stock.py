@@ -1,0 +1,31 @@
+"""Stock API for the Sales One app. The work is in sales_one/stock.py."""
+
+import frappe
+
+from sales_one import attendance, stock
+
+
+@frappe.whitelist(methods=["GET"])
+def search_items(text: str, start: int = 0) -> dict:
+	_require_stock_access()
+	return stock.search(text, max(int(start), 0))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_item_stock(item_code: str) -> dict:
+	_require_stock_access()
+	return stock.item_stock(item_code)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_batches(item_code: str, warehouse: str) -> dict:
+	_require_stock_access()
+	frappe.has_permission("Warehouse", "read", doc=warehouse, throw=True)
+	return stock.batches(item_code, warehouse)
+
+
+def _require_stock_access():
+	"""Items and stock levels: ERPNext gives both to Sales User and Sales Manager."""
+	attendance.require_started_day()
+	for doctype in ("Item", "Bin"):
+		frappe.has_permission(doctype, "read", throw=True)

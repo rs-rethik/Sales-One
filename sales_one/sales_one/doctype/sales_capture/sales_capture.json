@@ -1,0 +1,306 @@
+{
+ "actions": [],
+ "creation": "2026-11-20 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "links": [],
+ "modified": "2026-11-20 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "owner": "Administrator",
+ "sort_field": "time",
+ "sort_order": "DESC",
+ "states": [],
+ "name": "Sales Capture",
+ "autoname": "hash",
+ "in_create": 1,
+ "track_changes": 0,
+ "description": "One in-person meeting captured in Sales One: a walk-in, field visit, event stall or meeting, and what it created in the CRM.",
+ "title_field": "contact_name",
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Sales Person",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "time",
+   "fieldtype": "Datetime",
+   "label": "Time",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_who",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "place_type",
+   "fieldtype": "Select",
+   "label": "Where",
+   "options": "Walk-in\nField Visit\nEvent\nMeeting",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "place",
+   "fieldtype": "Data",
+   "label": "Location",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sales_event",
+   "fieldtype": "Link",
+   "label": "Event",
+   "options": "Sales Event",
+   "read_only": 1
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "7",
+   "read_only": 1
+  },
+  {
+   "fieldname": "person_section",
+   "fieldtype": "Section Break",
+   "label": "Person"
+  },
+  {
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "label": "Mobile",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "contact_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Designation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_person",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company_name",
+   "fieldtype": "Data",
+   "label": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Data",
+   "label": "GSTIN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "card_photo",
+   "fieldtype": "Attach Image",
+   "label": "Business Card",
+   "read_only": 1
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Products"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Products",
+   "options": "Sales Capture Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "close_section",
+   "fieldtype": "Section Break",
+   "label": "Close"
+  },
+  {
+   "fieldname": "temperature",
+   "fieldtype": "Select",
+   "label": "Temperature",
+   "options": "Hot\nWarm\nCold",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_close",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "next_action",
+   "fieldtype": "Select",
+   "label": "Next Action",
+   "options": "Call\nMail\nVisit",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_action_date",
+   "fieldtype": "Date",
+   "label": "Next Action Date",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_section",
+   "fieldtype": "Section Break",
+   "label": "Created in the CRM"
+  },
+  {
+   "fieldname": "lead",
+   "fieldtype": "Link",
+   "label": "Lead",
+   "options": "CRM Lead",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "deal",
+   "fieldtype": "Link",
+   "label": "Deal",
+   "options": "CRM Deal",
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_result",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "matched_by",
+   "fieldtype": "Data",
+   "label": "Matched By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tasks",
+   "fieldtype": "Small Text",
+   "label": "Tasks",
+   "description": "CRM Task numbers created by this capture.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID",
+   "unique": 1,
+   "description": "Set by the phone, so a retried save is stored once.",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "export": 1,
+   "report": 1,
+   "print": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Sales One Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "if_owner": 1,
+   "role": "Sales One User"
+  }
+ ],
+ "field_order": [
+  "user",
+  "time",
+  "column_break_who",
+  "place_type",
+  "place",
+  "sales_event",
+  "latitude",
+  "longitude",
+  "person_section",
+  "mobile_no",
+  "contact_name",
+  "designation",
+  "email",
+  "column_break_person",
+  "company_name",
+  "city",
+  "gstin",
+  "address",
+  "card_photo",
+  "items_section",
+  "items",
+  "close_section",
+  "temperature",
+  "notes",
+  "column_break_close",
+  "next_action",
+  "next_action_date",
+  "result_section",
+  "lead",
+  "deal",
+  "column_break_result",
+  "matched_by",
+  "tasks",
+  "client_id"
+ ]
+}

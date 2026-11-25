@@ -1,0 +1,26 @@
+<template>
+	<FrappeUIProvider>
+		<div class="safe-x app-canvas flex h-full w-full flex-col overflow-hidden">
+			<AppLayout v-if="route.meta.shell && boot.can_use">
+				<router-view :key="route.fullPath" />
+			</AppLayout>
+			<template v-else-if="route.meta.shell">
+				<!-- signed in without the Sales One role: Today explains, the header keeps Log out -->
+				<AppHeader :show-search="false" />
+				<router-view />
+			</template>
+			<router-view v-else />
+		</div>
+	</FrappeUIProvider>
+</template>
+
+<script setup>
+import { FrappeUIProvider, useTheme } from "frappe-ui";
+import { useRoute } from "vue-router";
+import AppHeader from "@/components/AppHeader.vue";
+import AppLayout from "@/components/AppLayout.vue";
+import { boot } from "@/boot";
+
+useTheme(); // applies the saved light/dark choice (shared with Pranera Connect and the CRM)
+const route = useRoute();
+</script>

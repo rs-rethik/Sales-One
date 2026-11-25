@@ -1,0 +1,154 @@
+"""Stock for sales people: find an item, see how much is in each warehouse and in which batches.
+
+ERPNext holds the stock; this module only reads it. Every enabled stock item and every warehouse is
+shown (the user's choice). Two numbers per warehouse:
+- in stock: the physical quantity (Bin.actual_qty);
+- available: in stock minus what submitted Sales Orders still hold (Bin.reserved_qty), never below 0.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import flt
+
+PAGE = 20
+MAX_BATCHES = 50
+# Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
+QTY_PRECISION = 3
+ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no"]
+
+
+def search(text: str, start: int = 0) -> dict:
+	"""Stock items whose code or name matches the text, with their totals over all warehouses."""
+	pattern = _like_pattern(text)
+	if not pattern:
+		return {"rows": [], "more": False}
+	rows = frappe.get_list(
+		"Item",
+		filters={"disabled": 0, "is_stock_item": 1, "has_variants": 0},
+		or_filters={"item_code": ["like", pattern], "item_name": ["like", pattern]},
+		fields=ITEM_FIELDS,
+		order_by="item_name asc",
+		start=start,
+		limit_page_length=PAGE + 1,
+	)
+	more = len(rows) > PAGE
+	rows = rows[:PAGE]
+	totals = _totals([row.name for row in rows])
+	rates = selling_rates([row.name for row in rows])
+	for row in rows:
+		row.update(totals.get(row.name) or _quantities(0, 0))
+		row.rate = rates.get(row.name)
+	return {"rows": rows, "more": more}
+
+
+def selling_rates(item_codes: list[str]) -> dict:
+	"""{item: rate} from the default selling price list. Sales User can't open Item Price, but
+	ERPNext's own quotation form fills in this rate for anyone who may make a quotation, so the same
+	people get it here."""
+	if not item_codes:
+		return {}
+	if not (frappe.has_permission("Quotation", "create") or frappe.has_permission("Item Price", "read")):
+		return {}
+	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+	return {
+		row.item_code: row.price_list_rate
+		for row in frappe.get_all(
+			"Item Price",
+			filters={"price_list": price_list, "item_code": ["in", item_codes], "selling": 1},
+			fields=["item_code", "price_list_rate"],
+			order_by="valid_from asc",
+		)
+	}
+
+
+def item_stock(item_code: str) -> dict:
+	"""One item and its stock in every warehouse that has some, most first."""
+	item = _item(item_code)
+	bins = _bins([item_code])
+	warehouses = [
+		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **_quantities(b.actual, b.reserved)}
+		for b in bins
+		if _has_stock(b.actual, b.reserved)
+	]
+	warehouses.sort(key=lambda w: (-w["available"], -w["in_stock"], w["warehouse_name"] or ""))
+	total = _quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
+	return {**item, **total, "warehouses": warehouses}
+
+
+def batches(item_code: str, warehouse: str) -> dict:
+	"""The batches of the item in the warehouse that hold stock, most first."""
+	item = _item(item_code)
+	if not item.has_batch_no:
+		frappe.throw(_("Item {0} isn't kept in batches.").format(item_code))
+	from erpnext.stock.doctype.batch.batch import get_batch_qty
+
+	# Batch read is not given to sales roles; the caller may read stock levels (checked in the API),
+	# and only batch numbers and quantities leave this function.
+	qty = {}
+	for row in get_batch_qty(item_code=item_code, warehouse=warehouse) or []:
+		qty[row.get("batch_no")] = qty.get(row.get("batch_no"), 0) + flt(row.get("qty"))
+	rows = [
+		{"batch_no": batch_no, "qty": flt(value, QTY_PRECISION)}
+		for batch_no, value in qty.items()
+		if batch_no and flt(value, QTY_PRECISION) > 0
+	]
+	rows.sort(key=lambda r: (-r["qty"], r["batch_no"]))
+	return {"rows": rows[:MAX_BATCHES], "total": len(rows), "stock_uom": item.stock_uom}
+
+
+def _item(item_code: str) -> frappe._dict:
+	rows = frappe.get_list(
+		"Item", filters={"name": item_code, "is_stock_item": 1}, fields=ITEM_FIELDS, limit_page_length=1
+	)
+	if not rows:
+		frappe.throw(_("Stock item {0} wasn't found, or you can't see it.").format(item_code))
+	return rows[0]
+
+
+def _totals(item_codes: list[str]) -> dict:
+	sums = {}
+	for b in _bins(item_codes):
+		actual, reserved = sums.get(b.item_code, (0, 0))
+		sums[b.item_code] = (actual + b.actual, reserved + b.reserved)
+	return {code: _quantities(*values) for code, values in sums.items()}
+
+
+def _bins(item_codes: list[str]) -> list[frappe._dict]:
+	"""Stock per item and warehouse, one query. Callers check Bin read permission first."""
+	if not item_codes:
+		return []
+	stock_bin = frappe.qb.DocType("Bin")
+	warehouse = frappe.qb.DocType("Warehouse")
+	return (
+		frappe.qb.from_(stock_bin)
+		.left_join(warehouse)
+		.on(warehouse.name == stock_bin.warehouse)
+		.select(
+			stock_bin.item_code,
+			stock_bin.warehouse,
+			warehouse.warehouse_name,
+			stock_bin.actual_qty.as_("actual"),
+			stock_bin.reserved_qty.as_("reserved"),
+		)
+		.where(
+			stock_bin.item_code.isin(item_codes)
+			& ((stock_bin.actual_qty != 0) | (stock_bin.reserved_qty != 0))
+		)
+	).run(as_dict=True)
+
+
+def _quantities(actual: float, reserved: float) -> dict:
+	in_stock = flt(actual, QTY_PRECISION)
+	reserved = flt(reserved, QTY_PRECISION)
+	return {"in_stock": in_stock, "reserved": reserved, "available": max(flt(in_stock - reserved), 0)}
+
+
+def _has_stock(actual: float, reserved: float) -> bool:
+	return bool(flt(actual, QTY_PRECISION) or flt(reserved, QTY_PRECISION))
+
+
+def _like_pattern(text: str) -> str:
+	"""'pc matte navy' matches 'PC MATTE COLLAR NAVY': the words in order, anything between."""
+	words = [word.replace("%", "").replace("_", r"\_") for word in (text or "").split()]
+	words = [word for word in words if word]
+	return f"%{'%'.join(words)}%" if words else ""

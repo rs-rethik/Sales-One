@@ -1,0 +1,380 @@
+/* The app's look: cool slate neutrals, one bright blue for actions and selected states, a navy for
+   figures that lead a page, and the Inter font. Pranera Connect keeps its own sage and teal look, so
+   the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
+   component follows; dark mode is the same tokens under [data-theme="dark"].
+
+   frappe-ui's solid buttons use surface-gray-10 (hover gray-9): here those two are the blue. */
+
+:root {
+	--app-canvas: oklch(97.4% 0.005 255);
+
+	--surface-base: oklch(100% 0 0);
+	--surface-gray-1: oklch(98% 0.004 255);
+	--surface-gray-2: oklch(96.2% 0.006 255);
+	--surface-gray-3: oklch(93.8% 0.008 255);
+	--surface-gray-4: oklch(90.6% 0.01 255);
+	--surface-gray-5: oklch(82.6% 0.014 256);
+	--surface-gray-6: oklch(68% 0.02 257);
+	--surface-gray-7: oklch(57.8% 0.024 258);
+	--surface-gray-8: oklch(44% 0.03 259);
+	--surface-gray-9: oklch(52.5% 0.2 259);
+	--surface-gray-10: oklch(59.5% 0.2 255);
+	--surface-elevation-1: oklch(100% 0 0);
+	--surface-elevation-2: oklch(100% 0 0);
+	--surface-elevation-3: oklch(100% 0 0);
+
+	--ink-gray-1: oklch(94.6% 0.006 255);
+	--ink-gray-2: oklch(90.6% 0.008 255);
+	--ink-gray-3: oklch(82.2% 0.012 256);
+	--ink-gray-4: oklch(67.6% 0.018 257);
+	--ink-gray-5: oklch(57.4% 0.022 258);
+	--ink-gray-6: oklch(48% 0.026 259);
+	--ink-gray-7: oklch(39% 0.03 260);
+	--ink-gray-8: oklch(29.5% 0.034 261);
+	--ink-gray-9: oklch(23% 0.038 262);
+
+	--outline-gray-1: oklch(93.4% 0.006 255);
+	--outline-gray-2: oklch(90% 0.009 255);
+	--outline-gray-3: oklch(82.4% 0.012 256);
+	--outline-gray-4: oklch(67.6% 0.018 257);
+	--outline-gray-5: oklch(57.4% 0.022 258);
+	--outline-gray-6: oklch(48% 0.026 259);
+	--outline-gray-7: oklch(39% 0.03 260);
+	--outline-gray-8: oklch(29.5% 0.034 261);
+	--outline-gray-9: oklch(23% 0.038 262);
+	--outline-elevation-1: oklch(93.4% 0.006 255);
+	--outline-elevation-2: oklch(93.4% 0.006 255);
+
+	/* Sales One's own: the blue, its soft tint for selected chips and tabs, and the navy hero card */
+	--brand: oklch(59.5% 0.2 255);
+	--brand-soft: oklch(95.2% 0.028 250);
+	--brand-ink: oklch(50% 0.19 258);
+	--brand-navy: oklch(31% 0.075 256);
+	--brand-navy-ink: oklch(97% 0.01 250);
+}
+
+:root[data-theme="dark"] {
+	--app-canvas: oklch(16.4% 0.018 262);
+
+	--surface-base: oklch(19.6% 0.02 262);
+	--surface-gray-1: oklch(22.4% 0.021 261);
+	--surface-gray-2: oklch(26% 0.022 260);
+	--surface-gray-3: oklch(31% 0.022 259);
+	--surface-gray-4: oklch(35.6% 0.022 258);
+	--surface-gray-5: oklch(44% 0.022 257);
+	--surface-gray-6: oklch(57% 0.02 256);
+	--surface-gray-7: oklch(67% 0.018 255);
+	--surface-gray-8: oklch(75% 0.016 255);
+	--surface-gray-9: oklch(66% 0.17 252);
+	--surface-gray-10: oklch(62% 0.19 254);
+	--surface-elevation-1: oklch(22.4% 0.021 261);
+	--surface-elevation-2: oklch(25% 0.022 260);
+	--surface-elevation-3: oklch(31% 0.022 259);
+
+	--ink-base: oklch(99% 0 0);
+	--ink-gray-1: oklch(26% 0.02 260);
+	--ink-gray-2: oklch(33.6% 0.02 259);
+	--ink-gray-3: oklch(38% 0.02 258);
+	--ink-gray-4: oklch(58% 0.018 256);
+	--ink-gray-5: oklch(62.5% 0.018 255);
+	--ink-gray-6: oklch(70.5% 0.016 255);
+	--ink-gray-7: oklch(78.5% 0.014 255);
+	--ink-gray-8: oklch(89% 0.01 255);
+	--ink-gray-9: oklch(96% 0.008 255);
+
+	--outline-gray-1: oklch(27% 0.02 260);
+	--outline-gray-2: oklch(32.6% 0.02 259);
+	--outline-gray-3: oklch(38.4% 0.02 258);
+	--outline-gray-4: oklch(46% 0.02 257);
+	--outline-gray-5: oklch(58% 0.018 256);
+	--outline-gray-6: oklch(68% 0.016 255);
+	--outline-gray-7: oklch(92% 0.01 255);
+	--outline-gray-8: oklch(95% 0.008 255);
+	--outline-gray-9: oklch(97% 0.006 255);
+	--outline-elevation-1: oklch(27.6% 0.02 260);
+	--outline-elevation-2: oklch(32.6% 0.02 259);
+
+	--brand: oklch(64% 0.18 254);
+	--brand-soft: oklch(30% 0.07 258);
+	--brand-ink: oklch(80% 0.11 250);
+	--brand-navy: oklch(30% 0.07 258);
+	--brand-navy-ink: oklch(97% 0.01 250);
+}
+
+html,
+body {
+	font-family:
+		"InterVar",
+		"Inter",
+		ui-sans-serif,
+		system-ui,
+		-apple-system,
+		"Segoe UI",
+		sans-serif;
+	font-feature-settings: "cv11", "ss01";
+}
+
+/* The sidebar: plain white with a hairline, as the cards are. */
+.side-panel {
+	--surface-sidebar: transparent;
+	background: var(--surface-base);
+}
+
+/* Scrollbars: thin and rounded, no arrows, in the theme's colours. */
+:root {
+	--scroll-thumb: oklch(57% 0.02 258 / 0.35);
+	--scroll-thumb-hover: oklch(57% 0.02 258 / 0.6);
+}
+:root[data-theme="dark"] {
+	--scroll-thumb: oklch(80% 0.02 258 / 0.22);
+	--scroll-thumb-hover: oklch(80% 0.02 258 / 0.4);
+}
+@supports not selector(::-webkit-scrollbar) {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--scroll-thumb) transparent;
+	}
+}
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background-color: var(--scroll-thumb);
+	background-clip: content-box;
+	border: 3px solid transparent;
+	border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--scroll-thumb-hover);
+}
+::-webkit-scrollbar-button {
+	display: none;
+}
+
+/* Pages: a title row without a rule, and content on rounded cards over the canvas. */
+.page-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 1.25rem 1.25rem 0.875rem;
+}
+.page-head h1 {
+	font-size: 22px;
+	line-height: 1.2;
+	letter-spacing: -0.01em;
+}
+.panel,
+.panel-frame {
+	border: 1px solid var(--outline-gray-1);
+	border-radius: 14px;
+	box-shadow: 0 1px 2px oklch(25% 0.03 258 / 0.04);
+}
+.panel {
+	background-color: var(--surface-base);
+}
+.page-card {
+	margin: 0 1.25rem 1.25rem;
+}
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .panel-frame {
+	box-shadow: 0 18px 40px -26px oklch(0% 0 0 / 0.8);
+}
+
+/* The inbox: from a tablet up, the list, the chat and the CRM panel float as cards. */
+@media (min-width: 768px) {
+	.split {
+		gap: 0.75rem;
+		padding: 0.75rem;
+	}
+	.split > .pane {
+		border: 1px solid var(--outline-gray-1);
+		border-radius: 14px;
+		background-color: var(--surface-base);
+		box-shadow:
+			0 1px 2px oklch(25% 0.03 258 / 0.05),
+			0 14px 34px -24px oklch(25% 0.04 258 / 0.3);
+		overflow: hidden;
+	}
+}
+
+.app-canvas {
+	background: var(--app-canvas);
+}
+
+/* Inbox details */
+.search-pill input {
+	height: 2.25rem;
+	border-radius: 9999px;
+	padding-left: 2.25rem;
+}
+.chat-dots {
+	background-color: var(--surface-gray-1);
+	background-image: radial-gradient(oklch(57% 0.02 258 / 0.16) 1px, transparent 1.2px);
+	background-size: 16px 16px;
+}
+:root[data-theme="dark"] .chat-dots {
+	background-image: radial-gradient(oklch(80% 0.02 258 / 0.08) 1px, transparent 1.2px);
+}
+.kbd {
+	display: inline-grid;
+	place-items: center;
+	min-width: 1.35rem;
+	height: 1.35rem;
+	padding: 0 0.3rem;
+	border: 1px solid var(--outline-gray-2);
+	border-bottom-width: 2px;
+	border-radius: 6px;
+	background: var(--surface-base);
+	font-size: 0.75rem;
+	color: var(--ink-gray-7);
+}
+
+/* Dropdowns and popovers float above sticky table headers and cards (frappe-ui gives them no z-index). */
+[data-reka-popper-content-wrapper] {
+	z-index: 60 !important;
+}
+
+:root[data-theme="dark"] input[type="checkbox"]:not(:checked) {
+	background-color: var(--surface-gray-2);
+	border-color: var(--outline-gray-4);
+}
+
+/* The CRM panel's chips and round action buttons */
+.cp-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	border-radius: 9999px;
+	padding: 0.15rem 0.55rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	white-space: nowrap;
+	transition: background-color 0.15s;
+}
+.cp-icon {
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 9999px;
+	border: 1px solid var(--outline-gray-2);
+	background: var(--surface-base);
+	color: var(--ink-gray-7);
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+}
+.cp-icon:hover {
+	background: var(--surface-gray-2);
+	color: var(--ink-gray-9);
+}
+.cp-add {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2rem;
+	border-radius: 9999px;
+	border: 1px solid var(--outline-gray-2);
+	background: var(--surface-base);
+	padding: 0.1rem 0.6rem 0.1rem 0.45rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	color: var(--ink-gray-7);
+	transition: background-color 0.15s;
+}
+.cp-add:hover {
+	background: var(--surface-gray-2);
+}
+.cp-empty {
+	border: 1px dashed var(--outline-gray-2);
+	border-radius: 12px;
+	padding: 0.6rem 0.75rem;
+	font-size: 0.8125rem;
+	color: var(--ink-gray-5);
+}
+
+/* Phones. The page reaches under the notch and the home bar (viewport-fit=cover in index.html):
+   bars and full-screen sheets pad themselves clear of them. */
+.safe-top {
+	padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+	padding-bottom: env(safe-area-inset-bottom);
+}
+.safe-x {
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+}
+@media (max-width: 767px) {
+	/* a small control keeps its look and takes a finger: at least 40 px to tap */
+	.tap {
+		position: relative;
+	}
+	.tap::after {
+		content: "";
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: max(100%, 40px);
+		height: max(100%, 40px);
+		transform: translate(-50%, -50%);
+	}
+	/* a row of tabs that scrolls sideways fades out where more follows */
+	.fade-right {
+		padding-right: 1.75rem;
+		mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+	}
+	/* the buttons of a row shown as a card (pages/DataList.vue) */
+	.row-actions button {
+		height: 2.5rem;
+		margin-left: 0;
+		padding-inline: 1rem;
+	}
+	/* Settings fills the screen (components/settings/SettingsModal.vue) */
+	.dialog-scroll-container > div:has(.settings-sheet) {
+		padding: 0;
+	}
+	.dialog-content:has(.settings-sheet) {
+		margin: 0;
+		max-width: none;
+		border-radius: 0;
+	}
+}
+
+/* Sales One: small labels for the day's details (work mode, area) */
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	border-radius: 9999px;
+	border: 1px solid var(--outline-gray-2);
+	background: var(--surface-base);
+	padding: 0.25rem 0.75rem;
+	font-size: 0.875rem;
+	color: var(--ink-gray-8);
+}
+
+/* Form inputs on Sales One's own screens. */
+.field {
+	width: 100%;
+	min-height: 2.75rem;
+	border-radius: 0.75rem;
+	border: 1px solid var(--outline-gray-2);
+	background: var(--surface-base);
+	padding: 0.5rem 0.875rem;
+	font-size: 1rem;
+	color: var(--ink-gray-9);
+}
+.field::placeholder {
+	color: var(--ink-gray-5);
+}
+.field:focus {
+	outline: none;
+	border-color: var(--outline-gray-4);
+	box-shadow: none;
+}

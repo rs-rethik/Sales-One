@@ -1,0 +1,105 @@
+{
+ "actions": [],
+ "creation": "2026-11-19 13:00:00.000000",
+ "description": "Settings for the Sales One app.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "today_section",
+  "lead_no_action_days",
+  "column_break_today",
+  "deal_no_action_days",
+  "capture_section",
+  "walk_in_locations",
+  "column_break_capture",
+  "visit_source",
+  "meeting_source",
+  "requirement_status"
+ ],
+ "fields": [
+  {
+   "description": "Today lists the sales person's open leads, and deals, that had no call, note, comment, email, task or WhatsApp for this many days.",
+   "fieldname": "today_section",
+   "fieldtype": "Section Break",
+   "label": "Today: no action"
+  },
+  {
+   "description": "Empty or 0: 3 days.",
+   "fieldname": "lead_no_action_days",
+   "fieldtype": "Int",
+   "label": "Leads: days without activity",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_today",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Empty or 0: 3 days.",
+   "fieldname": "deal_no_action_days",
+   "fieldtype": "Int",
+   "label": "Deals: days without activity",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "capture_section",
+   "fieldtype": "Section Break",
+   "label": "Lead capture form"
+  },
+  {
+   "fieldname": "walk_in_locations",
+   "fieldtype": "Table",
+   "label": "Walk-in Locations",
+   "options": "Sales One Location",
+   "description": "Showrooms and warehouses offered under Walk-in."
+  },
+  {
+   "fieldname": "column_break_capture",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "visit_source",
+   "fieldtype": "Link",
+   "label": "Lead Source for Field Visits",
+   "options": "CRM Lead Source",
+   "description": "Walk-ins use \"Walk In\" and events \"Exhibition\". Empty: no source."
+  },
+  {
+   "fieldname": "meeting_source",
+   "fieldtype": "Link",
+   "label": "Lead Source for Meetings",
+   "options": "CRM Lead Source"
+  },
+  {
+   "fieldname": "requirement_status",
+   "fieldtype": "Link",
+   "label": "Lead Status after a Requirement",
+   "options": "CRM Lead Status",
+   "description": "A lead moves to this status when a bulk enquiry is captured. Empty: the status stays."
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-20 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "name": "Sales One Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Sales One Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
