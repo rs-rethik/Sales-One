@@ -1,0 +1,78 @@
+<template>
+	<header
+		class="safe-top box-content flex h-14 shrink-0 items-center gap-2.5 border-b border-outline-gray-1 bg-surface-base px-4 lg:border-0 lg:bg-transparent"
+	>
+		<!-- inside the app the sidebar shows the brand on a laptop -->
+		<BrandLogo class="size-7" :class="showSearch && 'lg:hidden'" />
+		<span class="text-base font-semibold text-ink-gray-9" :class="showSearch && 'lg:hidden'"
+			>Sales One</span
+		>
+		<div class="ml-auto flex items-center gap-2">
+			<button
+				v-if="showSearch"
+				type="button"
+				class="tap grid size-9 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 lg:hidden"
+				aria-label="Search"
+				@click="ui.searchOpen = true"
+			>
+				<LucideSearch class="size-5" />
+			</button>
+			<StatusPicker />
+			<Dropdown :options="menu" placement="right">
+				<button
+					class="tap flex items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm text-ink-gray-8 hover:bg-surface-gray-2 sm:pr-3"
+					aria-label="Your account"
+				>
+					<span class="relative flex">
+						<Avatar :label="boot.full_name" :image="boot.user_image" size="lg" />
+						<!-- the status dot on the avatar, as in Teams -->
+						<span
+							v-if="attendance.state !== 'not_started'"
+							class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-[color:var(--surface-base)]"
+							:class="
+								statusOf(
+									attendance.state === 'on_duty' ? attendance.work_mode : ''
+								).dot
+							"
+						/>
+					</span>
+					<span class="hidden sm:inline">{{ boot.full_name }}</span>
+				</button>
+			</Dropdown>
+		</div>
+	</header>
+</template>
+
+<script setup>
+import { Avatar, Dropdown, useTheme } from "frappe-ui";
+import { computed } from "vue";
+import BrandLogo from "@/components/BrandLogo.vue";
+import StatusPicker from "@/components/StatusPicker.vue";
+import { attendance } from "@/attendance";
+import { statusOf } from "@/utils/status";
+import { boot } from "@/boot";
+import { post } from "@/utils/api";
+import { ui } from "@/ui";
+
+// Outside the app's layout (check-in, no access) there is no search and no sidebar.
+defineProps({ showSearch: { type: Boolean, default: true } });
+
+const { currentTheme, toggleTheme } = useTheme();
+
+const menu = computed(() => [
+	{
+		label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
+		icon: currentTheme.value === "dark" ? "sun" : "moon",
+		onClick: toggleTheme,
+	},
+	{ label: "Log out", icon: "log-out", onClick: logOut },
+]);
+
+async function logOut() {
+	try {
+		await post("logout");
+	} finally {
+		window.location.href = "/sales/login";
+	}
+}
+</script>

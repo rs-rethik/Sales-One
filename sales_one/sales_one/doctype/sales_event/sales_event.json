@@ -1,0 +1,90 @@
+{
+ "actions": [],
+ "creation": "2026-11-20 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "links": [],
+ "modified": "2026-11-20 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "owner": "Administrator",
+ "sort_field": "from_date",
+ "sort_order": "DESC",
+ "states": [],
+ "name": "Sales Event",
+ "autoname": "field:event_name",
+ "naming_rule": "By fieldname",
+ "description": "A trade fair or Pranera's own event; stall captures in Sales One are tagged with it.",
+ "title_field": "event_name",
+ "fields": [
+  {
+   "fieldname": "event_name",
+   "fieldtype": "Data",
+   "label": "Event Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_event",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "description": "Sales One offers active events in the capture form."
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "write": 1,
+   "export": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "role": "Sales One Manager"
+  },
+  {
+   "read": 1,
+   "role": "Sales One User"
+  }
+ ],
+ "field_order": [
+  "event_name",
+  "city",
+  "column_break_event",
+  "from_date",
+  "to_date",
+  "is_active"
+ ]
+}

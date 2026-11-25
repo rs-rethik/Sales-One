@@ -1,0 +1,46 @@
+<template>
+	<div class="flex min-h-0 flex-1">
+		<SideBar class="hidden lg:flex" />
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+			<AppHeader />
+			<slot />
+			<!-- forms keep their own footer button instead of the tab bar -->
+			<BottomBar v-if="!route.meta.form" class="lg:hidden" />
+		</div>
+		<NewSheet />
+		<SearchDialog />
+		<ConnectTransition />
+	</div>
+</template>
+
+<script setup>
+import { onBeforeUnmount, onMounted } from "vue";
+import { useRoute } from "vue-router";
+import AppHeader from "@/components/AppHeader.vue";
+import BottomBar from "@/components/BottomBar.vue";
+import ConnectTransition from "@/components/ConnectTransition.vue";
+import NewSheet from "@/components/NewSheet.vue";
+import SearchDialog from "@/components/SearchDialog.vue";
+import SideBar from "@/components/SideBar.vue";
+import { refreshCounts, ui } from "@/ui";
+
+const route = useRoute();
+
+// Ctrl K (⌘K on a Mac) opens search from any screen.
+function onKey(event) {
+	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+		event.preventDefault();
+		ui.searchOpen = true;
+	}
+}
+let timer = null;
+onMounted(() => {
+	window.addEventListener("keydown", onKey);
+	refreshCounts().catch(() => {});
+	timer = setInterval(() => refreshCounts().catch(() => {}), 120000);
+});
+onBeforeUnmount(() => {
+	window.removeEventListener("keydown", onKey);
+	clearInterval(timer);
+});
+</script>
