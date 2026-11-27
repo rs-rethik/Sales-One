@@ -7,7 +7,7 @@ the app starts with; every API call checks access again.
 import frappe
 from frappe import _
 
-from sales_one import access, attendance, create, customer_setup
+from sales_one import access, attendance, create, customer_setup, scope
 from sales_one.sales_one.doctype.sales_check_in.sales_check_in import location_required
 
 no_cache = 1
@@ -46,6 +46,9 @@ def get_boot() -> dict:
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
 		boot["company"] = create.default_company()
 		boot["customer_wizard"] = customer_setup.wizard_available()
+		# which Pipeline lists this user gets (Mine, My region or My team, Unassigned...)
+		boot["reaches"] = scope.reaches(user)
+		boot["has_sales_person"] = bool(scope.get(user).sales_person)
 		boot["can_create"] = _can_create(
 			("CRM Lead", "CRM Deal", "Quotation", "Sales Order", "Payment Entry", "CRM Task", "Expense Claim")
 		)

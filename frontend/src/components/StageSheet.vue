@@ -1,7 +1,41 @@
 <template>
-	<BottomSheet v-model="open" :title="lostStatus ? `Mark as ${lostStatus}` : `Move ${kind}`">
+	<BottomSheet
+		v-model="open"
+		:title="
+			giving ? `Give this ${kind} to` : lostStatus ? `Mark as ${lostStatus}` : `Move ${kind}`
+		"
+	>
+		<!-- a regional manager or manager gives the record to someone on the team -->
+		<div v-if="giving" class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto px-5 pb-5 pt-1">
+			<p v-if="people === null" class="py-4 text-base text-ink-gray-6" aria-busy="true">
+				Loading your team…
+			</p>
+			<p v-else-if="!people.length" class="py-4 text-base text-ink-gray-6">
+				Nobody to give it to yet: your team has no Sales One users.
+			</p>
+			<button
+				v-for="person in people || []"
+				:key="person.name"
+				type="button"
+				class="flex min-h-11 items-center gap-3 rounded-field px-3 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2 disabled:opacity-60"
+				:disabled="Boolean(busy)"
+				@click="give(person)"
+			>
+				<InitialsAvatar :name="person.full_name || person.name" size="sm" />
+				<span class="flex-1 text-base text-ink-gray-9">{{
+					person.full_name || person.name
+				}}</span>
+				<LucideLoaderCircle
+					v-if="busy === person.name"
+					class="size-4 shrink-0 animate-spin text-ink-gray-5"
+				/>
+			</button>
+			<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
+			<Button size="lg" class="btn-round" @click="giving = false">Back</Button>
+		</div>
+
 		<!-- a Lost status first asks why, the way CRM's own form does -->
-		<div v-if="lostStatus" class="flex flex-col gap-4 px-5 pb-5 pt-1">
+		<div v-else-if="lostStatus" class="flex flex-col gap-4 px-5 pb-5 pt-1">
 			<FormField label="Why was it lost?">
 				<ChoicePills v-model="reason" :options="reasons" />
 			</FormField>
@@ -76,6 +110,21 @@
 					>
 				</span>
 			</button>
+			<button
+				v-if="canReassign"
+				type="button"
+				class="flex min-h-11 items-center gap-3 rounded-field border border-outline-gray-2 px-4 py-3 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2 disabled:opacity-60"
+				:disabled="Boolean(busy)"
+				@click="startGiving"
+			>
+				<LucideUserRoundPlus class="size-5 shrink-0 text-ink-gray-6" />
+				<span class="flex flex-1 flex-col">
+					<span class="text-base font-medium text-ink-gray-9">Give to someone else</span>
+					<span class="text-sm text-ink-gray-6">{{
+						owner ? `Now with ${owner}` : "Nobody has it yet"
+					}}</span>
+				</span>
+			</button>
 			<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
 		</div>
 	</BottomSheet>
@@ -87,7 +136,8 @@ import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import FormField from "@/components/FormField.vue";
-import { errorText, post } from "@/utils/api";
+import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import { errorText, get, post } from "@/utils/api";
 
 // v-model: open. Emits "moved" after a status change and "convert" when Convert to deal is tapped.
 const open = defineModel({ type: Boolean, default: false });
@@ -98,6 +148,9 @@ const props = defineProps({
 	stages: { type: Array, required: true },
 	reasons: { type: Array, default: () => [] },
 	canConvert: { type: Boolean, default: false },
+	// giving the record to someone else: Regional Managers and above
+	canReassign: { type: Boolean, default: false },
+	owner: { type: String, default: "" },
 });
 const emit = defineEmits(["moved", "convert"]);
 
@@ -119,6 +172,8 @@ const error = ref("");
 const lostStatus = ref("");
 const reason = ref("");
 const notes = ref("");
+const giving = ref(false);
+const people = ref(null);
 
 const groups = computed(() =>
 	GROUPS.map((group) => ({
@@ -133,7 +188,39 @@ watch(open, (value) => {
 	lostStatus.value = "";
 	reason.value = "";
 	notes.value = "";
+	giving.value = false;
 });
+
+async function startGiving() {
+	giving.value = true;
+	error.value = "";
+	if (people.value) return;
+	try {
+		people.value = await get("sales_one.api.pipeline.get_assignees");
+	} catch (e) {
+		people.value = [];
+		error.value = errorText(e, "Your team couldn't be loaded. Try again.");
+	}
+}
+
+async function give(person) {
+	busy.value = person.name;
+	error.value = "";
+	try {
+		await post("sales_one.api.pipeline.reassign", {
+			doctype: props.doctype,
+			name: props.name,
+			user: person.name,
+		});
+		toast.success(`Given to ${person.full_name || person.name}`);
+		open.value = false;
+		emit("moved", props.status);
+	} catch (e) {
+		error.value = errorText(e, "It couldn't be given to them. Try again.");
+	} finally {
+		busy.value = "";
+	}
+}
 
 function pick(stage) {
 	error.value = "";

@@ -213,11 +213,19 @@ class TestToday(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "only they or a manager"):
 			api.complete_task(task)
 
-	def test_users_without_crm_access_cannot_change_tasks(self):
-		task = make_task(NO_CRM, "Mine but no CRM role", self.today_noon)
+	def test_a_user_who_loses_the_role_is_refused_on_the_next_call(self):
+		"""The Sales One roles carry their own CRM rights, so the role alone is enough; taking it away
+		stops the user at once, in the middle of a started day."""
+		task = make_task(NO_CRM, "Mine", self.today_noon)
+		frappe.set_user(NO_CRM)
+		api.get_today()
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", NO_CRM).remove_roles("Sales One User")
 		frappe.set_user(NO_CRM)
 		with self.assertRaises(frappe.PermissionError):
 			api.complete_task(task)
+		with self.assertRaises(frappe.PermissionError):
+			api.get_today()
 
 	def test_quick_view_shows_a_deal_with_its_open_tasks(self):
 		deal = make_deal(REP, "Velan Fabrics Test")

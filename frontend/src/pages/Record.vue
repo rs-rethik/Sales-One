@@ -244,6 +244,8 @@
 				:stages="record.stages"
 				:reasons="record.lost_reasons"
 				:can-convert="canConvert && stageType !== 'Lost'"
+				:can-reassign="record.can_reassign"
+				:owner="record.owner_name"
 				@moved="load"
 				@convert="convertLead"
 			/>
@@ -429,6 +431,8 @@ const canConvert = computed(
 	() =>
 		doctype === "CRM Lead" &&
 		record.value?.can_edit &&
+		// CRM's own conversion takes it only from the owner or an assignee
+		record.value.is_mine &&
 		!record.value.deal &&
 		boot.can_create?.["CRM Deal"] !== false
 );
@@ -447,6 +451,9 @@ const headline = computed(() => {
 			r.deal_value && money(r.deal_value, r.currency),
 			r.lead_name !== r.title && r.lead_name,
 			doctype === "CRM Lead" && r.organization !== r.title && r.organization,
+			// someone else's record, reached through my region or team: say whose it is
+			!r.is_mine && (r.owner_name ? `with ${r.owner_name}` : "unassigned"),
+			!r.is_mine && r.territory,
 		]
 			.filter(Boolean)
 			.join(" · ") || kind

@@ -15,6 +15,18 @@
 				/>
 			</label>
 			<PillTabs v-model="view" :tabs="tabs" />
+			<!-- whose records: mine, my region or team, and the queues a regional manager clears -->
+			<div v-if="reaches.length > 1" class="flex items-center gap-2">
+				<LucideUsersRound class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+				<PillTabs v-model="reach" :tabs="reaches" aria-label="Whose records" />
+			</div>
+			<p
+				v-if="boot.has_sales_person === false && !boot.is_manager"
+				class="rounded-field bg-surface-amber-1 px-3 py-2 text-sm text-ink-gray-8"
+			>
+				You see only records given to you: your user isn't linked to a Sales Person yet.
+				Ask the office to link your Employee record to one.
+			</p>
 		</div>
 
 		<div v-if="loading && !loaded" class="flex gap-3 overflow-hidden" aria-busy="true">
@@ -53,6 +65,7 @@
 						:key="row.name"
 						:row="row"
 						:badge="cardBadge(row, deals.days)"
+						:show-owner="reach !== 'mine'"
 						@open="open(row)"
 					/>
 					<p v-if="!column.rows.length" class="px-1.5 pb-2 text-sm text-ink-gray-5">
@@ -75,9 +88,15 @@
 					v-for="row in deals.columns.flatMap((c) => c.rows)"
 					:key="row.name"
 					:row="row"
-					:sub="`${row.status}${
-						row.deal_value ? ' · ' + money(row.deal_value, row.currency) : ''
-					}`"
+					:sub="
+						[
+							whose(row),
+							row.status,
+							row.deal_value && money(row.deal_value, row.currency),
+						]
+							.filter(Boolean)
+							.join(' · ')
+					"
 					@open="open(row)"
 				/>
 			</section>
@@ -102,7 +121,11 @@
 					:key="row.name"
 					:row="row"
 					:sub="
-						[row.organization !== row.title && row.organization, row.mobile_no]
+						[
+							whose(row),
+							row.organization !== row.title && row.organization,
+							row.mobile_no,
+						]
 							.filter(Boolean)
 							.join(' · ') || 'Lead'
 					"
@@ -125,10 +148,18 @@ import RecordRow from "@/components/RecordRow.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { errorText, get } from "@/utils/api";
 import { cardBadge, money } from "@/utils/format";
+import { boot } from "@/boot";
 import { ui } from "@/ui";
 
 const router = useRouter();
 const view = ref("open");
+const reaches = boot.reaches || [];
+const reach = ref("mine");
+// On a list that isn't only mine, each row says who has it and where: "Kaviya · Erode".
+const whose = (row) =>
+	reach.value === "mine"
+		? ""
+		: [row.owner_name || "Unassigned", row.territory].filter(Boolean).join(" · ");
 const text = ref("");
 const deals = ref(null);
 const leads = ref(null);
@@ -138,8 +169,13 @@ const error = ref("");
 let timer = null;
 
 const tabs = computed(() => [
-	{ value: "open", label: "Deals", count: ui.counts.deals },
-	{ value: "leads", label: "Leads", count: ui.counts.leads },
+	// the counts are the user's own open records, so they show on Mine only
+	{ value: "open", label: "Deals", count: reach.value === "mine" ? ui.counts.deals : undefined },
+	{
+		value: "leads",
+		label: "Leads",
+		count: reach.value === "mine" ? ui.counts.leads : undefined,
+	},
 	{ value: "won", label: "Won" },
 	{ value: "lost", label: "Lost" },
 ]);
@@ -155,7 +191,7 @@ async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
-		const query = { text: text.value.trim() || undefined };
+		const query = { text: text.value.trim() || undefined, reach: reach.value };
 		if (view.value === "leads")
 			leads.value = await get("sales_one.api.pipeline.get_leads", query);
 		else
@@ -178,9 +214,10 @@ function open(row) {
 	});
 }
 
-watch(view, () => {
+watch([view, reach], () => {
 	loaded.value = false;
 	deals.value = null;
+	leads.value = null;
 	load();
 });
 watch(text, () => {

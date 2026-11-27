@@ -135,7 +135,9 @@ class TestCapture(FrappeTestCase):
 		self.assertEqual(first["capture"], second["capture"])
 		self.assertEqual(frappe.db.count("CRM Lead", {"mobile_no": MOBILE}), 1)
 
-	def test_capture_needs_crm_rights_and_the_check_in(self):
+	def test_capture_needs_the_role_and_the_check_in(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", NO_CRM).remove_roles("Sales One User")
 		frappe.set_user(NO_CRM)
 		with self.assertRaises(frappe.PermissionError):
 			api.save_capture(form(), "cap-nocrm")

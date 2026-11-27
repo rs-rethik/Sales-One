@@ -5,6 +5,12 @@
 				This number belongs to {{ who }} <strong>{{ found.organization }}</strong
 				>. Make a deal for {{ found.organization }} instead of a new lead.
 			</template>
+			<!-- a record outside my scope: that it exists and who has it, nothing more -->
+			<template v-else-if="found.restricted">
+				This number is already with
+				<strong>{{ found.owner_name || "another Sales Person" }}</strong
+				>, as a {{ found.kind }}. Ask them or your manager before making a new one.
+			</template>
 			<template v-else>
 				This number is already on the {{ found.kind }}
 				<strong>{{ found.title }}</strong>
@@ -12,7 +18,7 @@
 				instead of making a new one.
 			</template>
 		</p>
-		<div class="flex flex-wrap gap-2">
+		<div v-if="!found.restricted" class="flex flex-wrap gap-2">
 			<Button v-if="found.kind === 'contact'" variant="solid" @click="emit('deal')">
 				New deal for {{ found.organization }}
 			</Button>

@@ -19,6 +19,12 @@
 			</span>
 			<StatusBadge :badge="badge" />
 		</span>
+		<span v-if="showOwner" class="flex items-center gap-1.5 truncate text-sm text-ink-gray-6">
+			<LucideUserRound class="size-3.5 shrink-0" aria-hidden="true" />
+			<span class="truncate">{{
+				[row.owner_name || "Unassigned", row.territory].filter(Boolean).join(" · ")
+			}}</span>
+		</span>
 	</button>
 </template>
 
@@ -27,6 +33,11 @@ import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { money } from "@/utils/format";
 
-defineProps({ row: { type: Object, required: true }, badge: { type: Object, default: null } });
+defineProps({
+	row: { type: Object, required: true },
+	badge: { type: Object, default: null },
+	// on a region, team or queue list: who has the deal and where
+	showOwner: { type: Boolean, default: false },
+});
 const emit = defineEmits(["open"]);
 </script>

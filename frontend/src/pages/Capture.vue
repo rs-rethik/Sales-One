@@ -96,10 +96,10 @@
 						class="flex items-start gap-3 rounded-card bg-surface-blue-1 p-3.5"
 						aria-live="polite"
 					>
-						<InitialsAvatar :name="known.title" />
+						<InitialsAvatar :name="known.title || known.owner_name" />
 						<div class="flex min-w-0 flex-1 flex-col">
 							<span class="truncate text-base font-medium text-ink-gray-9">{{
-								known.title
+								known.title || "Known number"
 							}}</span>
 							<span class="text-sm text-ink-gray-7">{{ knownText }}</span>
 						</div>
@@ -323,6 +323,11 @@ const isNew = computed(() => digits.value.length >= 10 && !looking.value && !kno
 const knownText = computed(() => {
 	const k = known.value;
 	if (k.kind === "contact") return `Contact of ${k.organization}. A new deal opens on it.`;
+	// a record outside my scope: who has it, nothing more; the meeting reaches them as a task
+	if (k.restricted)
+		return `Already a ${k.kind} with ${
+			k.owner_name || "another Sales Person"
+		}. Your notes go to them.`;
 	const what = k.kind === "deal" ? "Open deal" : "Open lead";
 	const owner = k.owner_name ? ` · ${k.owner_name}` : "";
 	return `${what} · ${k.status}${owner}. This meeting is added to it.`;
