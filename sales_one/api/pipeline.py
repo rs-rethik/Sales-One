@@ -3,26 +3,26 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import attendance, pipeline, record, stage
+from sales_one import attendance, pipeline, record, scope, stage
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
 
 
 @frappe.whitelist(methods=["GET"])
-def get_deals(view: str = "open", text: str | None = None) -> dict:
+def get_deals(view: str = "open", text: str | None = None, reach: str = "mine") -> dict:
 	attendance.require_started_day()
 	frappe.has_permission(DEAL, "read", throw=True)
 	if view not in VIEWS:
 		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(VIEWS), view))
-	return pipeline.deals(frappe.session.user, view, text)
+	return pipeline.deals(frappe.session.user, view, text, reach)
 
 
 @frappe.whitelist(methods=["GET"])
-def get_leads(text: str | None = None) -> dict:
+def get_leads(text: str | None = None, reach: str = "mine") -> dict:
 	attendance.require_started_day()
 	frappe.has_permission(LEAD, "read", throw=True)
-	return pipeline.leads(frappe.session.user, text)
+	return pipeline.leads(frappe.session.user, text, reach)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -53,3 +53,17 @@ def convert_lead(name: str) -> dict:
 	attendance.require_started_day()
 	frappe.has_permission(DEAL, "create", throw=True)
 	return stage.convert(name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_assignees() -> list[dict]:
+	"""Who the user may give a lead or deal to (nobody, unless they are a Regional Manager or above)."""
+	attendance.require_started_day()
+	return scope.assignees()
+
+
+@frappe.whitelist(methods=["POST"])
+def reassign(doctype: str, name: str, user: str) -> dict:
+	"""Give a lead or deal to someone else (stage.reassign checks the role and the scope)."""
+	attendance.require_started_day()
+	return stage.reassign(doctype, name, user)

@@ -1,8 +1,10 @@
 """Create API for Sales One's create sheet (the plus button). The work is in sales_one/create.py."""
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from sales_one import attendance, create, customer_setup, documents
+from sales_one.api.capture import LOOKUPS_A_MINUTE
 
 
 @frappe.whitelist(methods=["GET"])
@@ -12,6 +14,7 @@ def get_options() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
 def lookup_mobile(mobile: str) -> dict:
 	"""Open records and ERPNext customers with this number, for filling the lead form."""
 	attendance.require_started_day()

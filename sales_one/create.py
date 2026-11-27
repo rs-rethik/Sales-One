@@ -11,6 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate, validate_email_address
 
+from sales_one import scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
 	TASK_TIME,
@@ -20,6 +21,7 @@ from sales_one.capture import (
 	item_names,
 	match,
 	mobile_pattern,
+	shown,
 	territory_for,
 )
 from sales_one.customer_setup import customer_of_deal
@@ -171,7 +173,7 @@ def lookup(mobile: str) -> dict:
 	pattern = mobile_pattern(mobile)
 	if not pattern:
 		return {"existing": None, "customers": []}
-	return {"existing": _existing(mobile), "customers": _customers_with(pattern)}
+	return {"existing": shown(_existing(mobile)), "customers": _customers_with(pattern)}
 
 
 def _customers_with(pattern: str) -> list[dict]:
@@ -250,7 +252,7 @@ def lead(values: dict) -> dict:
 	items = _products(values.get("items"))
 	existing = _existing(data.mobile_no)
 	if existing:
-		return {"existing": existing}
+		return {"existing": shown(existing)}
 	names = item_names(items)
 	for index, row in enumerate(items, start=1):
 		if row["item_code"] not in names:
@@ -339,7 +341,7 @@ def deal(values: dict) -> dict:
 		if existing and existing["kind"] == "contact" and existing["organization"] == data.organization:
 			contact = existing["contact"]
 		elif existing:
-			return {"existing": existing}
+			return {"existing": shown(existing)}
 	name = create_deal(
 		{
 			"organization": data.organization or None,
@@ -592,8 +594,7 @@ def record_lines(doctype: str, name: str) -> list[dict]:
 
 	if doctype not in (DEAL, LEAD):
 		frappe.throw(_("Lines come only from a deal or a lead, not {0}.").format(doctype))
-	record = frappe.get_doc(doctype, name)
-	record.check_permission("read")
+	record = scope.doc(doctype, name)
 	products = [row for row in record.products if row.product_code]
 	codes = dict(
 		frappe.get_all(
@@ -617,8 +618,7 @@ def _customer_of(party) -> str:
 		return name
 	if doctype not in (DEAL, LEAD):
 		frappe.throw(_("A quote or order is for a customer, a deal or a lead, not a {0}.").format(doctype))
-	record = frappe.get_doc(doctype, name)
-	record.check_permission("read")
+	record = scope.doc(doctype, name)
 	# the same rule as the deal screen: the customer linked to the deal, else the organisation's
 	customer = customer_of_deal(record)
 	if not customer:
@@ -674,7 +674,7 @@ def follow_up(values: dict) -> dict:
 		)
 	if data.reference_doctype not in (DEAL, LEAD) or not data.reference_docname:
 		frappe.throw(_("Pick the deal or lead the follow-up is for."))
-	frappe.get_doc(data.reference_doctype, data.reference_docname).check_permission("read")
+	scope.check_access(data.reference_doctype, data.reference_docname)
 	task = frappe.get_doc(
 		{
 			"doctype": "CRM Task",

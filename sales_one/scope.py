@@ -209,6 +209,72 @@ def save(record):
 	return record
 
 
+def is_mine(doctype: str, name: str, user: str | None = None) -> bool:
+	"""Whether the user owns the lead or deal or is assigned to it."""
+	table = frappe.qb.DocType(doctype)
+	found = frappe.qb.from_(table).select(table.name).where(table.name == name)
+	return bool(found.where(_theirs(doctype, table, [user or frappe.session.user])).limit(1).run())
+
+
+def check_mine(doctype: str, name: str, action: str):
+	"""Some steps run in Frappe CRM's own code, which takes them only from the owner or an assignee."""
+	check_access(doctype, name, "write")
+	if get().everything or is_mine(doctype, name):
+		return
+	owner = frappe.db.get_value(doctype, name, OWNER[doctype])
+	frappe.throw(
+		_("Only {0} can {1}. A regional manager can give it to you first.").format(
+			frappe.utils.get_fullname(owner) if owner else _("the person it is assigned to"), action
+		),
+		frappe.PermissionError,
+	)
+
+
+REACHES = ("mine", "team", "unassigned", "reassign")
+
+
+def reaches(user: str | None = None) -> list[dict]:
+	"""The lists the Pipeline offers this user, in order."""
+	scope = get(user)
+	wide = _("All") if scope.everything else _("My team") if scope.regional else _("My region")
+	offered = [{"value": "mine", "label": _("Mine")}]
+	if scope.everything or scope.territories or len(scope.users) > 1:
+		offered.append({"value": "team", "label": wide})
+	if scope.regional:
+		offered.append({"value": "unassigned", "label": _("Unassigned")})
+		offered.append({"value": "reassign", "label": _("Needs reassignment")})
+	return offered
+
+
+def narrow(found, table, doctype: str, reach: str):
+	"""Add a Pipeline list's own filter to a ``query``: unassigned, or owned by someone who left."""
+	owner = table[OWNER[doctype]]
+	if reach == "unassigned":
+		return found.where(owner.isnull() | (owner == ""))
+	if reach == "reassign":
+		user = frappe.qb.DocType("User")
+		gone = frappe.qb.from_(user).select(user.name).where(user.enabled == 0)
+		return found.where(owner.isin(gone))
+	return found
+
+
+def assignees(user: str | None = None) -> list[dict]:
+	"""Who a record can be given to: the team for a Regional Manager, every Sales One user for a
+	manager."""
+	scope = get(user)
+	if not scope.regional:
+		return []
+	filters = {"enabled": 1}
+	if scope.everything:
+		holders = frappe.get_all(
+			"Has Role", filters={"parenttype": "User", "role": ["like", "Sales One%"]}, pluck="parent"
+		)
+		filters["name"] = ["in", holders or [""]]
+	else:
+		filters["name"] = ["in", scope.users]
+	return frappe.get_all("User", filters=filters, fields=["name", "full_name"], order_by="full_name asc")
+
+
 def may_reassign(user: str | None = None) -> bool:
 	"""Giving a record to someone else is for Regional Managers and above."""
 	return bool(get(user).regional)

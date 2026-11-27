@@ -293,3 +293,87 @@ def _other_rows(doctype: str) -> list[tuple]:
 		order_by="role, permlevel, if_owner",
 	)
 	return [tuple(row[field] for field in fields) for row in rows]
+
+
+class TestScopedScreens(FrappeTestCase):
+	"""The scope through Sales One's own endpoints: lists, a record, a move, a reassignment."""
+
+	def setUp(self):
+		from sales_one.tests.test_today import start_day
+
+		frappe.db.savepoint("scoped_screens_test")
+		make_hierarchy()
+		for user in (HEAD, NORTH_HEAD, NORTH_ONE, NORTH_TWO, SOUTH_ONE):
+			start_day(user)
+		self.north = make_lead("North One Lead", NORTH_ONE, "SO North City")
+		self.south = make_lead("South One Lead", SOUTH_ONE, "SO South")
+		self.unowned = make_lead("North Unowned", None, "SO North City")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="scoped_screens_test")
+		scope.clear()
+
+	def names(self, **kwargs) -> set[str]:
+		from sales_one.api import pipeline as pipeline_api
+
+		return {row.name for group in pipeline_api.get_leads(**kwargs)["groups"] for row in group["rows"]}
+
+	def test_lists_follow_the_scope(self):
+		frappe.set_user(NORTH_TWO)
+		self.assertEqual(self.names(), set())
+		self.assertEqual(self.names(reach="team"), {self.north, self.unowned})
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(self.names(reach="unassigned"), {self.unowned})
+		frappe.set_user(HEAD)
+		self.assertTrue({self.north, self.south, self.unowned} <= self.names(reach="team"))
+
+	def test_search_and_a_record_stop_at_the_scope(self):
+		from sales_one.api import pipeline as pipeline_api
+		from sales_one.api import search as search_api
+
+		frappe.set_user(NORTH_TWO)
+		found = search_api.search_everything("One Lead")["leads"]
+		self.assertEqual([row.name for row in found], [self.north])
+		record = pipeline_api.get_record(LEAD, self.north)
+		self.assertEqual(
+			(record["can_edit"], record["is_mine"], record["can_reassign"]), (True, False, False)
+		)
+		self.assertTrue(any(item["kind"] == "created" for item in record["timeline"]))
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.get_record(LEAD, self.south)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.move_stage(LEAD, self.south, "Contacted")
+
+	def test_a_teammate_moves_a_lead_but_only_its_owner_converts_it(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		frappe.set_user(NORTH_TWO)
+		pipeline_api.move_stage(LEAD, self.north, "Contacted")
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, "status"), "Contacted")
+		with self.assertRaisesRegex(frappe.PermissionError, "can convert this lead"):
+			pipeline_api.convert_lead(self.north)
+
+	def test_a_regional_manager_reassigns_within_the_team(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		frappe.set_user(NORTH_ONE)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.reassign(LEAD, self.north, NORTH_TWO)
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(
+			{row.name for row in pipeline_api.get_assignees()}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "isn't someone you can give this to"):
+			pipeline_api.reassign(LEAD, self.north, SOUTH_ONE)
+		pipeline_api.reassign(LEAD, self.north, NORTH_TWO)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, "lead_owner"), NORTH_TWO)
+		# CRM moved the assignment with the owner, and the timeline says who gave it to whom
+		self.assertIn(NORTH_TWO, frappe.db.get_value(LEAD, self.north, "_assign"))
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{"reference_name": self.north, "comment_type": "Info", "content": ["like", "%gave this to%"]},
+			)
+		)

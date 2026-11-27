@@ -78,9 +78,14 @@ class TestLayoutScreens(FrappeTestCase):
 			[r.title for c in pipeline_api.get_deals("won")["columns"] for r in c["rows"]], ["Won Test"]
 		)
 
+		# a manager's Pipeline opens on their own deals too; everyone's are in the "All" list
 		frappe.set_user(MANAGER)
-		titles = {r.title for c in pipeline_api.get_deals()["columns"] for r in c["rows"]}
+		self.assertEqual([c["rows"] for c in pipeline_api.get_deals()["columns"] if c["rows"]], [])
+		titles = {r.title for c in pipeline_api.get_deals(reach="team")["columns"] for r in c["rows"]}
 		self.assertTrue({"Velan Fabrics Test", "KPR Knits Test"} <= titles)
+		frappe.set_user(REP)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.get_deals(reach="unassigned")
 
 	def test_leads_are_grouped_by_status_and_searchable(self):
 		make_lead(REP, "Karthik Test")

@@ -143,12 +143,20 @@ class TestCapture(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
 			api.save_capture(form(), "cap-late")
 
-	def test_lookup_names_the_open_lead(self):
-		lead = make_lead(OTHER_REP, "Karthik Test")
-		frappe.db.set_value("CRM Lead", lead, "mobile_no", "98430 55501")
+	def test_lookup_names_my_lead_and_only_says_who_has_someone_elses(self):
+		theirs = make_lead(OTHER_REP, "Karthik Test")
+		frappe.db.set_value("CRM Lead", theirs, "mobile_no", "98430 55501")
+		mine = make_lead(REP, "Mani Test")
+		frappe.db.set_value("CRM Lead", mine, "mobile_no", "98430 55502")
 		frappe.set_user(REP)
+		found = api.lookup("9843055502")
+		self.assertEqual((found["kind"], found["name"]), ("lead", mine))
+		# a lead outside my scope: that it exists and who has it, never its name, title or status
 		found = api.lookup("9843055501")
-		self.assertEqual((found["kind"], found["name"]), ("lead", lead))
+		self.assertEqual((found["kind"], found["restricted"]), ("lead", True))
+		self.assertTrue(found["owner_name"])
+		for hidden in ("name", "title", "status", "organization"):
+			self.assertNotIn(hidden, found)
 		self.assertEqual(api.lookup("12345")["kind"], "new")
 
 

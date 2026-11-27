@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-USER_ROLES = ("Sales One User", "Sales One Manager", "System Manager")
+USER_ROLES = ("Sales One User", "Sales One Regional Manager", "Sales One Manager", "System Manager")
 MANAGER_ROLES = ("Sales One Manager", "System Manager")
 
 

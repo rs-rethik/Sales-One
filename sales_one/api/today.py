@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-from sales_one import access, attendance, today
+from sales_one import access, attendance, scope, today
 
 RECORD_FIELDS = {
 	"CRM Deal": [
@@ -69,8 +69,7 @@ def get_record(doctype: str, name: str) -> dict:
 	attendance.require_started_day()
 	if doctype not in RECORD_FIELDS:
 		frappe.throw(_("Sales One can show only deals and leads here, not {0}.").format(doctype))
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
+	doc = scope.doc(doctype, name)
 	record = {field: doc.get(field) for field in RECORD_FIELDS[doctype]}
 	record["doctype"] = doctype
 	record["title"] = today.record_titles([(doctype, name)]).get((doctype, name), name)

@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, escape_html, flt, get_datetime, getdate, nowdate
 
+from sales_one import scope
 from sales_one.activity import DEAL, LEAD
 
 PLACE_TYPES = ("Walk-in", "Field Visit", "Event", "Meeting")
@@ -54,6 +55,22 @@ def match(mobile: str) -> dict:
 	return {"kind": "new"}
 
 
+def shown(found: dict | None) -> dict | None:
+	"""What the form is told about a number that is already known. One person never gets two records,
+	so the match looks at everyone's leads and deals; but a record the user doesn't reach is shown only
+	as "already with <name>", never by its name, title or status."""
+	if not found or found.get("kind") not in ("lead", "deal"):
+		return found
+	if scope.can(found["doctype"], found["name"]):
+		return found
+	return {
+		"kind": found["kind"],
+		"doctype": found["doctype"],
+		"owner_name": found.get("owner_name"),
+		"restricted": True,
+	}
+
+
 def save(values: dict, client_id: str) -> dict:
 	user = frappe.session.user
 	done = frappe.db.get_value("Sales Capture", {"client_id": client_id, "user": user}, "name")
@@ -65,7 +82,7 @@ def save(values: dict, client_id: str) -> dict:
 	record, matched_by = _record_for(found, data)
 	# Someone else's lead or deal the salesperson may not edit: its owner gets the tasks and the note
 	# (the CRM document's duplicate rule: "the lead owner is told"); the record itself stays as it is.
-	editable = bool(record.has_permission("write"))
+	editable = bool(record.is_new()) or scope.can(record.doctype, record.name, "write")
 	assignee = frappe.session.user if editable else (_owner(record) or frappe.session.user)
 	names = item_names(data["items"])
 	if editable:
@@ -412,7 +429,7 @@ def _add_products(record, items: list[dict], names: dict):
 		)
 		if won:
 			record.status = won[0]
-	record.save()
+	scope.save(record)
 
 
 def add_products(record, items: list[dict], names: dict):

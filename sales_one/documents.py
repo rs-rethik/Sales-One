@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
+from sales_one import scope
+
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
 DEAL = "CRM Deal"
@@ -78,7 +80,7 @@ def _links(doc) -> list[dict]:
 		links.append({"doctype": "Customer", "name": customer, "title": doc.customer_name})
 	field = deal_field(doc.doctype)
 	deal = doc.get(field) if field else None
-	if deal and frappe.db.exists(DEAL, deal) and frappe.has_permission(DEAL, "read", doc=deal):
+	if deal and scope.can(DEAL, deal):
 		title = frappe.db.get_value(DEAL, deal, "organization")
 		links.append({"doctype": DEAL, "name": deal, "title": title or deal})
 	if doc.doctype == QUOTATION:

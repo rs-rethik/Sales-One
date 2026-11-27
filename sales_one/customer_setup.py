@@ -10,6 +10,7 @@ off, there is no wizard and a lead converts the plain CRM way.
 import frappe
 from frappe import _
 
+from sales_one import scope
 from sales_one.activity import DEAL
 
 
@@ -49,8 +50,8 @@ def deal_context(name: str) -> dict:
 		frappe.throw(_("Setting up a customer needs Pranera CRM's wizard and CRM's ERPNext link."))
 	from pranera_crm.erpnext_customer import get_context
 
+	scope.check_mine(DEAL, name, _("set up this deal's customer"))
 	deal = frappe.get_doc(DEAL, name)
-	deal.check_permission("write")
 	return {
 		"deal": {
 			"name": deal.name,
@@ -70,7 +71,7 @@ def link_customer(deal: str, customer: str) -> dict:
 		frappe.throw(_("Linking a customer needs Pranera CRM's wizard and CRM's ERPNext link."))
 	from pranera_crm.erpnext_customer import link_existing_customer
 
-	frappe.get_doc(DEAL, deal).check_permission("write")
+	scope.check_mine(DEAL, deal, _("set up this deal's customer"))
 	frappe.get_doc("Customer", customer).check_permission("read")
 	link_existing_customer(deal, customer)
 	return {"customer": customer}

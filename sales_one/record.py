@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
+from sales_one import scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
@@ -58,8 +59,7 @@ TEXT_LIMIT = 280
 def get(doctype: str, name: str) -> dict:
 	if doctype not in FIELDS:
 		frappe.throw(_("Sales One can show only deals and leads here, not {0}.").format(doctype))
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
+	doc = scope.doc(doctype, name)
 	record = {field: doc.get(field) for field in FIELDS[doctype]}
 	customer = customer_of_deal(doc)
 	owner = record.get(SPEC[doctype]["owner"])
@@ -78,7 +78,7 @@ def get(doctype: str, name: str) -> dict:
 			"stages": _stage_names(doctype),
 			"tasks": tasks,
 			"next_task": tasks[0] if tasks else None,
-			"timeline": timeline(name),
+			"timeline": timeline(doctype, name),
 			"files": _files(doctype, name),
 			"products": [
 				{"product_name": row.product_name, "qty": row.qty, "amount": row.net_amount or row.amount}
@@ -90,7 +90,10 @@ def get(doctype: str, name: str) -> dict:
 			"customer_disabled": bool(customer and frappe.db.get_value("Customer", customer, "disabled")),
 			"quotes": _quotes(customer),
 			"chat": _chat(doctype, name),
-			"can_edit": bool(doc.has_permission("write")),
+			"can_edit": scope.can(doctype, name, "write"),
+			# converting and the customer set-up run in CRM's own code: for the owner or an assignee
+			"is_mine": scope.get().everything or scope.is_mine(doctype, name),
+			"can_reassign": scope.may_reassign(),
 			"lost_reasons": lost_reasons(),
 			"deal": deal_of(name) if doctype == LEAD else None,
 		}
@@ -98,9 +101,14 @@ def get(doctype: str, name: str) -> dict:
 	return record
 
 
-def timeline(name: str) -> list[dict]:
+def timeline(doctype: str, name: str) -> list[dict]:
 	"""Stage changes, comments, emails, calls, notes and tasks, newest first, in plain words.
-	CRM's own activity reader checks that the caller may read the record."""
+
+	CRM's own activity reader opens a record only for its owner or an assignee. A record the user
+	reaches another way (their region, their team) gets Sales One's own reader, which shows the same
+	kinds of entries except emails. The caller has already checked the user reaches the record."""
+	if not frappe.has_permission(doctype, "read", name):
+		return _reached_timeline(doctype, name)
 	from crm.api.activities import get_activities
 
 	activities, calls, notes, tasks, _attachments = get_activities(name)
@@ -124,6 +132,44 @@ def timeline(name: str) -> list[dict]:
 		items.append(_item("note", n.get("title") or "Note", n.get("content"), n))
 	for t in tasks:
 		items.append(_item("task", t.get("title") or "Task", t.get("status"), t))
+	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
+	return items[:TIMELINE_LIMIT]
+
+
+def _reached_timeline(doctype: str, name: str) -> list[dict]:
+	reference = {"reference_doctype": doctype, "reference_docname": name}
+	created = frappe.db.get_value(doctype, name, ["creation", "owner"], as_dict=True)
+	items = [_item("created", "Created", None, created)]
+	for version in frappe.get_all(
+		"Version",
+		filters={"ref_doctype": doctype, "docname": name},
+		fields=["data", "creation", "owner"],
+		order_by="creation desc",
+		limit=TIMELINE_LIMIT,
+	):
+		for field, old, new in (frappe.parse_json(version.data) or {}).get("changed") or []:
+			if field == "status":
+				items.append(_item("stage", f"{old or '—'} → {new}", None, version))
+	for comment in frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": doctype,
+			"reference_name": name,
+			"comment_type": ["in", ["Comment", "Info"]],
+		},
+		fields=["content", "creation", "owner"],
+		order_by="creation desc",
+		limit=TIMELINE_LIMIT,
+	):
+		items.append(_item("comment", "Comment", comment.content, comment))
+	for note in frappe.get_all(
+		"FCRM Note", filters=reference, fields=["title", "content", "creation", "owner"], limit=TIMELINE_LIMIT
+	):
+		items.append(_item("note", note.title or "Note", note.content, note))
+	for task in frappe.get_all(
+		"CRM Task", filters=reference, fields=["title", "status", "creation", "owner"], limit=TIMELINE_LIMIT
+	):
+		items.append(_item("task", task.title or "Task", task.status, task))
 	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
 	return items[:TIMELINE_LIMIT]
 

@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-11-20 18:00:00.000000",
+ "modified": "2026-11-27 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "owner": "Administrator",
@@ -265,6 +265,12 @@
    "read": 1,
    "if_owner": 1,
    "role": "Sales One User"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "if_owner": 1,
+   "role": "Sales One Regional Manager"
   }
  ],
  "field_order": [
