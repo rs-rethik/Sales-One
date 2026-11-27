@@ -5,7 +5,7 @@
 				<div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
 					<div class="h-6 w-2/3 animate-pulse rounded bg-surface-gray-2" />
 					<div class="h-4 w-1/3 animate-pulse rounded bg-surface-gray-2" />
-					<div class="h-20 animate-pulse rounded-xl bg-surface-gray-2" />
+					<div class="h-20 animate-pulse rounded-field bg-surface-gray-2" />
 				</div>
 				<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
 				<template v-else-if="record">
@@ -66,7 +66,7 @@
 							<li
 								v-for="task in record.tasks"
 								:key="task.name"
-								class="flex items-center gap-2 rounded-xl bg-surface-gray-1 px-3 py-2 text-base"
+								class="flex items-center gap-2 rounded-field bg-surface-gray-1 px-3 py-2 text-base"
 							>
 								<span class="min-w-0 flex-1 truncate text-ink-gray-9">{{
 									task.title
@@ -142,7 +142,7 @@ watch(target, async (value) => {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.375rem;
-	border-radius: 0.75rem;
+	border-radius: var(--radius-field);
 	background: var(--surface-gray-2);
 	padding: 0.5rem 0.875rem;
 	font-size: 0.9375rem;

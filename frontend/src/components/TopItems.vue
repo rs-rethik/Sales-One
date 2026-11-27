@@ -7,7 +7,7 @@
 		>
 			<button
 				type="button"
-				class="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-surface-gray-1"
+				class="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-2.5 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
 				:aria-label="`${row.item_name || row.item_code}: see stock`"
 				@click="emit('open', row.item_code)"
 			>

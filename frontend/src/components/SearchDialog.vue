@@ -2,7 +2,7 @@
 	<Teleport to="body">
 		<div
 			v-if="ui.searchOpen"
-			class="fixed inset-0 z-50 flex justify-center bg-[oklch(20%_0.02_180/0.45)] sm:items-start sm:pt-[12vh]"
+			class="fixed inset-0 z-50 flex justify-center bg-[oklch(20%_0.03_258/0.45)] sm:items-start sm:pt-[12vh]"
 			@click.self="close"
 			@keydown.esc="close"
 		>
@@ -10,7 +10,7 @@
 				role="dialog"
 				aria-modal="true"
 				aria-label="Search"
-				class="flex h-full w-full flex-col bg-surface-base sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-2xl sm:shadow-2xl"
+				class="flex h-full w-full flex-col bg-surface-base sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:shadow-overlay"
 			>
 				<div class="safe-top flex items-center gap-2 border-b border-outline-gray-1 px-4">
 					<LucideSearch class="size-5 shrink-0 text-ink-gray-5" />
@@ -19,22 +19,39 @@
 						v-model="text"
 						type="search"
 						class="search-input h-14 min-w-0 flex-1 border-0 bg-transparent px-1 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:outline-none focus:ring-0"
+						aria-label="Search deals, leads, customers and items"
 						placeholder="Names, phone numbers, GSTIN, items"
 						autocomplete="off"
 						enterkeyhint="search"
 					/>
 					<button
 						type="button"
-						class="rounded-lg px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+						class="tap rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 						@click="close"
 					>
 						Close
 					</button>
 				</div>
 				<div class="min-h-0 flex-1 overflow-y-auto p-2">
-					<p v-if="!text.trim()" class="px-3 py-6 text-center text-base text-ink-gray-6">
-						Search deals, leads, customers and items from anywhere.
-					</p>
+					<section v-if="!text.trim()" class="pb-2">
+						<h3
+							class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-ink-gray-5"
+						>
+							Go to
+						</h3>
+						<button
+							v-for="place in PLACES"
+							:key="place.name"
+							type="button"
+							class="flex min-h-11 w-full items-center gap-3 rounded-field px-3 py-2 text-left text-base text-ink-gray-9 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+							@click="go(place.name)"
+						>
+							<span class="shrink-0">{{ place.label }}</span>
+							<span class="ml-auto min-w-0 truncate text-sm text-ink-gray-5">{{
+								place.hint
+							}}</span>
+						</button>
+					</section>
 					<p
 						v-else-if="loading && !hasResults"
 						class="px-3 py-6 text-center text-base text-ink-gray-6"
@@ -65,7 +82,7 @@
 								v-for="row in group.rows"
 								:key="row.name"
 								type="button"
-								class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-surface-gray-2"
+								class="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3"
 								@click="open(group.key, row)"
 							>
 								<InitialsAvatar :name="row.title" />
@@ -187,6 +204,19 @@ function open(kind, row) {
 	}[kind];
 	close();
 	router.push(target);
+}
+
+// Before anything is typed: the places a search usually ends at.
+const PLACES = [
+	{ name: "Pipeline", label: "Pipeline", hint: "Deals and leads" },
+	{ name: "Customers", label: "Customers", hint: "Sales, dues, orders" },
+	{ name: "Quotes", label: "Quotes and orders", hint: "What you sent and booked" },
+	{ name: "Stock", label: "Catalogue and stock", hint: "Every item, every warehouse" },
+	{ name: "NewLead", label: "New lead", hint: "Someone to follow up" },
+];
+function go(name) {
+	close();
+	router.push({ name });
 }
 
 function close() {

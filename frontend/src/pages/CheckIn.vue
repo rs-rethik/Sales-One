@@ -7,7 +7,7 @@
 					<div class="flex flex-col gap-1">
 						<p class="text-sm text-ink-gray-6">{{ today }}</p>
 						<h1
-							class="text-[26px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+							class="text-display font-semibold leading-tight tracking-tight text-ink-gray-9"
 						>
 							{{ greeting(now) }}, {{ firstName(boot.full_name) }}
 						</h1>
@@ -32,7 +32,7 @@
 				<Button
 					variant="solid"
 					size="lg"
-					class="w-full !h-11 !rounded-xl !text-base"
+					class="w-full btn-lg"
 					:disabled="!!waitingFor"
 					:loading="busy"
 					@click="start"

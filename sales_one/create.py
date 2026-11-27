@@ -9,17 +9,21 @@ gets two records (the CRM document's duplicate rule, M7).
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
+from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate, validate_email_address
 
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
 	TASK_TIME,
+	add_products,
 	attach_own_file,
 	clean_mobile,
+	item_names,
 	match,
 	mobile_pattern,
 	territory_for,
 )
+from sales_one.customer_setup import customer_of_deal
+from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
 
 MAX_LINES = 50
 MAX_CUSTOMERS = 5
@@ -49,6 +53,98 @@ def options() -> dict:
 		else [],
 		"has_employee": bool(_employee(throw=False)) if _has_hrms() else False,
 	}
+
+
+ORGANIZATION = "CRM Organization"
+# what the deal form shows of an organisation, and asks for a new one (CRM's own create_organization)
+ORGANIZATION_FIELDS = ("website", "industry", "territory", "no_of_employees", "annual_revenue")
+CONTACT_FIELDS = ["name", "full_name", "mobile_no", "email_id", "designation", "company_name"]
+MAX_CONTACTS = 8
+
+
+def deal_options() -> dict:
+	"""The choices the deal form offers for a new organisation."""
+	return {
+		"industries": frappe.get_all("CRM Industry", pluck="name", order_by="name asc"),
+		"territories": frappe.get_all(
+			"CRM Territory", filters={"is_group": 0}, pluck="name", order_by="name asc"
+		),
+		"employee_ranges": _employee_ranges(),
+	}
+
+
+def _employee_ranges() -> list[str]:
+	field = frappe.get_meta(ORGANIZATION).get_field("no_of_employees")
+	return [o for o in (field.options or "").split("\n") if o] if field else []
+
+
+def organization_details(name: str) -> dict:
+	"""An organisation the rep picked on the deal form: its details and the people saved for it."""
+	org = frappe.get_doc(ORGANIZATION, name)
+	org.check_permission("read")
+	return {
+		"name": org.name,
+		"title": org.organization_name or org.name,
+		**{field: org.get(field) for field in ORGANIZATION_FIELDS},
+		"currency": org.currency,
+		"city": frappe.db.get_value("Address", org.address, "city") if org.address else None,
+		"contacts": contacts(None, org.name),
+	}
+
+
+def contacts(text: str | None, organization: str | None) -> list[dict]:
+	"""Contacts by name, mobile or email (the organisation's own first); with no text, the
+	organisation's contacts."""
+	text = (text or "").strip()
+	if not text:
+		if not organization or not frappe.has_permission("Contact", "read"):
+			return []
+		return _with_organization(
+			frappe.get_list(
+				"Contact",
+				filters={"company_name": organization},
+				fields=CONTACT_FIELDS,
+				order_by="modified desc",
+				limit_page_length=MAX_CONTACTS,
+			)
+		)
+	digits = "".join(c for c in text if c.isdigit())
+	if len(digits) >= 4 and not any(c.isalpha() for c in text):
+		# part of a number, saved as typed ("+91 98430 12345"): the digits with anything between them;
+		# a contact's numbers live in its phone rows, mobile_no only copies the primary one
+		pattern = "%" + "%".join(digits[-10:]) + "%"
+		names = frappe.get_all(
+			"Contact Phone", filters={"parenttype": "Contact", "phone": ["like", pattern]}, pluck="parent"
+		)
+		if not names:
+			return []
+		filters, or_filters = {"name": ["in", names]}, None
+	else:
+		like = f"%{text}%"
+		filters, or_filters = None, {"full_name": ["like", like], "email_id": ["like", like]}
+	rows = frappe.get_list(
+		"Contact",
+		filters=filters,
+		or_filters=or_filters,
+		fields=CONTACT_FIELDS,
+		order_by="modified desc",
+		limit_page_length=MAX_CONTACTS,
+	)
+	rows.sort(key=lambda row: row.company_name != organization)
+	return _with_organization(rows)
+
+
+def _with_organization(rows: list[dict]) -> list[dict]:
+	"""``organization``: the CRM Organization a contact works at (its company_name), when there is one."""
+	names = {row.company_name for row in rows if row.company_name}
+	known = (
+		set(frappe.get_all(ORGANIZATION, filters={"name": ["in", list(names)]}, pluck="name"))
+		if names
+		else set()
+	)
+	for row in rows:
+		row["organization"] = row.company_name if row.company_name in known else None
+	return rows
 
 
 def organizations(text: str | None) -> list[dict]:
@@ -151,9 +247,14 @@ def lead(values: dict) -> dict:
 	data.mobile_no = clean_mobile(data.mobile_no)
 	if not data.first_name:
 		frappe.throw(_("Type the person's name."))
+	items = _products(values.get("items"))
 	existing = _existing(data.mobile_no)
 	if existing:
 		return {"existing": existing}
+	names = item_names(items)
+	for index, row in enumerate(items, start=1):
+		if row["item_code"] not in names:
+			frappe.throw(_("Product {0}: item {1} wasn't found.").format(index, row["item_code"]))
 	doc = frappe.new_doc(LEAD)
 	doc.update(
 		{
@@ -166,8 +267,27 @@ def lead(values: dict) -> dict:
 			"lead_owner": frappe.session.user,
 		}
 	)
+	add_products(doc, items, names)
 	doc.insert()
 	return {"doctype": LEAD, "name": doc.name}
+
+
+def _products(rows) -> list[dict]:
+	"""The products the person is interested in: an item and a quantity, which may be left at 0."""
+	if rows in (None, ""):
+		return []
+	if not isinstance(rows, list) or len(rows) > MAX_LINES:
+		frappe.throw(_("Add up to {0} products to one lead.").format(MAX_LINES))
+	items = []
+	for index, row in enumerate(rows, start=1):
+		code = str(row.get("item_code") or "").strip() if isinstance(row, dict) else ""
+		if not code:
+			frappe.throw(_("Product {0} has no item.").format(index))
+		qty = flt(row.get("qty"))
+		if qty < 0:
+			frappe.throw(_("Product {0} ({1}): the quantity can't be below zero.").format(index, code))
+		items.append({"item_code": code, "qty": qty})
+	return items
 
 
 def deal(values: dict) -> dict:
@@ -178,25 +298,16 @@ def deal(values: dict) -> dict:
 		(
 			"organization",
 			"organization_name",
+			"contact",
 			"first_name",
+			"last_name",
 			"mobile_no",
+			"email",
 			"expected_deal_value",
 			"expected_closure_date",
+			*ORGANIZATION_FIELDS,
 		),
 	)
-	if data.organization:
-		frappe.get_doc("CRM Organization", data.organization).check_permission("read")
-	elif not data.organization_name:
-		frappe.throw(_("Pick the organisation, or type the name of a new one."))
-	contact = None
-	if data.mobile_no:
-		data.mobile_no = clean_mobile(data.mobile_no)
-		existing = _existing(data.mobile_no)
-		# a contact of the organisation the deal is for becomes the deal's contact
-		if existing and existing["kind"] == "contact" and existing["organization"] == data.organization:
-			contact = existing["contact"]
-		elif existing:
-			return {"existing": existing}
 	if data.expected_closure_date and getdate(data.expected_closure_date) < getdate(nowdate()):
 		frappe.throw(
 			_("The expected closing date can't be in the past ({0}).").format(
@@ -206,13 +317,39 @@ def deal(values: dict) -> dict:
 	value = flt(data.expected_deal_value)
 	if value < 0:
 		frappe.throw(_("The expected value can't be below zero ({0}).").format(value))
+	if data.organization:
+		frappe.get_doc(ORGANIZATION, data.organization).check_permission("read")
+		new_organization = {}
+	elif data.organization_name:
+		new_organization = _new_organization(data)
+	else:
+		frappe.throw(_("Pick the organisation, or type the name of a new one."))
+	contact = None
+	if data.contact:
+		frappe.get_doc("Contact", data.contact).check_permission("read")
+		contact = data.contact
+	elif not (data.first_name or data.mobile_no):
+		frappe.throw(_("Pick the contact, or type the name of a new one."))
+	if data.email and not contact:
+		data.email = validate_email_address(data.email, throw=True)
+	if data.mobile_no and not contact:
+		data.mobile_no = clean_mobile(data.mobile_no)
+		existing = _existing(data.mobile_no)
+		# a contact of the organisation the deal is for becomes the deal's contact
+		if existing and existing["kind"] == "contact" and existing["organization"] == data.organization:
+			contact = existing["contact"]
+		elif existing:
+			return {"existing": existing}
 	name = create_deal(
 		{
 			"organization": data.organization or None,
 			"organization_name": None if data.organization else data.organization_name,
+			**new_organization,
 			"contact": contact,
 			"first_name": None if contact else data.first_name or None,
+			"last_name": None if contact else data.last_name or None,
 			"mobile_no": None if contact else data.mobile_no or None,
+			"email": None if contact else data.email or None,
 			"expected_deal_value": value or None,
 			"expected_closure_date": data.expected_closure_date or None,
 			"status": _first_status(DEAL),
@@ -220,6 +357,25 @@ def deal(values: dict) -> dict:
 		}
 	)
 	return {"doctype": DEAL, "name": name}
+
+
+def _new_organization(data) -> dict:
+	"""The details of a new organisation, checked against CRM's own lists."""
+	for field, doctype in (("industry", "CRM Industry"), ("territory", "CRM Territory")):
+		if data[field] and not frappe.db.exists(doctype, data[field]):
+			frappe.throw(_("{0} isn't in the list of {1}. Pick one from it.").format(data[field], _(doctype)))
+	if data.no_of_employees and data.no_of_employees not in _employee_ranges():
+		frappe.throw(_("Pick the number of employees from the list, not {0}.").format(data.no_of_employees))
+	revenue = flt(data.annual_revenue)
+	if revenue < 0:
+		frappe.throw(_("The annual revenue can't be below zero ({0}).").format(revenue))
+	return {
+		"website": data.website or None,
+		"industry": data.industry or None,
+		"territory": data.territory or None,
+		"no_of_employees": data.no_of_employees or None,
+		"annual_revenue": revenue or None,
+	}
 
 
 def _existing(mobile_no: str) -> dict | None:
@@ -249,37 +405,207 @@ def quotation(values: dict) -> dict:
 	"""Make and submit an ERPNext Quotation for a customer (or the customer of the deal it came from)."""
 	if not isinstance(values, dict):
 		frappe.throw(_("The quotation didn't arrive whole. Try again."))
-	customer = _customer_of(values.get("party"))
-	valid_till = getdate(values.get("valid_till")) if values.get("valid_till") else None
-	if valid_till and valid_till < getdate(nowdate()):
-		frappe.throw(_("Valid till can't be in the past ({0}).").format(frappe.format(valid_till, "Date")))
-	lines = _lines(values.get("items"))
+	party = values.get("party")
+	customer = _customer_of(party)
+	valid_till = _future_date(values.get("valid_till"), _("Valid till"))
+	doc = _selling_doc(
+		QUOTATION,
+		{"quotation_to": "Customer", "party_name": customer, "order_type": "Sales", "valid_till": valid_till},
+		_lines(values.get("items")),
+	)
+	_link_deal(doc, _deal_of(party))
+	doc.insert()
+	doc.submit()
+	return {"doctype": QUOTATION, "name": doc.name}
+
+
+def sales_order(values: dict) -> dict:
+	"""Make an ERPNext Sales Order for a customer (or the customer of the deal it came from), or against
+	a submitted quotation (``quotation``): saved as a draft for the office to check, or submitted at
+	once when ``submit`` is set."""
+	if not isinstance(values, dict):
+		frappe.throw(_("The order didn't arrive whole. Try again."))
+	delivery = _future_date(values.get("delivery_date"), _("Delivery date"))
+	if not delivery:
+		frappe.throw(_("Pick the delivery date."))
+	if values.get("quotation"):
+		doc = _order_from_quotation(str(values["quotation"]), values.get("items"), delivery)
+	else:
+		party = values.get("party")
+		customer = _customer_of(party)
+		lines = _lines(values.get("items"))
+		for line in lines:
+			line["delivery_date"] = delivery
+		doc = _selling_doc(
+			SALES_ORDER,
+			{"customer": customer, "order_type": "Sales", "delivery_date": delivery},
+			lines,
+		)
+		_link_deal(doc, _deal_of(party))
+	doc.insert()
+	if values.get("submit"):
+		doc.check_permission("submit")
+		doc.submit()
+	return {"doctype": SALES_ORDER, "name": doc.name, "docstatus": doc.docstatus}
+
+
+def _order_from_quotation(quotation: str, rows, delivery):
+	"""ERPNext's own Quotation → Sales Order mapping, so each order line points to its quotation line
+	and the quotation's status follows. The quoted rates stay; the rep picks how much of each line to
+	order now (up to what is left), and the order links to the quotation's deal."""
+	from erpnext.selling.doctype.quotation.quotation import make_sales_order
+
+	source = frappe.get_doc(QUOTATION, quotation)
+	source.check_permission("read")
+	if source.quotation_to != "Customer":
+		frappe.throw(
+			_("{0} is for a {1}, not a customer. Order it from ERPNext.").format(
+				quotation, source.quotation_to
+			)
+		)
+	wanted = _quotation_lines(rows)
+	doc = make_sales_order(quotation)
+	mapped = {row.quotation_item: row for row in doc.items}
+	for line, qty in wanted.items():
+		row = mapped.get(line)
+		if not row:
+			frappe.throw(
+				_("A line of {0} is already ordered in full or was removed. Reload the quotation.").format(
+					quotation
+				)
+			)
+		if flt(qty, row.precision("qty")) > flt(row.qty, row.precision("qty")):
+			frappe.throw(
+				_("{0}: only {1} {2} left to order, not {3}.").format(
+					row.item_name or row.item_code, f"{flt(row.qty):g}", row.uom, f"{flt(qty):g}"
+				)
+			)
+	doc.items = [row for row in doc.items if wanted.get(row.quotation_item)]
+	for index, row in enumerate(doc.items, start=1):
+		row.idx = index
+		row.qty = wanted[row.quotation_item]
+		row.delivery_date = delivery
+	doc.delivery_date = delivery
+	_link_deal(doc, source.get(deal_field(QUOTATION)) if deal_field(QUOTATION) else None)
+	_fill_warehouses(doc)
+	doc.run_method("calculate_taxes_and_totals")
+	return doc
+
+
+def _quotation_lines(rows) -> dict:
+	"""{quotation line: qty} from the form; lines left at 0 are not ordered now."""
+	if not isinstance(rows, list) or not rows:
+		frappe.throw(_("Add at least one item."))
+	if len(rows) > MAX_LINES:
+		frappe.throw(_("An order can have up to {0} items; this one has {1}.").format(MAX_LINES, len(rows)))
+	wanted = {}
+	for index, row in enumerate(rows, start=1):
+		if not isinstance(row, dict) or not row.get("quotation_item"):
+			frappe.throw(_("Row {0} has no quotation line.").format(index))
+		qty = flt(row.get("qty"))
+		if qty < 0:
+			frappe.throw(_("Row {0}: the quantity can't be below zero.").format(index))
+		if qty:
+			wanted[str(row["quotation_item"])] = qty
+	if not wanted:
+		frappe.throw(_("Type a quantity above 0 for at least one item."))
+	return wanted
+
+
+def _deal_of(party) -> str | None:
+	return party["name"] if isinstance(party, dict) and party.get("doctype") == DEAL else None
+
+
+def _link_deal(doc, deal: str | None):
+	"""Point the quotation or order at its CRM Deal, on sites that have the field for it."""
+	field = deal_field(doc.doctype)
+	if deal and field:
+		doc.set(field, deal)
+
+
+def _future_date(value, label: str):
+	day = getdate(value) if value else None
+	if day and day < getdate(nowdate()):
+		frappe.throw(_("{0} can't be in the past ({1}).").format(label, frappe.format(day, "Date")))
+	return day
+
+
+def _selling_doc(doctype: str, header: dict, lines: list[dict]):
+	"""A Quotation or Sales Order with ERPNext's own defaults, taxes and totals, and the rate the
+	salesperson typed winning over the price list's (ERPNext keeps the list rate beside it)."""
 	company = default_company()
 	if not company:
 		frappe.throw(_("No company is set as the default. Ask your manager to set one in ERPNext."))
-
-	doc = frappe.new_doc("Quotation")
-	doc.update(
-		{
-			"quotation_to": "Customer",
-			"party_name": customer,
-			"company": company,
-			"order_type": "Sales",
-			"transaction_date": nowdate(),
-			"valid_till": valid_till,
-		}
-	)
+	doc = frappe.new_doc(doctype)
+	doc.update({**header, "company": company, "transaction_date": nowdate()})
 	for line in lines:
-		doc.append("items", {"item_code": line["item_code"], "qty": line["qty"]})
+		row = {"item_code": line["item_code"], "qty": line["qty"]}
+		if line.get("delivery_date"):
+			row["delivery_date"] = line["delivery_date"]
+		doc.append("items", row)
 	doc.run_method("set_missing_values")
-	# the rate the salesperson typed wins over the price list's (ERPNext keeps the list rate beside it)
 	for row, line in zip(doc.items, lines, strict=True):
 		if line["rate"] is not None:
 			row.rate = line["rate"]
+	if doctype == "Sales Order":
+		_fill_warehouses(doc)
 	doc.run_method("calculate_taxes_and_totals")
-	doc.insert()
-	doc.submit()
-	return {"doctype": "Quotation", "name": doc.name}
+	return doc
+
+
+def _fill_warehouses(doc):
+	"""Stock items ship from the item's default warehouse for the order's company (ERPNext fills it on
+	a new line, but not on a line mapped from a quotation made without one); else from Stock
+	Settings' default warehouse when it belongs to that company."""
+	missing = [row for row in doc.items if not row.warehouse and row.is_stock_item]
+	if not missing:
+		return
+	item_defaults = dict(
+		frappe.get_all(
+			"Item Default",
+			filters={
+				"parenttype": "Item",
+				"parent": ["in", list({row.item_code for row in missing})],
+				"company": doc.company,
+				"default_warehouse": ["is", "set"],
+			},
+			fields=["parent", "default_warehouse"],
+			as_list=True,
+		)
+	)
+	default = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+	if default and frappe.db.get_value("Warehouse", default, "company") != doc.company:
+		default = None
+	for row in missing:
+		row.warehouse = item_defaults.get(row.item_code) or default
+		if not row.warehouse:
+			frappe.throw(
+				_("{0} has no warehouse to ship from. Ask the office to set its default warehouse.").format(
+					row.item_name or row.item_code
+				)
+			)
+
+
+def record_lines(doctype: str, name: str) -> list[dict]:
+	"""The products on a deal or lead as order lines: ERPNext items with stock and the list rate."""
+	from sales_one.stock import lines_for
+
+	if doctype not in (DEAL, LEAD):
+		frappe.throw(_("Lines come only from a deal or a lead, not {0}.").format(doctype))
+	record = frappe.get_doc(doctype, name)
+	record.check_permission("read")
+	products = [row for row in record.products if row.product_code]
+	codes = dict(
+		frappe.get_all(
+			"CRM Product",
+			filters={"name": ["in", [row.product_code for row in products]]},
+			fields=["name", "product_code"],
+			as_list=True,
+		)
+	)
+	items = lines_for([codes[row.product_code] for row in products if codes.get(row.product_code)])
+	qty = {codes.get(row.product_code): row.qty for row in products}
+	return [{**item, "qty": qty.get(item["name"]) or 0} for item in items]
 
 
 def _customer_of(party) -> str:
@@ -290,20 +616,24 @@ def _customer_of(party) -> str:
 		frappe.get_doc("Customer", name).check_permission("read")
 		return name
 	if doctype not in (DEAL, LEAD):
-		frappe.throw(_("A quotation is for a customer, a deal or a lead, not a {0}.").format(doctype))
+		frappe.throw(_("A quote or order is for a customer, a deal or a lead, not a {0}.").format(doctype))
 	record = frappe.get_doc(doctype, name)
 	record.check_permission("read")
-	# the same rule as the deal screen's quotes: the ERPNext customer with the organisation's name
-	customer = record.organization and frappe.get_list(
-		"Customer", filters={"customer_name": record.organization}, pluck="name", limit_page_length=1
-	)
+	# the same rule as the deal screen: the customer linked to the deal, else the organisation's
+	customer = customer_of_deal(record)
 	if not customer:
 		frappe.throw(
-			_("{0} isn't an ERPNext customer yet, so it can't get a quotation. Pick the customer.").format(
-				record.organization or name
+			_("{0} has no ERPNext customer yet. Set up the customer first.").format(
+				record.organization or record.get("lead_name") or name
 			)
 		)
-	return customer[0]
+	if frappe.db.get_value("Customer", customer, "disabled"):
+		frappe.throw(
+			_("The customer {0} is waiting for the office to check and enable it in ERPNext.").format(
+				customer
+			)
+		)
+	return customer
 
 
 def _lines(rows) -> list[dict]:

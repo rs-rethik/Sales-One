@@ -1,11 +1,12 @@
 <template>
 	<div class="flex min-h-0 flex-1">
-		<SideBar class="hidden lg:flex" />
+		<!-- phones: the tab bar; tablets: an icon rail; laptops: the full sidebar -->
+		<SideBar class="hidden md:flex" />
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 			<AppHeader />
 			<slot />
 			<!-- forms keep their own footer button instead of the tab bar -->
-			<BottomBar v-if="!route.meta.form" class="lg:hidden" />
+			<BottomBar v-if="!route.meta.form" class="md:hidden" />
 		</div>
 		<NewSheet />
 		<SearchDialog />

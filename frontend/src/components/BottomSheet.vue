@@ -3,7 +3,7 @@
 		<Transition name="sheet">
 			<div
 				v-if="open"
-				class="fixed inset-0 z-50 flex items-end justify-center bg-[oklch(20%_0.02_180/0.45)] lg:items-center"
+				class="fixed inset-0 z-50 flex items-end justify-center bg-[oklch(20%_0.03_258/0.45)] lg:items-center"
 				@click.self="open = false"
 				@keydown.esc="open = false"
 			>
@@ -13,7 +13,7 @@
 					aria-modal="true"
 					:aria-label="title"
 					tabindex="-1"
-					class="sheet-panel safe-bottom w-full max-w-lg rounded-t-3xl bg-surface-base shadow-2xl outline-none lg:rounded-3xl"
+					class="sheet-panel safe-bottom w-full max-w-lg rounded-t-card bg-surface-base shadow-overlay outline-none lg:rounded-card"
 				>
 					<div class="flex justify-center pt-2.5 lg:hidden">
 						<span class="h-1 w-10 rounded-full bg-surface-gray-4" />
@@ -22,7 +22,7 @@
 						<h2 class="flex-1 text-lg font-semibold text-ink-gray-9">{{ title }}</h2>
 						<button
 							type="button"
-							class="grid size-8 place-items-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2"
+							class="tap grid size-8 place-items-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 							aria-label="Close"
 							@click="open = false"
 						>
@@ -52,11 +52,11 @@ watch(open, async (value) => {
 <style scoped>
 .sheet-enter-active,
 .sheet-leave-active {
-	transition: opacity 0.18s ease;
+	transition: opacity var(--duration-base) var(--ease-standard);
 }
 .sheet-enter-active .sheet-panel,
 .sheet-leave-active .sheet-panel {
-	transition: transform 0.22s ease;
+	transition: transform var(--duration-slow) var(--ease-standard);
 }
 .sheet-enter-from,
 .sheet-leave-to {

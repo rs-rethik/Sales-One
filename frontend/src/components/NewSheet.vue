@@ -7,10 +7,13 @@
 			<li v-for="action in actions" :key="action.kind">
 				<button
 					type="button"
-					class="flex h-full w-full flex-col items-start gap-2 rounded-2xl border border-outline-gray-1 bg-surface-base p-3.5 text-left transition-colors hover:bg-surface-gray-1"
+					class="flex h-full w-full flex-col items-start gap-2 rounded-card border border-outline-gray-1 bg-surface-base p-3.5 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
 					@click="go(action)"
 				>
-					<span class="grid size-9 place-items-center rounded-xl" :class="action.tone">
+					<span
+						class="grid size-9 place-items-center rounded-field"
+						:class="action.tone"
+					>
 						<LucideUserPlus v-if="action.kind === 'lead'" class="size-5" />
 						<LucideHandshake v-else-if="action.kind === 'deal'" class="size-5" />
 						<LucideFileText v-else-if="action.kind === 'quotation'" class="size-5" />

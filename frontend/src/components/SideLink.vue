@@ -3,11 +3,12 @@
 		:is="href ? 'a' : 'router-link'"
 		:to="href ? undefined : to"
 		:href="href"
-		class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-base transition-colors"
+		class="relative flex h-10 items-center lg:h-9 justify-center gap-2.5 rounded-control px-2.5 text-base transition-colors lg:justify-start"
+		:title="label"
 		:class="
 			active
 				? 'bg-brand-soft font-medium text-brand-ink'
-				: 'text-ink-gray-7 hover:bg-surface-gray-2'
+				: 'text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3'
 		"
 		:aria-current="active ? 'page' : undefined"
 	>
@@ -22,13 +23,19 @@
 		<LucideUsers v-else-if="icon === 'users'" class="size-4 shrink-0" />
 		<LucideCircleCheck v-else-if="icon === 'check'" class="size-4 shrink-0" />
 		<LucideSettings v-else-if="icon === 'settings'" class="size-4 shrink-0" />
-		<span class="min-w-0 flex-1 truncate">{{ label }}</span>
+		<span class="hidden min-w-0 flex-1 truncate lg:block">{{ label }}</span>
+		<span class="sr-only lg:hidden">{{ label }}</span>
 		<span
 			v-if="count"
-			class="text-sm tabular-nums"
+			class="hidden text-sm tabular-nums lg:inline"
 			:class="active ? 'text-brand-ink' : 'text-ink-gray-5'"
 			>{{ count }}</span
 		>
+		<!-- on the rail a count is a dot -->
+		<span
+			v-if="count"
+			class="absolute right-2 top-1.5 size-1.5 rounded-full bg-brand lg:hidden"
+		/>
 	</component>
 </template>
 

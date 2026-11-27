@@ -11,7 +11,7 @@
 					type="search"
 					placeholder="Search deals and leads"
 					autocomplete="off"
-					class="h-11 w-full rounded-xl border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
 				/>
 			</label>
 			<PillTabs v-model="view" :tabs="tabs" />
@@ -21,7 +21,7 @@
 			<div
 				v-for="n in 3"
 				:key="n"
-				class="h-72 w-72 shrink-0 animate-pulse rounded-2xl bg-surface-gray-2"
+				class="h-72 w-72 shrink-0 animate-pulse rounded-card bg-surface-gray-2"
 			/>
 		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
@@ -35,7 +35,7 @@
 				<section
 					v-for="column in deals.columns"
 					:key="column.stage"
-					class="flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col gap-2 rounded-2xl bg-surface-gray-2 p-2.5 sm:w-72"
+					class="flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col gap-2 rounded-card bg-surface-gray-2 p-2.5 sm:w-72"
 				>
 					<header class="flex items-baseline gap-2 px-1.5 pt-0.5">
 						<h2 class="text-base font-semibold text-ink-gray-9">{{ column.stage }}</h2>
@@ -61,7 +61,7 @@
 				</section>
 			</div>
 			<p class="text-sm text-ink-gray-5">
-				Moving a deal to another stage by dragging comes in the next step.
+				To move a deal to another stage, open it and tap Move.
 			</p>
 		</template>
 
@@ -87,7 +87,7 @@
 		<template v-else-if="view === 'leads' && leads">
 			<p
 				v-if="!leads.count"
-				class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+				class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 			>
 				No open leads{{ text ? " match your search" : "" }}.
 			</p>

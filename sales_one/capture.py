@@ -8,7 +8,7 @@ Everything is written with the salesperson's own CRM permissions, in one transac
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, escape_html, get_datetime, getdate, nowdate
+from frappe.utils import add_days, escape_html, flt, get_datetime, getdate, nowdate
 
 from sales_one.activity import DEAL, LEAD
 
@@ -67,7 +67,7 @@ def save(values: dict, client_id: str) -> dict:
 	# (the CRM document's duplicate rule: "the lead owner is told"); the record itself stays as it is.
 	editable = bool(record.has_permission("write"))
 	assignee = frappe.session.user if editable else (_owner(record) or frappe.session.user)
-	names = _item_names(data["items"])
+	names = item_names(data["items"])
 	if editable:
 		_add_products(record, data["items"], names)
 	tasks = _want_tasks(record, data["items"], names, assignee, editable)
@@ -384,31 +384,24 @@ def _title(record) -> str:
 # --- what it creates -------------------------------------------------------------------------------
 
 
-def _item_names(items: list[dict]) -> dict:
+def item_names(items: list[dict]) -> dict:
+	"""{item code: item name} for the enabled items among the lines."""
 	codes = list({row["item_code"] for row in items})
 	if not codes:
 		return {}
 	return dict(
-		frappe.get_all("Item", filters={"name": ["in", codes]}, fields=["name", "item_name"], as_list=True)
+		frappe.get_all(
+			"Item",
+			filters={"name": ["in", codes], "disabled": 0},
+			fields=["name", "item_name"],
+			as_list=True,
+		)
 	)
 
 
 def _add_products(record, items: list[dict], names: dict):
-	"""Products on the lead or deal (CRM's own product list), and the status a want moves it to."""
-	from sales_one.stock import selling_rates
-
-	rates = selling_rates([row["item_code"] for row in items])
-	for row in items:
-		name = names.get(row["item_code"]) or row["item_code"]
-		record.append(
-			"products",
-			{
-				"product_code": _crm_product(row["item_code"], name),
-				"product_name": name,
-				"qty": row["qty"],
-				"rate": rates.get(row["item_code"]) or 0,
-			},
-		)
+	"""Products on the lead or deal, and the status a want moves it to."""
+	add_products(record, items, names)
 	if record.doctype == LEAD and any(r["want"] == "Bulk Enquiry" for r in items):
 		status = frappe.get_cached_doc("Sales One Settings").requirement_status
 		if status:
@@ -420,6 +413,31 @@ def _add_products(record, items: list[dict], names: dict):
 		if won:
 			record.status = won[0]
 	record.save()
+
+
+def add_products(record, items: list[dict], names: dict):
+	"""ERPNext items on the lead's or deal's own product list (CRM Products) at the list rate, with
+	the amounts and totals CRM's own form would show."""
+	from sales_one.stock import selling_rates
+
+	rates = selling_rates([row["item_code"] for row in items])
+	for row in items:
+		name = names.get(row["item_code"]) or row["item_code"]
+		rate = flt(rates.get(row["item_code"]))
+		amount = flt(row["qty"]) * rate
+		record.append(
+			"products",
+			{
+				"product_code": _crm_product(row["item_code"], name),
+				"product_name": name,
+				"qty": row["qty"],
+				"rate": rate,
+				"amount": amount,
+				"net_amount": amount,
+			},
+		)
+	record.total = sum(flt(row.amount) for row in record.products)
+	record.net_total = sum(flt(row.net_amount) or flt(row.amount) for row in record.products)
 
 
 def _crm_product(item_code: str, item_name: str) -> str:

@@ -28,7 +28,7 @@
 			<Button
 				variant="solid"
 				size="lg"
-				class="w-full !h-11 !rounded-xl !text-base"
+				class="w-full btn-lg"
 				:disabled="!location && boot.location_required"
 				:loading="busy"
 				@click="end"

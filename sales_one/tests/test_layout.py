@@ -107,6 +107,41 @@ class TestLayoutScreens(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			pipeline_api.get_record("CRM Deal", theirs)
 
+	def test_lead_moves_and_a_lost_status_needs_a_reason(self):
+		lead = make_lead(REP, "Stage Test")
+		lost = frappe.get_all("CRM Lead Status", filters={"type": "Lost"}, pluck="name", limit=1)[0]
+		if not frappe.db.exists("CRM Lost Reason", "Other"):
+			frappe.get_doc({"doctype": "CRM Lost Reason", "lost_reason": "Other"}).insert()
+		frappe.set_user(REP)
+		pipeline_api.move_stage("CRM Lead", lead, "Contacted")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead, "status"), "Contacted")
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick why it was lost"):
+			pipeline_api.move_stage("CRM Lead", lead, lost)
+		with self.assertRaisesRegex(frappe.ValidationError, "reason is Other"):
+			pipeline_api.move_stage("CRM Lead", lead, lost, lost_reason="Other")
+		pipeline_api.move_stage("CRM Lead", lead, lost, lost_reason="Other", lost_notes="Bought elsewhere")
+		self.assertEqual(
+			frappe.db.get_value("CRM Lead", lead, ["status", "lost_reason", "lost_notes"]),
+			(lost, "Other", "Bought elsewhere"),
+		)
+
+	def test_reps_cannot_move_someone_elses_lead(self):
+		theirs = make_lead(OTHER_REP, "Theirs Test")
+		frappe.set_user(REP)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.move_stage("CRM Lead", theirs, "Contacted")
+
+	def test_converting_a_lead_makes_one_deal(self):
+		lead = make_lead(REP, "Convert Test")
+		frappe.db.set_value("CRM Lead", lead, "organization", "Convert Knits Test")
+		frappe.set_user(REP)
+		deal = pipeline_api.convert_lead(lead)["name"]
+		self.assertEqual(
+			frappe.db.get_value("CRM Deal", deal, ["lead", "organization"]), (lead, "Convert Knits Test")
+		)
+		self.assertEqual(pipeline_api.convert_lead(lead)["name"], deal)
+		self.assertEqual(pipeline_api.get_record("CRM Lead", lead)["deal"], deal)
+
 	def test_new_lead_number_finds_existing_records(self):
 		lead = make_lead(REP, "Karthik Test")
 		frappe.db.set_value("CRM Lead", lead, "mobile_no", "+91 98430 12345")

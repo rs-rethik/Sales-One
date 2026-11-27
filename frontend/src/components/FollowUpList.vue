@@ -30,7 +30,7 @@
 					<button
 						v-if="row.reference_docname"
 						type="button"
-						class="truncate text-sm text-ink-gray-6 underline-offset-4 hover:text-ink-gray-9 hover:underline"
+						class="tap truncate text-sm text-ink-gray-6 underline-offset-4 hover:text-ink-gray-9 hover:underline"
 						@click="
 							emit('open', {
 								doctype: row.reference_doctype,

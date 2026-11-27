@@ -15,8 +15,8 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:syste
 background:#f2f5f9;color:#1b2333;text-align:center;padding:24px;box-sizing:border-box}
 @media (prefers-color-scheme:dark){body{background:#121722;color:#e6eaf2}p{color:#9aa3b5}}
 img{width:72px;height:72px;border-radius:18px}h1{font-size:22px;margin:16px 0 6px}
-p{color:#566a64;margin:0 0 20px;max-width:320px}
-button{border:0;border-radius:999px;background:#0d5c55;color:#fff;font-size:15px;padding:10px 22px}
+p{color:#555e6d;margin:0 0 20px;max-width:320px}
+button{border:0;border-radius:12px;background:#006fe6;color:#fff;font-size:15px;padding:10px 22px}
 </style></head><body><main>
 <img src="/assets/sales_one/pwa/icon-192.png" alt="">
 <h1>You're offline</h1><p>Sales One needs the internet to show your day. It will be back as soon as you're online.</p>

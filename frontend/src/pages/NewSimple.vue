@@ -42,7 +42,7 @@
 					hint="Photos are added when saving arrives."
 				>
 					<div
-						class="grid h-20 place-items-center rounded-xl border border-dashed border-outline-gray-3 text-ink-gray-5"
+						class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
 					>
 						<LucideCamera class="size-6" />
 					</div>
@@ -73,7 +73,7 @@
 				<p
 					v-if="formOptions.loaded && !formOptions.has_employee"
 					role="alert"
-					class="rounded-2xl bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
+					class="rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
 				>
 					Your user isn't linked to an Employee in HR yet, so claims can't be saved. Ask
 					HR to link it.
@@ -106,7 +106,7 @@
 				</FormField>
 				<FormField label="Bill photo">
 					<label
-						class="relative grid h-28 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-outline-gray-3 text-ink-gray-5 hover:bg-surface-gray-1"
+						class="relative grid h-28 cursor-pointer place-items-center overflow-hidden rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 					>
 						<img
 							v-if="photoPreview"
@@ -163,7 +163,7 @@ const SPECS = {
 		title: "Receipt",
 		subtitle: "Money a customer paid you",
 		button: "Save receipt",
-		note: "Saving receipts comes in a later step.",
+		note: "Receipts can't be saved from Sales One yet. Tell the office about the payment.",
 	},
 	"follow-up": {
 		title: "Follow-up",

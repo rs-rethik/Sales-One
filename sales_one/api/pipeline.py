@@ -3,7 +3,7 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import attendance, pipeline, record
+from sales_one import attendance, pipeline, record, stage
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -36,3 +36,20 @@ def get_record(doctype: str, name: str) -> dict:
 	"""A deal or lead with its next step, timeline, quotes and files (record.get checks read access)."""
 	attendance.require_started_day()
 	return record.get(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def move_stage(
+	doctype: str, name: str, status: str, lost_reason: str | None = None, lost_notes: str | None = None
+) -> dict:
+	"""Move a deal or lead to another status (stage.move checks write access)."""
+	attendance.require_started_day()
+	return stage.move(doctype, name, status, lost_reason, lost_notes)
+
+
+@frappe.whitelist(methods=["POST"])
+def convert_lead(name: str) -> dict:
+	"""Turn a lead into a deal with CRM's own conversion (stage.convert checks write access)."""
+	attendance.require_started_day()
+	frappe.has_permission(DEAL, "create", throw=True)
+	return stage.convert(name)

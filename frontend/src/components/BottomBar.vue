@@ -13,7 +13,7 @@
 			<div class="flex justify-center pb-1.5">
 				<button
 					type="button"
-					class="grid size-12 -translate-y-2 place-items-center rounded-2xl bg-brand text-white shadow-lg shadow-[color:var(--brand)]/30 transition-transform active:scale-95"
+					class="grid size-12 -translate-y-2 place-items-center rounded-card bg-brand text-white shadow-raised transition-transform active:scale-95"
 					aria-label="Create"
 					@click="openNew()"
 				>

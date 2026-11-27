@@ -8,13 +8,13 @@
 				>
 					<LucideCheck class="size-7" />
 				</span>
-				<h1 class="text-[22px] font-semibold tracking-tight text-ink-gray-9">
+				<h1 class="text-title font-semibold tracking-tight text-ink-gray-9">
 					Saved for {{ result.record.title }}
 				</h1>
 				<p class="text-base text-ink-gray-6">{{ savedText }}</p>
 				<p
 					v-if="result.owner_name"
-					class="rounded-xl bg-surface-blue-1 px-3 py-2 text-sm text-ink-blue-8"
+					class="rounded-field bg-surface-blue-1 px-3 py-2 text-sm text-ink-blue-8"
 				>
 					It belongs to {{ result.owner_name }}, so the follow-ups went to them.
 				</p>
@@ -35,8 +35,8 @@
 				</div>
 			</SectionCard>
 			<div class="grid grid-cols-2 gap-2">
-				<Button size="lg" class="!rounded-xl" @click="reset">Capture another</Button>
-				<Button variant="solid" size="lg" class="!rounded-xl" @click="openRecord">
+				<Button size="lg" class="btn-round" @click="reset">Capture another</Button>
+				<Button variant="solid" size="lg" class="btn-round" @click="openRecord">
 					Open {{ result.record.doctype === "CRM Deal" ? "deal" : "lead" }}
 				</Button>
 			</div>
@@ -93,7 +93,7 @@
 					</p>
 					<div
 						v-else-if="known"
-						class="flex items-start gap-3 rounded-2xl bg-surface-blue-1 p-3.5"
+						class="flex items-start gap-3 rounded-card bg-surface-blue-1 p-3.5"
 						aria-live="polite"
 					>
 						<InitialsAvatar :name="known.title" />
@@ -107,13 +107,13 @@
 
 					<template v-if="isNew">
 						<div
-							class="flex items-center gap-3 rounded-2xl border border-dashed border-outline-gray-3 p-3"
+							class="flex items-center gap-3 rounded-card border border-dashed border-outline-gray-3 p-3"
 						>
 							<img
 								v-if="cardPreview"
 								:src="cardPreview"
 								alt="Business card"
-								class="h-14 w-20 rounded-lg object-cover"
+								class="h-14 w-20 rounded-control object-cover"
 							/>
 							<LucideContact v-else class="size-6 shrink-0 text-ink-gray-5" />
 							<div class="flex min-w-0 flex-1 flex-col">
@@ -125,7 +125,7 @@
 								>
 							</div>
 							<label
-								class="tap shrink-0 cursor-pointer rounded-lg bg-surface-gray-2 px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+								class="tap shrink-0 cursor-pointer rounded-control bg-surface-gray-2 px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
 							>
 								{{ cardPreview ? "Retake" : "Scan card" }}
 								<input
@@ -233,19 +233,21 @@
 			</PageBody>
 
 			<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
-				<div class="mx-auto flex w-full max-w-lg flex-col gap-2 px-4 py-3">
-					<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
-					<p v-else-if="missing" class="text-sm text-ink-gray-6">{{ missing }}</p>
-					<Button
-						variant="solid"
-						size="lg"
-						class="w-full !h-11 !rounded-xl !text-base"
-						:disabled="!!missing"
-						:loading="saving"
-						@click="save"
-					>
-						Save capture
-					</Button>
+				<div class="page-frame">
+					<div class="page-col page-col-sm flex flex-col gap-2 py-3">
+						<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
+						<p v-else-if="missing" class="text-sm text-ink-gray-6">{{ missing }}</p>
+						<Button
+							variant="solid"
+							size="lg"
+							class="w-full btn-lg"
+							:disabled="!!missing"
+							:loading="saving"
+							@click="save"
+						>
+							Save capture
+						</Button>
+					</div>
 				</div>
 			</footer>
 		</template>

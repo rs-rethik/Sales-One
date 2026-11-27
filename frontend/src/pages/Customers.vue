@@ -8,7 +8,7 @@
 		<template #actions>
 			<router-link
 				:to="{ name: 'Stock' }"
-				class="hidden shrink-0 items-center gap-1.5 rounded-lg border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 sm:flex"
+				class="hidden shrink-0 items-center gap-1.5 rounded-control border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 active:bg-surface-gray-3 sm:flex"
 			>
 				<LucidePackage class="size-4" /> Catalogue and stock
 			</router-link>
@@ -24,20 +24,20 @@
 					type="search"
 					placeholder="Name, phone or GSTIN"
 					autocomplete="off"
-					class="h-11 w-full rounded-xl border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
 				/>
 			</label>
 			<PillTabs v-model="view" :tabs="views" />
 		</div>
 
-		<div v-if="loading && !rows.length" class="panel h-64 animate-pulse" aria-busy="true" />
+		<SkeletonRows v-if="loading && !rows.length" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load()">Try again</Button>
 		</div>
 		<p
 			v-else-if="!rows.length"
-			class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+			class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 		>
 			{{ emptyText }}
 		</p>
@@ -45,7 +45,7 @@
 			<div class="flex flex-col gap-2">
 				<SectionLabel
 					:label="views.find((v) => v.value === view).section"
-					caption="Sales this month"
+					:caption="anySales ? 'Sales this month' : ''"
 				/>
 				<section class="panel flex flex-col">
 					<RecordRow
@@ -66,11 +66,11 @@
 								{{ money(row.overdue) }} overdue
 							</span>
 						</template>
-						<template #figure>
+						<template v-if="anySales" #figure>
 							<span
 								class="w-16 shrink-0 text-right text-base font-semibold tabular-nums"
 								:class="
-									row.sales_this_month ? 'text-ink-gray-9' : 'text-ink-gray-4'
+									row.sales_this_month ? 'text-ink-gray-9' : 'text-ink-gray-5'
 								"
 							>
 								{{ row.sales_this_month ? money(row.sales_this_month) : "—" }}
@@ -83,7 +83,7 @@
 				v-if="more"
 				variant="subtle"
 				size="lg"
-				class="self-center !rounded-xl"
+				class="self-center btn-round"
 				:loading="loading"
 				@click="load(rows.length)"
 			>
@@ -98,6 +98,7 @@ import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
+import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
@@ -115,6 +116,7 @@ const router = useRouter();
 const text = ref("");
 const view = ref("all");
 const rows = ref([]);
+const anySales = computed(() => rows.value.some((row) => row.sales_this_month));
 const more = ref(false);
 const total = ref(0);
 const loading = ref(false);

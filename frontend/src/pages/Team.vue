@@ -2,7 +2,7 @@
 	<PageBody title="Team" :subtitle="subtitle" width="lg">
 		<PillTabs v-model="period" :tabs="periods" />
 
-		<div v-if="loading && !data" class="panel h-64 animate-pulse" aria-busy="true" />
+		<SkeletonRows v-if="loading && !data" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
@@ -11,7 +11,7 @@
 		<template v-else-if="data">
 			<p
 				v-if="!data.rows.length"
-				class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+				class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 			>
 				No one has the Sales One User role yet.
 			</p>
@@ -84,7 +84,7 @@
 		>
 			<div class="flex items-center gap-3 px-4 pb-4 pt-1 text-base text-ink-gray-6">
 				<LucideCircleCheck class="size-5 text-ink-green-7" />
-				No approvals yet. Discount and expense approvals arrive in the next step.
+				Nothing is waiting. Discount and expense approvals aren't in Sales One yet.
 			</div>
 		</SectionCard>
 	</PageBody>
@@ -96,6 +96,7 @@ import dayjs from "dayjs";
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
+import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { errorText, get } from "@/utils/api";

@@ -35,7 +35,7 @@
 					v-for="row in customers"
 					:key="row.customer"
 					type="button"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1"
+					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 					:aria-pressed="chosen === row.customer"
 					@click="fill(row)"
 				>
@@ -104,6 +104,7 @@
 					</option>
 				</select>
 			</FormField>
+			<CaptureProducts v-model="items" simple />
 		</PageBody>
 		<FormFooter
 			label="Save lead"
@@ -119,6 +120,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import CaptureProducts from "@/components/CaptureProducts.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
@@ -138,6 +140,7 @@ const form = reactive({
 	email: "",
 	source: "",
 });
+const items = ref([]);
 const found = ref(null);
 const customers = ref([]);
 const chosen = ref("");
@@ -222,7 +225,15 @@ async function save() {
 	saving.value = true;
 	error.value = "";
 	try {
-		const result = await post("sales_one.api.create.create_lead", { values: { ...form } });
+		const result = await post("sales_one.api.create.create_lead", {
+			values: {
+				...form,
+				items: items.value.map((line) => ({
+					item_code: line.item_code,
+					qty: line.qty || 0,
+				})),
+			},
+		});
 		if (result.existing) {
 			found.value = result.existing;
 			return;

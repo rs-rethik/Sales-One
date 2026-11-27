@@ -1,9 +1,9 @@
 <template>
 	<PageBody back="Customers" :back-to="{ name: 'Customers' }">
 		<div v-if="loading && !customer" class="flex flex-col gap-3" aria-busy="true">
-			<div class="h-16 animate-pulse rounded-2xl bg-surface-gray-2" />
-			<div class="h-24 animate-pulse rounded-2xl bg-surface-gray-2" />
-			<div class="h-48 animate-pulse rounded-2xl bg-surface-gray-2" />
+			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />
+			<div class="h-24 animate-pulse rounded-card bg-surface-gray-2" />
+			<div class="h-48 animate-pulse rounded-card bg-surface-gray-2" />
 		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
@@ -15,7 +15,7 @@
 				<InitialsAvatar :name="customer.customer_name" />
 				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 					<h1
-						class="text-[22px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+						class="text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
 					>
 						{{ customer.customer_name }}
 					</h1>
@@ -29,7 +29,7 @@
 				</div>
 				<button
 					type="button"
-					class="mt-1 flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2"
+					class="tap mt-1 flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 					@click="
 						openNew({
 							doctype: 'Customer',
@@ -44,13 +44,13 @@
 
 			<!-- ERPNext figures in plain words -->
 			<div class="grid grid-cols-3 gap-2.5">
-				<div class="rounded-2xl border border-outline-gray-1 bg-surface-base px-3 py-3">
+				<div class="rounded-card border border-outline-gray-1 bg-surface-base px-3 py-3">
 					<p class="text-xl font-semibold tabular-nums tracking-tight text-ink-gray-9">
 						{{ money(customer.sales_this_year, customer.currency) }}
 					</p>
 					<p class="text-sm text-ink-gray-6">Sales this year</p>
 				</div>
-				<div class="rounded-2xl border border-outline-gray-1 bg-surface-base px-3 py-3">
+				<div class="rounded-card border border-outline-gray-1 bg-surface-base px-3 py-3">
 					<p
 						class="text-xl font-semibold tabular-nums tracking-tight"
 						:class="customer.overdue.count ? 'text-ink-red-7' : 'text-ink-gray-9'"
@@ -59,7 +59,7 @@
 					</p>
 					<p class="text-sm text-ink-gray-6">Outstanding</p>
 				</div>
-				<div class="rounded-2xl border border-outline-gray-1 bg-surface-base px-3 py-3">
+				<div class="rounded-card border border-outline-gray-1 bg-surface-base px-3 py-3">
 					<p class="text-xl font-semibold tabular-nums tracking-tight text-ink-gray-9">
 						{{ customer.pays_in_days === null ? "—" : `${customer.pays_in_days} d` }}
 					</p>
@@ -137,10 +137,11 @@
 					<p v-if="!customer.orders.length" class="px-4 pb-4 text-base text-ink-gray-6">
 						No open orders.
 					</p>
-					<div
+					<router-link
 						v-for="order in customer.orders"
 						:key="order.name"
-						class="flex flex-col gap-2 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+						:to="{ name: 'Order', params: { name: order.name } }"
+						class="flex flex-col gap-2 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 					>
 						<div class="flex items-center gap-3">
 							<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
@@ -165,7 +166,7 @@
 								· due {{ dayjs(order.delivery_date).format("D MMM") }}</template
 							>
 						</p>
-					</div>
+					</router-link>
 				</SectionCard>
 			</template>
 
@@ -177,10 +178,11 @@
 				<p v-if="!customer.quotes.length" class="px-4 pb-4 text-base text-ink-gray-6">
 					No quotations yet.
 				</p>
-				<div
+				<router-link
 					v-for="quote in customer.quotes"
 					:key="quote.name"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+					:to="{ name: 'Quotation', params: { name: quote.name } }"
+					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 				>
 					<div class="flex min-w-0 flex-1 flex-col">
 						<span class="truncate text-base text-ink-gray-9">{{ quote.name }}</span>
@@ -192,7 +194,7 @@
 					<span class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9">{{
 						money(quote.grand_total, quote.currency)
 					}}</span>
-				</div>
+				</router-link>
 			</SectionCard>
 
 			<SectionCard v-if="tab === 'people'" title="People" :count="customer.people.length">
@@ -237,7 +239,7 @@ import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { errorText, get } from "@/utils/api";
 import { docState } from "@/utils/documents";
-import { money } from "@/utils/format";
+import { money, rupees } from "@/utils/format";
 import { openNew } from "@/ui";
 
 const props = defineProps({ name: { type: String, required: true } });
@@ -254,12 +256,7 @@ const tabs = computed(() => [
 	{ value: "people", label: "People", count: customer.value?.people.length || undefined },
 ]);
 
-const inrFormat = new Intl.NumberFormat("en-IN", {
-	style: "currency",
-	currency: "INR",
-	maximumFractionDigits: 0,
-});
-const inr = (value) => inrFormat.format(Number(value) || 0);
+const inr = rupees;
 
 function late(order) {
 	return (
@@ -296,8 +293,10 @@ load();
 	display: inline-flex;
 	align-items: center;
 	gap: 0.375rem;
-	border-radius: 0.75rem;
+	min-height: var(--tap-min);
+	border-radius: var(--radius-field);
 	background: var(--surface-gray-2);
+	transition: background-color var(--duration-fast) var(--ease-standard);
 	padding: 0.5rem 0.875rem;
 	font-size: 0.9375rem;
 	font-weight: 500;
@@ -305,5 +304,8 @@ load();
 }
 .contact-btn:hover {
 	background: var(--surface-gray-3);
+}
+.contact-btn:active {
+	background: var(--surface-gray-4);
 }
 </style>

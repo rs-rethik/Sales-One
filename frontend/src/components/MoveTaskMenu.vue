@@ -20,7 +20,7 @@
 					v-model="picked"
 					type="date"
 					:min="today"
-					class="h-10 rounded-lg border-0 bg-surface-gray-2 px-3 text-base text-ink-gray-9 focus:ring-2 focus:ring-outline-gray-4"
+					class="h-10 rounded-control border-0 bg-surface-gray-2 px-3 text-base text-ink-gray-9 focus:ring-2 focus:ring-outline-gray-4"
 				/>
 			</div>
 		</template>

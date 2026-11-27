@@ -1,7 +1,10 @@
 <template>
 	<section class="panel flex flex-col gap-3 p-4" aria-live="polite">
 		<div class="flex items-start gap-3">
-			<span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="look.icon">
+			<span
+				class="grid size-10 shrink-0 place-items-center rounded-field"
+				:class="look.icon"
+			>
 				<LucideLoaderCircle v-if="status === 'locating'" class="size-5 animate-spin" />
 				<LucideMapPin v-else-if="status === 'found'" class="size-5" />
 				<LucideMapPinOff v-else class="size-5" />
@@ -23,7 +26,7 @@
 
 		<p
 			v-if="status === 'found' && lowAccuracy"
-			class="flex items-start gap-2 rounded-lg bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
+			class="flex items-start gap-2 rounded-control bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
 		>
 			<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" />
 			Your location is only accurate to {{ model.accuracy }} m. Step outside or near a window
@@ -34,7 +37,7 @@
 			:href="mapsLink(model)"
 			target="_blank"
 			rel="noopener"
-			class="flex items-center gap-1.5 self-start text-sm text-ink-gray-7 underline-offset-4 hover:underline"
+			class="tap flex items-center gap-1.5 self-start text-sm text-ink-gray-7 underline-offset-4 hover:underline"
 		>
 			<LucideExternalLink class="size-3.5" />
 			See it on the map
@@ -42,14 +45,14 @@
 
 		<p
 			v-if="optional && (status === 'error' || status === 'denied')"
-			class="flex items-start gap-2 rounded-lg bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
+			class="flex items-start gap-2 rounded-control bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
 		>
 			<LucideFlaskConical class="mt-0.5 size-4 shrink-0" />
 			Location is optional on this test site, so you can go ahead without it.
 		</p>
 		<ol
 			v-else-if="status === 'denied'"
-			class="flex list-decimal flex-col gap-1 rounded-lg bg-surface-gray-2 py-2.5 pl-8 pr-3 text-sm text-ink-gray-7"
+			class="flex list-decimal flex-col gap-1 rounded-control bg-surface-gray-2 py-2.5 pl-8 pr-3 text-sm text-ink-gray-7"
 		>
 			<li>Tap the lock or settings icon next to the address bar.</li>
 			<li>Set Location to Allow for this site.</li>

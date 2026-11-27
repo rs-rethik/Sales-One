@@ -32,13 +32,29 @@ def search(text: str, start: int = 0) -> dict:
 		limit_page_length=PAGE + 1,
 	)
 	more = len(rows) > PAGE
-	rows = rows[:PAGE]
+	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
+
+
+def lines_for(item_codes: list[str]) -> list[frappe._dict]:
+	"""The enabled items among the codes, as search rows (stock totals and list rate), in their order."""
+	if not item_codes:
+		return []
+	rows = {
+		row.name: row
+		for row in frappe.get_list(
+			"Item", filters={"name": ["in", item_codes], "disabled": 0}, fields=ITEM_FIELDS
+		)
+	}
+	return _with_stock_and_rate([rows[code] for code in dict.fromkeys(item_codes) if code in rows])
+
+
+def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
 	totals = _totals([row.name for row in rows])
 	rates = selling_rates([row.name for row in rows])
 	for row in rows:
 		row.update(totals.get(row.name) or _quantities(0, 0))
 		row.rate = rates.get(row.name)
-	return {"rows": rows, "more": more}
+	return rows
 
 
 def selling_rates(item_codes: list[str]) -> dict:

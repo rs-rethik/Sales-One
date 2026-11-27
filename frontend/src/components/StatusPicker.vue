@@ -3,7 +3,7 @@
 		<template #trigger>
 			<button
 				type="button"
-				class="tap flex items-center gap-2 rounded-full border border-outline-gray-2 bg-surface-base py-1 pl-2.5 pr-2 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1"
+				class="tap flex items-center gap-2 rounded-full border border-outline-gray-2 bg-surface-base py-1 pl-2.5 pr-2 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 				:aria-label="`Your status: ${current.label}. Change status`"
 			>
 				<span class="size-2.5 shrink-0 rounded-full" :class="current.dot" />
@@ -22,7 +22,7 @@
 					type="button"
 					role="menuitemradio"
 					:aria-checked="option.value === attendance.work_mode"
-					class="flex items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-surface-gray-2 disabled:opacity-60"
+					class="flex items-center gap-3 rounded-control px-2.5 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3 disabled:opacity-60"
 					:disabled="busy"
 					@click="pick(option, close)"
 				>

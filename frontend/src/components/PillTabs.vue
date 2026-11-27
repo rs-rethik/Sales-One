@@ -6,11 +6,11 @@
 			type="button"
 			role="tab"
 			:aria-selected="modelValue === tab.value"
-			class="flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+			class="flex shrink-0 items-center gap-1.5 tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors active:scale-[0.97]"
 			:class="
 				modelValue === tab.value
 					? 'border-transparent bg-brand-soft text-brand-ink'
-					: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+					: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3'
 			"
 			@click="emit('update:modelValue', tab.value)"
 		>

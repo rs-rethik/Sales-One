@@ -6,14 +6,14 @@
 				:found="found"
 				@deal="useOrganization(found.organization)"
 			/>
-			<FormField v-slot="{ id }" label="Organisation">
-				<div
-					v-if="organization"
-					class="flex items-center gap-3 rounded-xl border border-outline-gray-2 bg-surface-base px-3 py-2"
-				>
+
+			<!-- 1. organisation: an existing one shows what the CRM knows, a new one asks for it -->
+			<SectionLabel label="Organisation" />
+			<section v-if="organization" class="panel flex flex-col">
+				<div class="flex items-center gap-3 px-4 py-3">
 					<InitialsAvatar :name="organization.title" size="sm" />
 					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base text-ink-gray-9">{{
+						<span class="truncate text-base font-medium text-ink-gray-9">{{
 							organization.title
 						}}</span>
 						<span class="text-sm text-ink-gray-6">{{
@@ -22,72 +22,268 @@
 					</span>
 					<button
 						type="button"
-						class="rounded-lg px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-						@click="organization = null"
+						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						@click="changeOrganization"
 					>
 						Change
 					</button>
 				</div>
-				<template v-else>
+
+				<template v-if="organization.name">
+					<div
+						v-if="!details"
+						class="mx-4 mb-4 h-16 animate-pulse rounded-field bg-surface-gray-2"
+						aria-busy="true"
+					/>
+					<dl
+						v-else-if="facts.length"
+						class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-gray-1 px-4 py-3"
+					>
+						<div v-for="fact in facts" :key="fact.label" class="flex min-w-0 flex-col">
+							<dt class="text-sm text-ink-gray-5">{{ fact.label }}</dt>
+							<dd class="truncate text-base text-ink-gray-9">{{ fact.value }}</dd>
+						</div>
+					</dl>
+					<p
+						v-else
+						class="border-t border-outline-gray-1 px-4 py-3 text-sm text-ink-gray-6"
+					>
+						No other details saved for it yet.
+					</p>
+				</template>
+
+				<div v-else class="flex flex-col gap-4 border-t border-outline-gray-1 px-4 py-4">
+					<FormField v-slot="{ id }" label="Website">
+						<input
+							:id="id"
+							v-model="newOrg.website"
+							type="url"
+							inputmode="url"
+							class="field"
+							placeholder="prakashknits.in"
+						/>
+					</FormField>
+					<div class="grid grid-cols-2 gap-3">
+						<FormField v-slot="{ id }" label="Industry">
+							<select :id="id" v-model="newOrg.industry" class="field">
+								<option value="">Pick one</option>
+								<option v-for="o in options.industries" :key="o" :value="o">
+									{{ o }}
+								</option>
+							</select>
+						</FormField>
+						<FormField v-slot="{ id }" label="Territory">
+							<select :id="id" v-model="newOrg.territory" class="field">
+								<option value="">Pick one</option>
+								<option v-for="o in options.territories" :key="o" :value="o">
+									{{ o }}
+								</option>
+							</select>
+						</FormField>
+					</div>
+					<FormField v-if="options.employee_ranges.length" label="Employees">
+						<ChoicePills
+							v-model="newOrg.no_of_employees"
+							:options="options.employee_ranges"
+						/>
+					</FormField>
+					<FormField v-slot="{ id }" label="Annual revenue (₹)">
+						<input
+							:id="id"
+							v-model="newOrg.annual_revenue"
+							type="number"
+							min="0"
+							inputmode="decimal"
+							class="field tabular-nums"
+							placeholder="0"
+						/>
+					</FormField>
+				</div>
+			</section>
+			<FormField v-else v-slot="{ id }" label="Organisation name">
+				<input
+					:id="id"
+					v-model="orgText"
+					type="search"
+					class="field"
+					placeholder="Search or type a new name"
+					autocomplete="off"
+				/>
+				<ul v-if="orgText.trim()" class="panel flex flex-col">
+					<li v-for="row in orgRows" :key="row.name">
+						<button
+							type="button"
+							class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+							@click="useOrganization(row.name, row.organization_name)"
+						>
+							<InitialsAvatar :name="row.organization_name" size="sm" />
+							<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
+								row.organization_name
+							}}</span>
+							<span class="shrink-0 text-sm text-ink-gray-5">{{
+								row.territory
+							}}</span>
+						</button>
+					</li>
+					<li v-if="!orgExact">
+						<button
+							type="button"
+							class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+							:class="!orgRows.length && 'border-t-0'"
+							@click="newOrganization"
+						>
+							<LucidePlus class="size-4" /> New organisation “{{ orgText.trim() }}”
+						</button>
+					</li>
+				</ul>
+			</FormField>
+
+			<!-- 2. contact: someone already saved, or a new person -->
+			<SectionLabel label="Contact" />
+			<section v-if="contact" class="panel flex flex-col">
+				<div class="flex items-center gap-3 px-4 py-3">
+					<InitialsAvatar :name="contact.full_name || contact.name" size="sm" />
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="truncate text-base font-medium text-ink-gray-9">{{
+							contact.full_name || contact.name
+						}}</span>
+						<span class="truncate text-sm text-ink-gray-6">{{
+							contact.designation || contact.company_name || "Saved contact"
+						}}</span>
+					</span>
+					<button
+						type="button"
+						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						@click="contact = null"
+					>
+						Change
+					</button>
+				</div>
+				<dl
+					class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-gray-1 px-4 py-3"
+				>
+					<div class="flex min-w-0 flex-col">
+						<dt class="text-sm text-ink-gray-5">Mobile</dt>
+						<dd class="truncate text-base tabular-nums text-ink-gray-9">
+							{{ contact.mobile_no || "—" }}
+						</dd>
+					</div>
+					<div class="flex min-w-0 flex-col">
+						<dt class="text-sm text-ink-gray-5">Email</dt>
+						<dd class="truncate text-base text-ink-gray-9">
+							{{ contact.email_id || "—" }}
+						</dd>
+					</div>
+				</dl>
+			</section>
+
+			<section v-else-if="newContact" class="panel flex flex-col gap-4 p-4">
+				<div class="flex items-center justify-between">
+					<span class="text-base font-medium text-ink-gray-9">New contact</span>
+					<button
+						type="button"
+						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						@click="newContact = false"
+					>
+						Search instead
+					</button>
+				</div>
+				<div class="grid grid-cols-2 gap-3">
+					<FormField v-slot="{ id }" label="First name">
+						<input
+							:id="id"
+							v-model="form.first_name"
+							type="text"
+							class="field"
+							placeholder="Senthil"
+						/>
+					</FormField>
+					<FormField v-slot="{ id }" label="Last name">
+						<input
+							:id="id"
+							v-model="form.last_name"
+							type="text"
+							class="field"
+							placeholder="Kumar"
+						/>
+					</FormField>
+				</div>
+				<FormField v-slot="{ id }" label="Mobile">
 					<input
 						:id="id"
-						v-model="text"
+						v-model="form.mobile_no"
+						type="tel"
+						inputmode="tel"
+						autocomplete="off"
+						class="field tabular-nums"
+						placeholder="98430 12345"
+					/>
+				</FormField>
+				<FormField v-slot="{ id }" label="Email">
+					<input
+						:id="id"
+						v-model="form.email"
+						type="email"
+						inputmode="email"
+						autocomplete="off"
+						class="field"
+						placeholder="senthil@prakashknits.in"
+					/>
+				</FormField>
+			</section>
+
+			<template v-else>
+				<FormField v-slot="{ id }" label="Find the contact">
+					<input
+						:id="id"
+						v-model="contactText"
 						type="search"
 						class="field"
-						placeholder="Search or type a new name"
+						placeholder="Name, mobile or email"
 						autocomplete="off"
 					/>
-					<ul v-if="text.trim()" class="panel flex flex-col">
-						<li v-for="row in rows" :key="row.name">
-							<button
-								type="button"
-								class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1"
-								@click="
-									organization = { name: row.name, title: row.organization_name }
-								"
-							>
-								<InitialsAvatar :name="row.organization_name" size="sm" />
-								<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
-									row.organization_name
-								}}</span>
-								<span class="shrink-0 text-sm text-ink-gray-5">{{
-									row.territory
-								}}</span>
-							</button>
-						</li>
-						<li v-if="!exact">
-							<button
-								type="button"
-								class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1"
-								:class="!rows.length && 'border-t-0'"
-								@click="organization = { name: '', title: text.trim() }"
-							>
-								<LucidePlus class="size-4" /> New organisation “{{ text.trim() }}”
-							</button>
-						</li>
-					</ul>
-				</template>
-			</FormField>
-			<FormField v-slot="{ id }" label="Contact name">
-				<input
-					:id="id"
-					v-model="form.first_name"
-					type="text"
-					class="field"
-					placeholder="Senthil Kumar"
-				/>
-			</FormField>
-			<FormField v-slot="{ id }" label="Contact mobile">
-				<input
-					:id="id"
-					v-model="form.mobile_no"
-					type="tel"
-					inputmode="tel"
-					autocomplete="off"
-					class="field tabular-nums"
-					placeholder="98430 12345"
-				/>
-			</FormField>
+				</FormField>
+				<section class="panel flex flex-col">
+					<p
+						v-if="!contactText.trim() && contactRows.length && organization"
+						class="px-4 pb-1 pt-3 text-sm text-ink-gray-6"
+					>
+						People at {{ organization.title }}
+					</p>
+					<button
+						v-for="row in contactRows"
+						:key="row.name"
+						type="button"
+						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+						@click="pickContact(row)"
+					>
+						<InitialsAvatar :name="row.full_name || row.name" size="sm" />
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span class="truncate text-base text-ink-gray-9">{{
+								row.full_name || row.name
+							}}</span>
+							<span class="truncate text-sm text-ink-gray-6">{{
+								contactLine(row)
+							}}</span>
+						</span>
+					</button>
+					<button
+						type="button"
+						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left text-base font-medium text-brand-ink first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+						@click="startNewContact"
+					>
+						<LucidePlus class="size-4" />
+						{{
+							contactText.trim()
+								? `New contact “${contactText.trim()}”`
+								: "New contact"
+						}}
+					</button>
+				</section>
+			</template>
+
+			<!-- 3. the deal -->
+			<SectionLabel label="Deal" />
 			<div class="grid grid-cols-2 gap-3">
 				<FormField v-slot="{ id }" label="Expected value (₹)">
 					<input
@@ -113,10 +309,10 @@
 		</PageBody>
 		<FormFooter
 			label="Save deal"
-			note="The deal starts at the first stage and is yours."
+			:note="footerNote"
 			:error="error"
 			:loading="saving"
-			:disabled="!organization"
+			:disabled="!ready"
 			@submit="save"
 		/>
 	</div>
@@ -126,67 +322,209 @@
 import dayjs from "dayjs";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import ChoicePills from "@/components/ChoicePills.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
+import SectionLabel from "@/components/SectionLabel.vue";
 import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
+import { money } from "@/utils/format";
 
 const route = useRoute();
 const router = useRouter();
 const today = dayjs().format("YYYY-MM-DD");
-const organization = ref(null);
-const text = ref("");
-const rows = ref([]);
+
+const organization = ref(null); // { name, title }: name is empty for a new one
+const details = ref(null); // what the CRM has on an existing organisation
+const orgText = ref("");
+const orgRows = ref([]);
+const options = reactive({ industries: [], territories: [], employee_ranges: [] });
+const newOrg = reactive({
+	website: "",
+	industry: "",
+	territory: "",
+	no_of_employees: "",
+	annual_revenue: "",
+});
+
+const contact = ref(null); // a saved contact
+const newContact = ref(false);
+const contactText = ref("");
+const contactRows = ref([]);
 const form = reactive({
 	first_name: "",
+	last_name: "",
 	mobile_no: route.query.mobile || "",
+	email: "",
 	expected_deal_value: "",
 	expected_closure_date: "",
 });
+
 const found = ref(null);
 const saving = ref(false);
 const error = ref("");
-let timer = null;
+let orgTimer = null;
+let contactTimer = null;
 
-const exact = computed(() =>
-	rows.value.some((r) => r.organization_name.toLowerCase() === text.value.trim().toLowerCase())
+const orgExact = computed(() =>
+	orgRows.value.some(
+		(r) => r.organization_name.toLowerCase() === orgText.value.trim().toLowerCase()
+	)
 );
+const facts = computed(() => {
+	const d = details.value || {};
+	return [
+		{ label: "Website", value: d.website },
+		{ label: "Industry", value: d.industry },
+		{ label: "Territory", value: d.territory },
+		{ label: "City", value: d.city },
+		{ label: "Employees", value: d.no_of_employees },
+		{
+			label: "Annual revenue",
+			value: d.annual_revenue ? money(d.annual_revenue, d.currency || "INR") : "",
+		},
+	].filter((f) => f.value);
+});
+const hasContact = computed(() =>
+	Boolean(contact.value || (newContact.value && form.first_name.trim()))
+);
+const ready = computed(() => Boolean(organization.value) && hasContact.value);
+const footerNote = computed(() => {
+	if (ready.value) return "The deal starts at the first stage and is yours.";
+	if (!organization.value && !hasContact.value)
+		return "Add the organisation and the contact, in any order.";
+	return !organization.value
+		? "Now add the organisation."
+		: "Now pick the contact, or add a new one with a first name.";
+});
+const contactLine = (row) =>
+	[
+		row.designation,
+		row.mobile_no,
+		row.email_id,
+		row.company_name !== organization.value?.name && row.company_name,
+	]
+		.filter(Boolean)
+		.join(" · ");
 
-watch(text, (value) => {
-	clearTimeout(timer);
+watch(orgText, (value) => {
+	clearTimeout(orgTimer);
 	if (!value.trim()) {
-		rows.value = [];
+		orgRows.value = [];
 		return;
 	}
-	timer = setTimeout(async () => {
+	orgTimer = setTimeout(async () => {
 		try {
-			rows.value = await get("sales_one.api.create.search_organizations", {
+			orgRows.value = await get("sales_one.api.create.search_organizations", {
 				text: value.trim(),
 			});
 		} catch {
-			rows.value = [];
+			orgRows.value = [];
 		}
 	}, 250);
 });
 
-function useOrganization(name) {
+watch(contactText, (value) => {
+	clearTimeout(contactTimer);
+	contactTimer = setTimeout(() => loadContacts(value.trim()), 250);
+});
+
+async function loadContacts(text = "") {
+	if (!text && !organization.value?.name) {
+		contactRows.value = [];
+		return;
+	}
+	try {
+		contactRows.value = await get("sales_one.api.create.search_contacts", {
+			text,
+			organization: organization.value?.name || undefined,
+		});
+	} catch {
+		contactRows.value = [];
+	}
+}
+
+// Either one can come first: a picked contact keeps its place when the organisation is set.
+async function useOrganization(name, title = name) {
 	found.value = null;
-	organization.value = { name, title: name };
+	organization.value = { name, title };
+	details.value = null;
+	try {
+		details.value = await get("sales_one.api.create.get_organization", { name });
+		organization.value.title = details.value.title;
+		if (!contactText.value.trim()) contactRows.value = details.value.contacts;
+	} catch (e) {
+		error.value = errorText(e, "The organisation couldn't be loaded. Try again.");
+		details.value = {};
+	}
+}
+
+async function newOrganization() {
+	organization.value = { name: "", title: orgText.value.trim() };
+	if (!contactText.value.trim()) contactRows.value = [];
+	// a new organisation has no saved people yet: start with a new contact, unless one is picked
+	if (!contact.value) newContact.value = true;
+	if (!options.industries.length) {
+		try {
+			Object.assign(options, await get("sales_one.api.create.get_deal_options"));
+		} catch {
+			/* the lists stay empty; the name alone still makes the organisation */
+		}
+	}
+}
+
+function changeOrganization() {
+	organization.value = null;
+	details.value = null;
+	if (!contactText.value.trim()) contactRows.value = [];
+}
+
+// A contact picked first brings their organisation with them, when it is in the CRM.
+function pickContact(row) {
+	contact.value = row;
+	newContact.value = false;
+	if (row.organization && !organization.value) useOrganization(row.organization);
+}
+
+function startNewContact() {
+	const text = contactText.value.trim();
+	newContact.value = true;
+	if (!text) return;
+	// what was typed in the search fills the matching field
+	if (/^[\d\s+()-]+$/.test(text)) form.mobile_no = text;
+	else if (text.includes("@")) form.email = text;
+	else {
+		const [first, ...rest] = text.split(/\s+/);
+		form.first_name = first;
+		form.last_name = rest.join(" ");
+	}
 }
 
 async function save() {
 	saving.value = true;
 	error.value = "";
 	found.value = null;
+	const org = organization.value;
+	const person = contact.value
+		? { contact: contact.value.name }
+		: {
+				first_name: form.first_name,
+				last_name: form.last_name,
+				mobile_no: form.mobile_no,
+				email: form.email,
+		  };
 	try {
 		const result = await post("sales_one.api.create.create_deal", {
 			values: {
-				...form,
-				organization: organization.value.name,
-				organization_name: organization.value.name ? "" : organization.value.title,
+				...(org.name
+					? { organization: org.name }
+					: { organization_name: org.title, ...newOrg }),
+				...person,
+				expected_deal_value: form.expected_deal_value,
+				expected_closure_date: form.expected_closure_date,
 			},
 		});
 		if (result.existing) {

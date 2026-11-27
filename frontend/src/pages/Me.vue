@@ -4,7 +4,7 @@
 			<Avatar :label="boot.full_name" :image="boot.user_image" size="3xl" />
 			<div class="flex min-w-0 flex-1 flex-col">
 				<h1
-					class="truncate text-[22px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+					class="truncate text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
 				>
 					{{ boot.full_name }}
 				</h1>
@@ -20,7 +20,7 @@
 			<div
 				v-for="n in 3"
 				:key="n"
-				class="h-20 animate-pulse rounded-2xl bg-surface-gray-2"
+				class="h-20 animate-pulse rounded-card bg-surface-gray-2"
 			/>
 		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
@@ -33,7 +33,7 @@
 				<div
 					v-for="tile in tiles"
 					:key="tile.label"
-					class="rounded-2xl border border-outline-gray-1 bg-surface-base px-3 py-3"
+					class="rounded-card border border-outline-gray-1 bg-surface-base px-3 py-3"
 				>
 					<p
 						class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
@@ -53,7 +53,7 @@
 					:subtitle="`This month · ${inr(data.expenses.total)}`"
 				>
 					<template #actions>
-						<Button size="sm" @click="router.push({ name: 'NewExpense' })">
+						<Button size="sm" class="tap" @click="router.push({ name: 'NewExpense' })">
 							<template #prefix><LucidePlus class="size-4" /></template>
 							Add
 						</Button>
@@ -110,22 +110,23 @@
 
 				<p
 					v-if="!data.employee"
-					class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+					class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 				>
 					Expenses and leave show here once HR links your user to your employee record.
 				</p>
 			</template>
 		</template>
 
-		<nav class="panel flex flex-col" aria-label="More">
+		<!-- on a tablet or laptop the sidebar has these -->
+		<nav class="panel flex flex-col md:hidden" aria-label="More">
 			<router-link
 				v-for="link in links"
 				:key="link.label"
 				:to="link.to"
-				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1"
+				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 			>
 				<span
-					class="grid size-9 place-items-center rounded-xl bg-surface-gray-2 text-ink-gray-7"
+					class="grid size-9 place-items-center rounded-field bg-surface-gray-2 text-ink-gray-7"
 				>
 					<LucideBuilding2 v-if="link.icon === 'building'" class="size-5" />
 					<LucidePackage v-else-if="link.icon === 'package'" class="size-5" />
@@ -153,6 +154,7 @@ import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
+import { rupees } from "@/utils/format";
 
 const router = useRouter();
 const now = ref(dayjs());
@@ -199,12 +201,7 @@ const links = computed(() =>
 	].filter(Boolean)
 );
 
-const inrFormat = new Intl.NumberFormat("en-IN", {
-	style: "currency",
-	currency: "INR",
-	maximumFractionDigits: 0,
-});
-const inr = (value) => inrFormat.format(Number(value) || 0);
+const inr = rupees;
 const expenseLabel = (row) =>
 	row.docstatus === 0
 		? "Draft"

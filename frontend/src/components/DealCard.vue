@@ -1,7 +1,7 @@
 <template>
 	<button
 		type="button"
-		class="flex w-full flex-col gap-2 rounded-xl border border-outline-gray-1 bg-surface-base p-3 text-left transition-colors hover:border-outline-gray-3"
+		class="flex w-full flex-col gap-2 rounded-field border border-outline-gray-1 bg-surface-base p-3 text-left transition-colors hover:border-outline-gray-3"
 		@click="emit('open')"
 	>
 		<span class="flex items-center gap-2.5">

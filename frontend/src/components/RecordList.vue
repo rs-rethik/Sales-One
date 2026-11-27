@@ -7,7 +7,7 @@
 		>
 			<button
 				type="button"
-				class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-gray-1"
+				class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
 				@click="emit('open', { doctype: row.doctype, name: row.name })"
 			>
 				<InitialsAvatar :name="row.title" />

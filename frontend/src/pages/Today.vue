@@ -1,12 +1,12 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
-			<div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-10 pt-2 lg:max-w-6xl">
+			<div class="page-frame flex flex-col gap-4 pb-10 pt-2">
 				<div class="flex items-end gap-3">
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<p class="text-sm text-ink-gray-6">{{ now.format("dddd, D MMMM") }}</p>
 						<h1
-							class="text-[26px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+							class="text-display font-semibold leading-tight tracking-tight text-ink-gray-9"
 						>
 							{{ greeting(now) }}, {{ firstName(boot.full_name) }}
 						</h1>
@@ -26,7 +26,7 @@
 				<!-- signed in, but not a Sales One user -->
 				<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
 					<span
-						class="grid size-10 place-items-center rounded-xl bg-surface-amber-2 text-ink-amber-8"
+						class="grid size-10 place-items-center rounded-field bg-surface-amber-2 text-ink-amber-8"
 					>
 						<LucideLock class="size-5" />
 					</span>
@@ -54,13 +54,13 @@
 							<div
 								v-for="n in 4"
 								:key="n"
-								class="h-[88px] animate-pulse rounded-2xl bg-surface-gray-2"
+								class="h-[88px] animate-pulse rounded-card bg-surface-gray-2"
 							/>
 						</div>
 						<div
 							v-for="n in 2"
 							:key="n"
-							class="h-40 animate-pulse rounded-2xl bg-surface-gray-2"
+							class="h-40 animate-pulse rounded-card bg-surface-gray-2"
 						/>
 					</div>
 
@@ -76,7 +76,7 @@
 						<StatTiles :tiles="tiles" @select="scrollTo" />
 
 						<!-- on a laptop: follow-ups on the left, leads, deals and items on the right -->
-						<div class="grid items-start gap-4 lg:grid-cols-2">
+						<div class="grid items-start gap-4 md:grid-cols-2">
 							<div class="flex min-w-0 flex-col gap-4">
 								<SectionCard
 									:ref="(el) => (sections.tasks_today = el)"
@@ -181,7 +181,7 @@
 
 								<section
 									v-if="allClear"
-									class="flex items-center gap-3 rounded-2xl bg-surface-green-1 px-4 py-3 text-base text-ink-gray-8"
+									class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-base text-ink-gray-8"
 								>
 									<LucideCircleCheck class="size-5 shrink-0 text-ink-green-7" />
 									No leads or deals are waiting on you. Nice work.
@@ -246,17 +246,17 @@ const tiles = computed(() => {
 	const d = data.value;
 	return [
 		{
-			key: "tasks_today",
-			value: d.tasks_today.total,
-			label: "Today's tasks",
-			sub: "Due today",
-		},
-		{
 			key: "overdue",
 			value: d.overdue.total,
 			label: "Overdue",
 			sub: "Follow-ups",
 			alert: d.overdue.total > 0,
+		},
+		{
+			key: "tasks_today",
+			value: d.tasks_today.total,
+			label: "Today's tasks",
+			sub: "Due today",
 		},
 		{ key: "new_leads", value: d.new_leads.total, label: "New leads", sub: "Waiting for you" },
 		{

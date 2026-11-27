@@ -2,12 +2,12 @@
 	<section class="flex flex-col gap-3" aria-labelledby="capture-products">
 		<div class="flex items-center gap-2">
 			<h2 id="capture-products" class="flex-1 text-base font-semibold text-ink-gray-9">
-				What they looked at
+				{{ simple ? "Products they're interested in" : "What they looked at" }}
 				<span v-if="items.length" class="font-normal text-ink-gray-5">{{
 					items.length
 				}}</span>
 			</h2>
-			<Button @click="scanning = true">
+			<Button class="tap" @click="scanning = true">
 				<template #prefix><LucideScanLine class="size-4" /></template>
 				Scan
 			</Button>
@@ -32,7 +32,7 @@
 				<li v-for="row in found" :key="row.name">
 					<button
 						type="button"
-						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1"
+						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 						@click="add(row)"
 					>
 						<ItemThumb :image="row.image" />
@@ -53,9 +53,13 @@
 
 		<p
 			v-if="!items.length"
-			class="rounded-2xl bg-surface-gray-1 px-4 py-3 text-sm text-ink-gray-6"
+			class="rounded-card bg-surface-gray-1 px-4 py-3 text-sm text-ink-gray-6"
 		>
-			No products yet. Scan the swatch card or search, then mark what they want for each.
+			{{
+				simple
+					? "Optional. Search or scan the products they asked about."
+					: "No products yet. Scan the swatch card or search, then mark what they want for each."
+			}}
 		</p>
 
 		<div
@@ -72,7 +76,7 @@
 				</div>
 				<button
 					type="button"
-					class="grid size-8 shrink-0 place-items-center rounded-full text-ink-gray-5 hover:bg-surface-gray-2"
+					class="grid size-8 shrink-0 place-items-center rounded-full text-ink-gray-5 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 					:aria-label="`Remove ${line.item_name}`"
 					@click="items.splice(index, 1)"
 				>
@@ -80,12 +84,13 @@
 				</button>
 			</div>
 			<ChoicePills
+				v-if="!simple"
 				v-model="line.want"
 				:options="WANTS"
 				:aria-label="`What they want for ${line.item_name}`"
 			/>
-			<div class="grid grid-cols-2 gap-3">
-				<FormField v-slot="{ id }" label="Colour">
+			<div class="grid gap-3" :class="simple ? 'grid-cols-1' : 'grid-cols-2'">
+				<FormField v-if="!simple" v-slot="{ id }" label="Colour">
 					<input
 						:id="id"
 						v-model="line.colour"
@@ -106,7 +111,7 @@
 					/>
 				</FormField>
 			</div>
-			<FormField v-if="needsDate(line)" v-slot="{ id }" label="Needed by">
+			<FormField v-if="!simple && needsDate(line)" v-slot="{ id }" label="Needed by">
 				<input
 					:id="id"
 					v-model="line.required_date"
@@ -133,7 +138,9 @@ import { get } from "@/utils/api";
 import { quantity } from "@/utils/format";
 
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
+// simple: only the item and a quantity (the lead form), without the want, colour and date.
 const items = defineModel({ type: Array, required: true });
+defineProps({ simple: { type: Boolean, default: false } });
 const WANTS = ["Price", "Swatch", "Bulk Enquiry", "Confirmed Order"];
 const today = dayjs().format("YYYY-MM-DD");
 const text = ref("");

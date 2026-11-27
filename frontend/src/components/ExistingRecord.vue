@@ -1,5 +1,5 @@
 <template>
-	<section role="status" class="flex flex-col gap-3 rounded-2xl bg-surface-amber-1 p-4">
+	<section role="status" class="flex flex-col gap-3 rounded-card bg-surface-amber-1 p-4">
 		<p class="text-base text-ink-gray-9">
 			<template v-if="found.kind === 'contact'">
 				This number belongs to {{ who }} <strong>{{ found.organization }}</strong

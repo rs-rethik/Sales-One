@@ -51,6 +51,24 @@ export function money(value, currency = "INR") {
 	return `₹${Math.round(amount)}`;
 }
 
+// "₹1,24,500.50": the exact amount, for the lines and totals of a quotation or order.
+export function exactMoney(value, currency = "INR") {
+	return new Intl.NumberFormat("en-IN", {
+		style: "currency",
+		currency: currency || "INR",
+		maximumFractionDigits: 2,
+	}).format(Number(value) || 0);
+}
+
+// "₹1,24,500": whole rupees, for dues and claims.
+export function rupees(value) {
+	return new Intl.NumberFormat("en-IN", {
+		style: "currency",
+		currency: "INR",
+		maximumFractionDigits: 0,
+	}).format(Number(value) || 0);
+}
+
 // How long ago, short: "6m", "2h", "3d".
 export function waitText(value, now = dayjs()) {
 	const minutes = Math.max(0, now.diff(dayjs(value), "minute"));
