@@ -8,6 +8,8 @@ app_license = "mit"
 # Territory, Employee and Sales Person come from ERPNext.
 required_apps = ["erpnext"]
 
+after_install = "sales_one.role_permissions.apply"
+
 add_to_apps_screen = [
 	{
 		"name": "sales_one",
@@ -28,5 +30,17 @@ website_route_rules = [
 page_renderer = ["sales_one.pwa.ServiceWorkerRenderer"]
 
 fixtures = [
-	{"dt": "Role", "filters": [["name", "in", ["Sales One User", "Sales One Manager"]]]},
+	{
+		"dt": "Role",
+		"filters": [["name", "in", ["Sales One User", "Sales One Regional Manager", "Sales One Manager"]]],
+	},
 ]
+
+# A user's reach in Sales One comes from these records (sales_one/scope.py): when one changes, the
+# cached scopes are dropped. One cache call per save.
+doc_events = {
+	"Sales Person": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"CRM Territory": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"Employee": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"User": {"on_update": "sales_one.scope.clear"},
+}
