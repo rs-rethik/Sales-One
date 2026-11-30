@@ -33,7 +33,7 @@ CACHE_SECONDS = 600
 def get(user: str | None = None) -> frappe._dict:
 	"""The user's scope: ``everything``, or the ``users`` and ``territories`` whose records they reach."""
 	user = user or frappe.session.user
-	cached = frappe.cache.get_value(CACHE_PREFIX + user)
+	cached = frappe.cache.get_value(CACHE_PREFIX + user, expires=True)
 	if cached:
 		return frappe._dict(cached)
 	scope = _build(user)
