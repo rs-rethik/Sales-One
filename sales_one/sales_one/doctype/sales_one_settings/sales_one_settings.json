@@ -14,7 +14,10 @@
   "column_break_capture",
   "visit_source",
   "meeting_source",
-  "requirement_status"
+  "requirement_status",
+  "push_section",
+  "vapid_public_key",
+  "vapid_private_key"
  ],
  "fields": [
   {
@@ -76,11 +79,30 @@
    "label": "Lead Status after a Requirement",
    "options": "CRM Lead Status",
    "description": "A lead moves to this status when a bulk enquiry is captured. Empty: the status stays."
+  },
+  {
+   "fieldname": "push_section",
+   "fieldtype": "Section Break",
+   "label": "Phone notifications",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "vapid_public_key",
+   "fieldtype": "Data",
+   "label": "Public Key",
+   "read_only": 1,
+   "description": "Made by the app the first time someone turns Phone notifications on. Clearing it disconnects every phone."
+  },
+  {
+   "fieldname": "vapid_private_key",
+   "fieldtype": "Password",
+   "label": "Private Key",
+   "read_only": 1
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-20 18:00:00.000000",
+ "modified": "2026-11-29 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",
