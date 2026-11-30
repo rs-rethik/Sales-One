@@ -259,10 +259,13 @@ async function move(row, to) {
 			name: row.name,
 			status: to,
 		});
-		toast.success(`${row.title} moved to ${to}`);
+		toast.success(`${row.title} → ${to}`);
 	} catch (e) {
 		shift(row, target, from);
-		toast.error(errorText(e, `${row.title} couldn't be moved. Try again.`));
+		toast.error(
+			`${row.title} wasn't moved`,
+			errorText(e, "Check your connection and try again.")
+		);
 	}
 }
 

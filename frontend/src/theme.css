@@ -399,10 +399,21 @@ body {
 	box-shadow: var(--focus-ring);
 }
 
-/* The pill (dynaura): the app's notifications and short messages, in the app's own type. */
-.dynaura-root {
+/* The pill (dynaura): the app's notifications and short messages, in the app's own type (:root, so it
+   wins over dynaura's own sheet, which loads later). */
+:root .dynaura-root {
 	--dynaura-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 	--dynaura-info: oklch(74% 0.14 252);
+}
+/* dynaura sizes the title row to its text and never wraps it, so a long deal or status name ran off
+   both sides of a phone. The row keeps to the pill's own width and a long title ends in "…". */
+.dynaura-row {
+	max-width: min(380px, 92vw);
+}
+.dynaura-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* A row that scrolls sideways (tabs) without a visible scrollbar. */
