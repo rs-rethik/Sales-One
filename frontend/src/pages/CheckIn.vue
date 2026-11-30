@@ -45,7 +45,8 @@
 </template>
 
 <script setup>
-import { Button, Textarea, toast } from "frappe-ui";
+import { Button, Textarea } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";

@@ -370,7 +370,8 @@
 </template>
 
 <script setup>
-import { Button, toast } from "frappe-ui";
+import { Button } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -381,6 +382,7 @@ import PillTabs from "@/components/PillTabs.vue";
 import StageSheet from "@/components/StageSheet.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
+import { markRead, notes } from "@/notifications";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, money } from "@/utils/format";
@@ -510,6 +512,7 @@ async function load() {
 			doctype,
 			name: props.name,
 		});
+		if (notes.unread) markRead({ doctype, record: props.name });
 	} catch (e) {
 		error.value = errorText(
 			e,

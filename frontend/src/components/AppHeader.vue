@@ -17,6 +17,21 @@
 			>
 				<LucideSearch class="size-5" />
 			</button>
+			<router-link
+				v-if="showSearch"
+				:to="{ name: 'Notifications' }"
+				class="tap relative grid size-9 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+				:aria-label="
+					notes.unread ? `Notifications, ${notes.unread} unread` : 'Notifications'
+				"
+			>
+				<LucideBell class="size-5" />
+				<span
+					v-if="notes.unread"
+					class="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-[color:var(--surface-base)]"
+					>{{ notes.unread > 99 ? "99+" : notes.unread }}</span
+				>
+			</router-link>
 			<StatusPicker />
 			<Dropdown :options="menu" placement="right">
 				<button
@@ -51,6 +66,7 @@ import StatusPicker from "@/components/StatusPicker.vue";
 import { attendance } from "@/attendance";
 import { statusOf } from "@/utils/status";
 import { boot } from "@/boot";
+import { forgetDevice, notes } from "@/notifications";
 import { post } from "@/utils/api";
 import { ui } from "@/ui";
 
@@ -70,6 +86,7 @@ const menu = computed(() => [
 
 async function logOut() {
 	try {
+		await forgetDevice();
 		await post("logout");
 	} finally {
 		window.location.href = "/sales/login";

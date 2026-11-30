@@ -359,3 +359,9 @@ body {
 	border-color: var(--brand);
 	box-shadow: var(--focus-ring);
 }
+
+/* The pill (dynaura): the app's notifications and short messages, in the app's own type. */
+.dynaura-root {
+	--dynaura-font: "InterVar", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--dynaura-info: oklch(74% 0.14 252);
+}

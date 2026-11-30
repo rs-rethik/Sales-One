@@ -309,7 +309,8 @@
 </template>
 
 <script setup>
-import { Button, toast } from "frappe-ui";
+import { Button } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";

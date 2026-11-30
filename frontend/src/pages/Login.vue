@@ -88,6 +88,7 @@ import { Button } from "frappe-ui";
 import { ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
+import { takeNext } from "@/router";
 
 const user = ref("");
 const password = ref("");
@@ -110,7 +111,7 @@ async function signIn() {
 			return;
 		}
 		// A full load gets the signed-in boot data and a fresh CSRF token.
-		window.location.href = "/sales";
+		window.location.href = takeNext();
 	} catch (e) {
 		const wrong = "Wrong email, username or password. Check them and try again.";
 		error.value = /invalid login/i.test(errorText(e, "")) ? wrong : errorText(e, wrong);

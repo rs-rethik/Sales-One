@@ -117,6 +117,24 @@
 			</template>
 		</template>
 
+		<router-link
+			:to="{ name: 'NotificationSettings' }"
+			class="panel flex items-center gap-3 px-4 py-3 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+		>
+			<span
+				class="grid size-9 place-items-center rounded-field bg-surface-gray-2 text-ink-gray-7"
+			>
+				<LucideBell class="size-5" />
+			</span>
+			<span class="flex min-w-0 flex-1 flex-col">
+				<span class="text-base text-ink-gray-9">Notifications</span>
+				<span class="truncate text-sm text-ink-gray-6">{{
+					notes.device === "on" ? "On for this phone" : "Choose what you hear about"
+				}}</span>
+			</span>
+			<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
+		</router-link>
+
 		<!-- on a tablet or laptop the sidebar has these -->
 		<nav class="panel flex flex-col md:hidden" aria-label="More">
 			<router-link
@@ -153,6 +171,7 @@ import DutyStrip from "@/components/DutyStrip.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { boot } from "@/boot";
+import { notes } from "@/notifications";
 import { errorText, get } from "@/utils/api";
 import { rupees } from "@/utils/format";
 

@@ -40,7 +40,8 @@
 </template>
 
 <script setup>
-import { Button, Dialog, Textarea, toast } from "frappe-ui";
+import { Button, Dialog, Textarea } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import { ref } from "vue";
 import LocationCard from "@/components/LocationCard.vue";
 import { boot } from "@/boot";

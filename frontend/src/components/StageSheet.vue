@@ -131,7 +131,8 @@
 </template>
 
 <script setup>
-import { Button, toast } from "frappe-ui";
+import { Button } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";

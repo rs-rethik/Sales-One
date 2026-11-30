@@ -52,7 +52,8 @@
 </template>
 
 <script setup>
-import { Popover, toast } from "frappe-ui";
+import { Popover } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import { computed, ref } from "vue";
 import { attendance, setStatus } from "@/attendance";
 import { errorText } from "@/utils/api";

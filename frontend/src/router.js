@@ -35,15 +35,31 @@ const routes = [
 	page("NewFollowUp", "/new/follow-up", "NewSimple", { kind: "follow-up", form: true }),
 	page("NewExpense", "/new/expense", "NewSimple", { kind: "expense", form: true }),
 	page("Me", "/me", "Me"),
+	page("Notifications", "/notifications", "Notifications"),
+	page("NotificationSettings", "/notifications/settings", "NotificationSettings"),
 	page("Stock", "/stock", "Stock"),
 	page("Team", "/team", "Team", { manager: true }),
 	{ path: "/:pathMatch(.*)*", redirect: { name: "Today" } },
 ];
 
+export const NEXT_KEY = "sales_one_next";
+
+// Where the login goes on to: the page a signed-out user tried to open, when it is one of the app's.
+export function takeNext() {
+	const next = sessionStorage.getItem(NEXT_KEY) || "";
+	sessionStorage.removeItem(NEXT_KEY);
+	return next.startsWith("/") && !next.startsWith("//") ? `/sales${next}` : "/sales";
+}
+
 const router = createRouter({ history: createWebHistory("/sales/"), routes });
 
 router.beforeEach((to) => {
-	if (isGuest()) return to.name === "Login" ? true : { name: "Login" };
+	if (isGuest()) {
+		if (to.name === "Login") return true;
+		// a notification opened while signed out: the login goes on to the record
+		if (to.name !== "Today") sessionStorage.setItem(NEXT_KEY, to.fullPath);
+		return { name: "Login" };
+	}
 	if (to.name === "Login") return { name: "Today" };
 	// Today explains what to do when the user has no Sales One role.
 	if (!boot.can_use) return to.name === "Today" ? true : { name: "Today" };

@@ -2,6 +2,9 @@
 // app installable and quick to start: the built files (hashed, so they never change) are kept after
 // the first use, pages always come from the server, and an offline page shows when there is no
 // network. API data is never cached: it comes live from the server.
+//
+// It also shows the phone notifications the server sends (sales_one/push.py), with the app closed
+// and the screen off, and opens the right lead or deal when one is tapped.
 
 const VERSION = "__VERSION__";
 const CACHE = `sales-one-${VERSION}`;
@@ -70,5 +73,96 @@ self.addEventListener("fetch", (event) => {
 			if (response.ok) cache.put(request, response.clone());
 			return response;
 		})
+	);
+});
+
+// ---- phone notifications ----
+
+const ICON = "/assets/sales_one/pwa/icon-192.png";
+const BADGE = "/assets/sales_one/pwa/badge-96.png";
+// kept by the page (notifications.js) so "Mark as read" can call the server
+const STATE_CACHE = "salesone-state";
+// iOS ends a subscription whose notifications don't show, so there every one shows
+const APPLE =
+	/iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent) &&
+	!/Chrome|Firefox|Edg/.test(self.navigator.userAgent);
+
+async function appWindows() {
+	const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+	return windows.filter((client) => new URL(client.url).pathname.startsWith("/sales"));
+}
+
+async function onPush(data) {
+	const windows = await appWindows();
+	// The app is open in front of the user: it shows its own pill, and the phone stays quiet.
+	const inFront = windows.some((client) => client.visibilityState === "visible");
+	const shown = !inFront || APPLE;
+	windows.forEach((client) => client.postMessage({ type: "sales-one-push", shown }));
+	if (!shown) return;
+	const options = {
+		body: data.body || "",
+		icon: ICON,
+		badge: BADGE,
+		data: { url: data.url || "/sales/", id: data.id || "" },
+	};
+	if (data.tag) {
+		// one notification per lead, deal or burst: a newer one takes the place of the older
+		options.tag = data.tag;
+		options.renotify = Boolean(data.renotify);
+	}
+	if (data.id) {
+		options.actions = [
+			{ action: "open", title: "Open" },
+			{ action: "read", title: "Mark as read" },
+		];
+	}
+	await self.registration.showNotification(data.title, options);
+}
+
+self.addEventListener("push", (event) => {
+	let data = {};
+	try {
+		data = event.data ? event.data.json() : {};
+	} catch {
+		return;
+	}
+	if (data.title) event.waitUntil(onPush(data));
+});
+
+async function openApp(url) {
+	// only the app's own pages: the address came in a notification
+	const target = String(url).startsWith("/sales/") ? url : "/sales/";
+	const [open] = await appWindows();
+	if (!open) return self.clients.openWindow(target);
+	await open.focus();
+	open.postMessage({ type: "sales-one-open", url: target });
+}
+
+async function markRead(id) {
+	const cache = await caches.open(STATE_CACHE);
+	const kept = await cache.match("/sales/__token");
+	if (!kept || !id) return;
+	await fetch("/api/method/sales_one.api.notifications.mark_read", {
+		method: "POST",
+		credentials: "same-origin",
+		headers: { "Content-Type": "application/json", "X-Frappe-CSRF-Token": await kept.text() },
+		body: JSON.stringify({ name: id }),
+	}).catch(() => {});
+}
+
+self.addEventListener("notificationclick", (event) => {
+	const { url, id } = event.notification.data || {};
+	event.notification.close();
+	event.waitUntil(event.action === "read" ? markRead(id) : openApp(url || "/sales/"));
+});
+
+// The browser replaced this device's subscription: the app registers the new one when it next opens.
+self.addEventListener("pushsubscriptionchange", (event) => {
+	event.waitUntil(
+		appWindows().then((windows) =>
+			windows.forEach((client) =>
+				client.postMessage({ type: "sales-one-push", shown: true })
+			)
+		)
 	);
 });
