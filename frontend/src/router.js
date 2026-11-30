@@ -13,7 +13,10 @@ const page = (name, path, file, meta = {}) => ({
 const routes = [
 	{ path: "/login", name: "Login", component: () => import("@/pages/Login.vue") },
 	{ path: "/check-in", name: "CheckIn", component: () => import("@/pages/CheckIn.vue") },
-	page("Today", "/", "Today"),
+	// Today lives at /home, not at /: the server redirects /sales/ to /sales, which an installed app
+	// counts as outside itself, and the phone then shows the browser's bar over the app.
+	page("Today", "/home", "Today"),
+	{ path: "/", redirect: { name: "Today" } },
 	page("Pipeline", "/pipeline", "Pipeline"),
 	page("Deal", "/deal/:name", "Record", { doctype: "CRM Deal" }),
 	page("Lead", "/lead/:name", "Record", { doctype: "CRM Lead" }),
@@ -43,12 +46,13 @@ const routes = [
 ];
 
 export const NEXT_KEY = "sales_one_next";
+export const HOME = "/sales/home";
 
 // Where the login goes on to: the page a signed-out user tried to open, when it is one of the app's.
 export function takeNext() {
 	const next = sessionStorage.getItem(NEXT_KEY) || "";
 	sessionStorage.removeItem(NEXT_KEY);
-	return next.startsWith("/") && !next.startsWith("//") ? `/sales${next}` : "/sales";
+	return next.startsWith("/") && !next.startsWith("//") ? `/sales${next}` : HOME;
 }
 
 const router = createRouter({ history: createWebHistory("/sales/"), routes });

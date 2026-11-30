@@ -78,6 +78,8 @@ self.addEventListener("fetch", (event) => {
 
 // ---- phone notifications ----
 
+// the app's first page, inside the installed app's area (the server redirects /sales/ to /sales)
+const HOME = "/sales/home";
 const ICON = "/assets/sales_one/pwa/icon-192.png";
 const BADGE = "/assets/sales_one/pwa/badge-96.png";
 // kept by the page (notifications.js) so "Mark as read" can call the server
@@ -103,7 +105,7 @@ async function onPush(data) {
 		body: data.body || "",
 		icon: ICON,
 		badge: BADGE,
-		data: { url: data.url || "/sales/", id: data.id || "" },
+		data: { url: data.url || HOME, id: data.id || "" },
 	};
 	if (data.tag) {
 		// one notification per lead, deal or burst: a newer one takes the place of the older
@@ -131,7 +133,7 @@ self.addEventListener("push", (event) => {
 
 async function openApp(url) {
 	// only the app's own pages: the address came in a notification
-	const target = String(url).startsWith("/sales/") ? url : "/sales/";
+	const target = String(url).startsWith("/sales/") ? url : HOME;
 	const [open] = await appWindows();
 	if (!open) return self.clients.openWindow(target);
 	await open.focus();
@@ -153,7 +155,7 @@ async function markRead(id) {
 self.addEventListener("notificationclick", (event) => {
 	const { url, id } = event.notification.data || {};
 	event.notification.close();
-	event.waitUntil(event.action === "read" ? markRead(id) : openApp(url || "/sales/"));
+	event.waitUntil(event.action === "read" ? markRead(id) : openApp(url || HOME));
 });
 
 // The browser replaced this device's subscription: the app registers the new one when it next opens.
