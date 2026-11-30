@@ -145,19 +145,14 @@
 							· {{ dueText(record.next_task.due_date).toLowerCase() }}</template
 						>
 					</h2>
-					<button
-						type="button"
+					<!-- straight to a follow-up for this record: the ＋ sheet's other forms don't belong here -->
+					<router-link
+						:to="{ name: 'NewFollowUp', query: context }"
 						class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						@click="
-							openNew({
-								doctype: record.doctype,
-								name: record.name,
-								title: record.title,
-							})
-						"
+						aria-label="Add a follow-up"
 					>
 						<LucidePlus class="size-4" /> Add
-					</button>
+					</router-link>
 				</div>
 				<template v-if="record.next_task">
 					<p class="text-base text-ink-gray-9">{{ record.next_task.title }}</p>
@@ -424,7 +419,6 @@ import { markRead, notes } from "@/notifications";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, money } from "@/utils/format";
-import { openNew } from "@/ui";
 import { openConnect } from "@/utils/connect";
 
 const props = defineProps({ name: { type: String, required: true } });
