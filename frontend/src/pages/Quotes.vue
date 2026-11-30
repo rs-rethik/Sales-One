@@ -3,14 +3,17 @@
 		title="Quotes and orders"
 		:subtitle="boot.is_manager ? 'Everyone in your team' : 'The ones you made'"
 		:create="{ to: { name: 'NewQuotation' }, label: 'New quotation' }"
+		hero
 	>
-		<PillTabs
-			v-model="kind"
-			:tabs="[
-				{ value: 'quotes', label: 'Quotations' },
-				{ value: 'orders', label: 'Open orders' },
-			]"
-		/>
+		<template #hero>
+			<PillTabs
+				v-model="kind"
+				:tabs="[
+					{ value: 'quotes', label: 'Quotations' },
+					{ value: 'orders', label: 'Open orders' },
+				]"
+			/>
+		</template>
 		<SkeletonRows v-if="loading && !rows" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>

@@ -1,19 +1,19 @@
 <template>
-	<nav
-		class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
-		aria-label="Sales One"
-	>
-		<div class="mx-auto grid w-full max-w-lg grid-cols-5 items-end">
+	<!-- a floating bar over the canvas, clear of the phone's home bar -->
+	<nav class="safe-bottom shrink-0 px-3 pb-2 pt-1" aria-label="Sales One">
+		<div
+			class="mx-auto grid w-full max-w-lg grid-cols-5 items-center rounded-[1.75rem] border border-outline-gray-1 bg-surface-base px-1 shadow-raised"
+		>
 			<NavTab to="Today" label="Today" :active="is('Today')">
 				<LucideSun class="size-5" />
 			</NavTab>
 			<NavTab to="Pipeline" label="Pipeline" :active="is('Pipeline', 'Deal', 'Lead')">
 				<LucideKanban class="size-5" />
 			</NavTab>
-			<div class="flex justify-center pb-1.5">
+			<div class="flex justify-center">
 				<button
 					type="button"
-					class="grid size-12 -translate-y-2 place-items-center rounded-card bg-brand text-white shadow-raised transition-transform active:scale-95"
+					class="grid size-12 place-items-center rounded-pill bg-brand text-white shadow-raised transition-transform active:scale-95"
 					aria-label="Create"
 					@click="openNew()"
 				>

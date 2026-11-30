@@ -38,9 +38,7 @@ watch(
 	currentTheme,
 	async () => {
 		await nextTick();
-		const surface = getComputedStyle(document.documentElement).getPropertyValue(
-			"--surface-base"
-		);
+		const surface = getComputedStyle(document.documentElement).getPropertyValue("--chrome");
 		document
 			.querySelector('meta[name="theme-color"]')
 			?.setAttribute("content", surface.trim());

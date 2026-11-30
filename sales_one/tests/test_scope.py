@@ -250,6 +250,65 @@ class TestScope(FrappeTestCase):
 		self.assertIn(deal, reached(NORTH_HEAD, DEAL))
 		self.assertNotIn(deal, reached(SOUTH_ONE, DEAL))
 
+	def test_team_shows_everyone_the_team_or_only_yourself(self):
+		from sales_one import team
+
+		def shown(user):
+			return {row["user"] for row in team.overview(user)["rows"]}
+
+		self.assertTrue({NORTH_HEAD, NORTH_ONE, NORTH_TWO, SOUTH_HEAD, SOUTH_ONE} <= shown(HEAD))
+		self.assertNotIn(HEAD, shown(HEAD))
+		self.assertEqual(shown(NORTH_HEAD), {NORTH_HEAD, NORTH_ONE, NORTH_TWO})
+		self.assertEqual(shown(NORTH_ONE), {NORTH_ONE})
+		self.assertEqual(
+			[team.overview(u)["reach"] for u in (HEAD, NORTH_HEAD, NORTH_ONE)], ["all", "team", "me"]
+		)
+
+	def test_their_deals_stay_within_the_scope(self):
+		from sales_one import pipeline
+
+		status = frappe.db.get_value("CRM Deal Status", {"type": "Open"})
+		north = frappe.get_doc({"doctype": DEAL, "deal_owner": NORTH_ONE, "status": status})
+		north.insert(ignore_permissions=True)
+		south = frappe.get_doc({"doctype": DEAL, "deal_owner": SOUTH_ONE, "status": status})
+		south.insert(ignore_permissions=True)
+
+		def their_deals(user, owner):
+			frappe.set_user(user)
+			try:
+				found = pipeline.deals(user, reach="team", owner=owner)
+				return {row.name for column in found["columns"] for row in column["rows"]}
+			finally:
+				frappe.set_user("Administrator")
+
+		self.assertEqual(their_deals(NORTH_HEAD, NORTH_ONE), {north.name})
+		self.assertEqual(their_deals(NORTH_HEAD, SOUTH_ONE), set())
+		self.assertEqual(their_deals(HEAD, SOUTH_ONE), {south.name})
+
+	def test_a_teammates_deal_opens_in_the_quick_look_with_its_name(self):
+		from sales_one.api import today as today_api
+		from sales_one.tests.test_today import start_day
+
+		organization = "SO Quick Look Mills Test"
+		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert(
+			ignore_permissions=True
+		)
+		won = frappe.db.get_value("CRM Deal Status", {"type": "Won"}, order_by="position asc")
+		deal = frappe.get_doc(
+			{"doctype": DEAL, "organization": organization, "deal_owner": NORTH_ONE, "status": won}
+		).insert(ignore_permissions=True)
+		start_day(NORTH_HEAD)
+		frappe.set_user(NORTH_HEAD)
+		try:
+			record = today_api.get_record(DEAL, deal.name)
+		finally:
+			frappe.set_user("Administrator")
+		# CRM's list permission hid a teammate's title, so the quick look showed the deal's ID
+		self.assertEqual(record["title"], organization)
+		self.assertEqual(record["stages"][-1], won)
+		self.assertEqual(record["stage_index"], len(record["stages"]) - 1)
+		self.assertEqual([p["name"] for p in record["people"]], [NORTH_ONE])
+
 
 class TestRolePermissions(FrappeTestCase):
 	def setUp(self):
@@ -317,7 +376,7 @@ class TestScopedScreens(FrappeTestCase):
 	def names(self, **kwargs) -> set[str]:
 		from sales_one.api import pipeline as pipeline_api
 
-		return {row.name for group in pipeline_api.get_leads(**kwargs)["groups"] for row in group["rows"]}
+		return {row.name for column in pipeline_api.get_leads(**kwargs)["columns"] for row in column["rows"]}
 
 	def test_lists_follow_the_scope(self):
 		frappe.set_user(NORTH_TWO)

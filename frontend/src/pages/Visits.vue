@@ -1,5 +1,5 @@
 <template>
-	<PageBody title="Visits" subtitle="Customer visits you check in to from the field.">
+	<PageBody title="Visits" subtitle="Customer visits you check in to from the field." hero>
 		<template #actions>
 			<Button
 				variant="solid"

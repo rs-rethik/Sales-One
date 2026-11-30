@@ -26,6 +26,7 @@ export default {
 				warning: { DEFAULT: "var(--warning)", soft: "var(--warning-soft)" },
 				danger: { DEFAULT: "var(--danger)", soft: "var(--danger-soft)" },
 				canvas: "var(--app-canvas)",
+				chrome: "var(--chrome)",
 			},
 			// frappe-ui's sizes stay for text (xs 12, sm 13, base 14, lg 16); these two name the headings
 			fontSize: {

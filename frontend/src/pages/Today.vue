@@ -1,28 +1,49 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
-			<div class="page-frame flex flex-col gap-4 pb-10 pt-2">
-				<div class="flex items-end gap-3">
-					<div class="flex min-w-0 flex-1 flex-col gap-1">
-						<p class="text-sm text-ink-gray-6">{{ now.format("dddd, D MMMM") }}</p>
+			<HeroBand>
+				<div class="flex items-start gap-3">
+					<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+						<p class="text-sm font-medium text-ink-gray-6">
+							{{ now.format("dddd, D MMMM") }}
+						</p>
 						<h1
-							class="text-display font-semibold leading-tight tracking-tight text-ink-gray-9"
+							class="text-[1.875rem] font-bold leading-9 tracking-tight text-ink-gray-9 [text-wrap:balance]"
 						>
 							{{ greeting(now) }}, {{ firstName(boot.full_name) }}
 						</h1>
+						<p v-if="dayLine" class="text-base text-ink-gray-6">{{ dayLine }}</p>
 					</div>
-					<Button
+					<button
 						v-if="boot.can_use"
-						variant="ghost"
-						class="tap shrink-0"
+						type="button"
+						class="tap grid size-10 shrink-0 place-items-center rounded-pill text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 						aria-label="Refresh"
-						:loading="loading && !!data"
+						:disabled="loading"
 						@click="load"
 					>
-						<template #icon><LucideRefreshCw class="size-4" /></template>
-					</Button>
+						<LucideRefreshCw
+							class="size-4"
+							:class="loading && data && 'animate-spin'"
+						/>
+					</button>
 				</div>
+				<StatTiles v-if="data" :tiles="tiles" @select="scrollTo" />
+				<div
+					v-else-if="boot.can_use && loading"
+					class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+					aria-busy="true"
+					aria-label="Loading your day"
+				>
+					<div
+						v-for="n in 4"
+						:key="n"
+						class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
+					/>
+				</div>
+			</HeroBand>
 
+			<div class="page-frame relative -mt-10 flex flex-col gap-4 pb-10">
 				<!-- signed in, but not a Sales One user -->
 				<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
 					<span
@@ -50,13 +71,6 @@
 						aria-busy="true"
 						aria-label="Loading your day"
 					>
-						<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-							<div
-								v-for="n in 4"
-								:key="n"
-								class="h-[88px] animate-pulse rounded-card bg-surface-gray-2"
-							/>
-						</div>
 						<div
 							v-for="n in 2"
 							:key="n"
@@ -73,8 +87,6 @@
 					</div>
 
 					<template v-else-if="data">
-						<StatTiles :tiles="tiles" @select="scrollTo" />
-
 						<!-- on a laptop: follow-ups on the left, leads, deals and items on the right -->
 						<div class="grid items-start gap-4 md:grid-cols-2">
 							<div class="flex min-w-0 flex-col gap-4">
@@ -216,6 +228,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import DutyStrip from "@/components/DutyStrip.vue";
 import FollowUpList from "@/components/FollowUpList.vue";
+import HeroBand from "@/components/HeroBand.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
 import SectionCard from "@/components/SectionCard.vue";
@@ -250,25 +263,39 @@ const tiles = computed(() => {
 			key: "overdue",
 			value: d.overdue.total,
 			label: "Overdue",
-			sub: "Follow-ups",
-			alert: d.overdue.total > 0,
+			alert: true,
 		},
 		{
 			key: "tasks_today",
 			value: d.tasks_today.total,
 			label: "Today's tasks",
-			sub: "Due today",
 		},
-		{ key: "new_leads", value: d.new_leads.total, label: "New leads", sub: "Waiting for you" },
+		{
+			key: "new_leads",
+			value: d.new_leads.total,
+			label: "New leads",
+		},
 		{
 			key:
 				["past_closing", "idle_leads", "idle_deals"].find((k) => d[k].total) ||
 				"tasks_today",
 			value: needsAction.value,
 			label: "Needs action",
-			sub: "Leads and deals",
 		},
 	];
+});
+
+// Under the greeting: what the day holds, in a few words ("7 overdue, 2 due today").
+const dayLine = computed(() => {
+	const d = data.value;
+	if (!d) return "";
+	const parts = [
+		d.overdue.total && `${d.overdue.total} overdue`,
+		d.tasks_today.total && `${d.tasks_today.total} due today`,
+		d.new_leads.total &&
+			`${d.new_leads.total} new ${d.new_leads.total === 1 ? "lead" : "leads"}`,
+	].filter(Boolean);
+	return parts.length ? `${parts.join(", ")}.` : "Nothing is due. A clear day.";
 });
 
 function moreText(section) {

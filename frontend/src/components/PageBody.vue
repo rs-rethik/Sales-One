@@ -1,47 +1,38 @@
 <template>
 	<main ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @scroll.passive="remember">
-		<div class="page-frame">
+		<HeroBand v-if="hero" :column="widths[width]">
+			<PageHeader
+				v-if="title"
+				:title="title"
+				:subtitle="subtitle"
+				:overline="overline"
+				:create="create"
+				:back="back"
+				:on-blue="true"
+				@back="goBack"
+			>
+				<template v-if="$slots.actions" #actions><slot name="actions" /></template>
+			</PageHeader>
+			<slot name="hero" />
+		</HeroBand>
+		<div class="page-frame" :class="hero && 'relative -mt-10'">
 			<div
 				ref="content"
-				class="page-col flex flex-col gap-4 pb-10 pt-2"
-				:class="widths[width]"
+				class="page-col flex flex-col gap-4 pb-10"
+				:class="[widths[width], !hero && 'pt-2']"
 			>
-				<header v-if="title" class="flex items-end gap-3">
-					<div class="flex min-w-0 flex-1 flex-col gap-1">
-						<button
-							v-if="back"
-							type="button"
-							class="tap -ml-1 flex items-center gap-1 self-start rounded-control px-1 py-0.5 text-sm text-ink-gray-6 hover:text-ink-gray-9"
-							@click="goBack"
-						>
-							<LucideChevronLeft class="size-4" /> {{ back }}
-						</button>
-						<p
-							v-if="overline"
-							class="text-xs font-semibold uppercase tracking-[0.08em] text-ink-gray-5"
-						>
-							{{ overline }}
-						</p>
-						<h1
-							class="text-display font-semibold leading-tight tracking-tight text-ink-gray-9 [text-wrap:balance]"
-						>
-							{{ title }}
-						</h1>
-						<p v-if="subtitle" class="text-base text-ink-gray-6">{{ subtitle }}</p>
-					</div>
-					<div class="flex shrink-0 items-center gap-2">
-						<slot name="actions" />
-						<router-link
-							v-if="create"
-							:to="create.to"
-							:aria-label="create.label"
-							:title="create.label"
-							class="grid size-10 shrink-0 place-items-center rounded-field bg-brand text-white transition-transform hover:bg-surface-gray-9 active:scale-95"
-						>
-							<LucidePlus class="size-5" />
-						</router-link>
-					</div>
-				</header>
+				<PageHeader
+					v-if="title && !hero"
+					:title="title"
+					:subtitle="subtitle"
+					:overline="overline"
+					:create="create"
+					:back="back"
+					:on-blue="false"
+					@back="goBack"
+				>
+					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
+				</PageHeader>
 				<slot />
 			</div>
 		</div>
@@ -55,6 +46,8 @@ const positions = new Map();
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import HeroBand from "@/components/HeroBand.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 const props = defineProps({
 	title: { type: String, default: "" },
@@ -65,6 +58,8 @@ const props = defineProps({
 	back: { type: String, default: "" },
 	backTo: { type: Object, default: null },
 	width: { type: String, default: "md" },
+	// a main page: its title (and its #hero slot, e.g. figures) on the blue band
+	hero: { type: Boolean, default: false },
 });
 const widths = { sm: "page-col-sm", md: "page-col-md", lg: "" };
 const router = useRouter();

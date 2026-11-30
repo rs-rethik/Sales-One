@@ -1,5 +1,5 @@
 <template>
-	<div class="flex gap-1.5 overflow-x-auto pb-0.5" role="tablist">
+	<div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" role="tablist">
 		<button
 			v-for="tab in tabs"
 			:key="tab.value"

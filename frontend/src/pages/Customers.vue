@@ -4,6 +4,7 @@
 		:overline="boot.company ? `${boot.company} · Sales` : 'Sales'"
 		:subtitle="subtitle"
 		:create="{ to: { name: 'NewLead' }, label: 'New lead' }"
+		hero
 	>
 		<template #actions>
 			<router-link

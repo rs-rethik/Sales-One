@@ -1,19 +1,15 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
-			<div class="page-frame">
-				<div class="page-col page-col-md flex flex-col gap-4 pb-10 pt-2">
-					<div class="flex flex-col gap-1">
-						<h1
-							class="text-display font-semibold leading-tight tracking-tight text-ink-gray-9"
-						>
-							Catalogue and stock
-						</h1>
-						<p class="text-base text-ink-gray-6">
-							Find an item to see how much is in each warehouse.
-						</p>
-					</div>
-
+			<HeroBand column="page-col-md">
+				<PageHeader
+					title="Catalogue and stock"
+					subtitle="Find an item to see how much is in each warehouse."
+					on-blue
+				/>
+			</HeroBand>
+			<div class="page-frame relative -mt-10">
+				<div class="page-col page-col-md flex flex-col gap-4 pb-10">
 					<label class="relative flex items-center">
 						<span class="sr-only">Item code or name</span>
 						<LucideSearch
@@ -176,6 +172,8 @@ const state = reactive({ text: "", query: "", rows: [], more: false });
 </script>
 
 <script setup>
+import HeroBand from "@/components/HeroBand.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import { Button } from "frappe-ui";
 import { onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";

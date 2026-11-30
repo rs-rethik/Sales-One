@@ -28,6 +28,7 @@ DEAL_FIELDS = [
 	"modified",
 	"deal_owner",
 	"territory",
+	"expected_closure_date",
 ]
 LEAD_FIELDS = [
 	"name",
@@ -49,12 +50,16 @@ def stages(doctype: str) -> list[dict]:
 	)
 
 
-def deals(user: str, view: str = "open", text: str | None = None, reach: str = "mine") -> dict:
-	"""Open deals as columns per stage, or the latest won or lost deals as one list."""
+def deals(
+	user: str, view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+) -> dict:
+	"""Open deals as columns per stage, or the latest won or lost deals as one list. ``owner`` narrows
+	the list to one person's deals (Team's "Their deals"), within what the user reaches."""
 	all_stages = stages(DEAL)
 	types = OPEN_TYPES if view == "open" else (view.title(),)
 	wanted = [s for s in all_stages if s.type in types]
-	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach)
+	extra = {"deal_owner": owner} if owner else None
+	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach, extra)
 	_add_follow_up(DEAL, rows)
 	columns = [
 		{
@@ -75,16 +80,21 @@ def deals(user: str, view: str = "open", text: str | None = None, reach: str = "
 	}
 
 
-def leads(user: str, text: str | None = None, reach: str = "mine") -> dict:
-	"""Leads not yet converted, grouped by status: open ones first, then on hold."""
+def leads(user: str, text: str | None = None, reach: str = "mine", owner: str | None = None) -> dict:
+	"""Leads not yet converted, as columns per status: open ones first, then on hold. ``owner`` narrows the
+	list to one person's leads, within what the user reaches."""
 	wanted = [s for s in stages(LEAD) if s.type in OPEN_TYPES]
-	rows = _records(LEAD, user, [s.name for s in wanted], LEAD_FIELDS, text, True, reach, {"converted": 0})
+	extra = {"converted": 0, **({"lead_owner": owner} if owner else {})}
+	rows = _records(LEAD, user, [s.name for s in wanted], LEAD_FIELDS, text, True, reach, extra)
 	_add_follow_up(LEAD, rows)
-	groups = [
+	# every open status is a column, empty ones too, so a lead can be dragged into any of them
+	columns = [
 		{"stage": s.name, "type": s.type, "rows": [r for r in rows if r.status == s.name]} for s in wanted
 	]
+	for column in columns:
+		column["count"] = len(column["rows"])
 	return {
-		"groups": [g for g in groups if g["rows"]],
+		"columns": columns,
 		"count": len(rows),
 		"days": no_action_days()[0],
 	}

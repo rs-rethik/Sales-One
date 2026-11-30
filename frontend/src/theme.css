@@ -1,12 +1,12 @@
-/* The app's look: cool slate neutrals, one bright blue for actions and selected states, a navy for
-   figures that lead a page, and the Inter font. Pranera Connect keeps its own sage and teal look, so
-   the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
+/* The app's look: Pranera blue. A deep blue top bar and hero band hold each main page's title and
+   figures, white cards rise over it on a cool canvas, a navy sidebar on laptops, and the Plus Jakarta
+   Sans font. Pranera Connect keeps its own sage and teal look, so the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
    component follows; dark mode is the same tokens under [data-theme="dark"].
 
    frappe-ui's solid buttons use surface-gray-10 (hover gray-9): here those two are the blue. */
 
 :root {
-	--app-canvas: oklch(97.4% 0.005 255);
+	--app-canvas: oklch(96.6% 0.012 258);
 
 	--surface-base: oklch(100% 0 0);
 	--surface-gray-1: oklch(98% 0.004 255);
@@ -57,6 +57,10 @@
 	--brand-ink: oklch(50% 0.19 258);
 	--brand-navy: oklch(31% 0.075 256);
 	--brand-navy-ink: oklch(97% 0.01 250);
+	/* the top bar and hero band (on-blue), and the laptop sidebar */
+	--chrome: oklch(46% 0.19 262);
+	--chrome-deep: oklch(33% 0.14 266);
+	--sidebar: oklch(25% 0.08 265);
 
 	/* Meaning, not hue: pages say success / warning / danger and never pick a green or red themselves */
 	--success: var(--ink-green-8);
@@ -68,8 +72,8 @@
 
 	/* Shape. Three radii and a pill: a control sits inside a field or card and is rounder the larger it is */
 	--radius-control: 0.5rem; /* 8px: small buttons, menu rows, thumbnails */
-	--radius-field: 0.75rem; /* 12px: inputs, large buttons, tiles inside a card */
-	--radius-card: 1rem; /* 16px: cards, sheets, dialogs */
+	--radius-field: 0.875rem; /* 14px: inputs, large buttons, tiles inside a card */
+	--radius-card: 1.5rem; /* 24px: cards, sheets, dialogs */
 	--radius-pill: 9999px; /* chips, tabs, avatars, badges */
 
 	/* Space, on Tailwind's 4px base. Named only where every page must agree */
@@ -79,7 +83,7 @@
 	--tap-min: 2.75rem; /* 44px: the smallest thing a finger is asked to hit */
 
 	/* Elevation. Three levels: resting, raised over the page, floating over everything */
-	--shadow-card: 0 1px 2px oklch(25% 0.03 258 / 0.04);
+	--shadow-card: 0 1px 2px oklch(30% 0.05 260 / 0.05), 0 10px 28px -14px oklch(30% 0.08 260 / 0.18);
 	--shadow-raised: 0 1px 2px oklch(25% 0.03 258 / 0.06), 0 6px 16px -6px oklch(25% 0.04 258 / 0.18);
 	--shadow-overlay: 0 2px 6px oklch(25% 0.03 258 / 0.06), 0 24px 48px -16px oklch(25% 0.04 258 / 0.3);
 
@@ -140,6 +144,9 @@
 	--brand-ink: oklch(80% 0.11 250);
 	--brand-navy: oklch(30% 0.07 258);
 	--brand-navy-ink: oklch(97% 0.01 250);
+	--chrome: oklch(29% 0.08 262);
+	--chrome-deep: oklch(20% 0.04 264);
+	--sidebar: oklch(19% 0.03 263);
 
 	/* frappe-ui's own dark tint inks pass, so the four light-mode replacements are put back */
 	--ink-amber-8: oklch(76.3% 0.137 69.783);
@@ -172,20 +179,49 @@
 html,
 body {
 	font-family:
-		"InterVar",
-		"Inter",
+		"Plus Jakarta Sans Variable",
 		ui-sans-serif,
 		system-ui,
 		-apple-system,
 		"Segoe UI",
 		sans-serif;
-	font-feature-settings: "cv11", "ss01";
 }
 
-/* The sidebar: plain white with a hairline, as the cards are. */
+/* On blue: the top bar, a page's hero band and the sidebar. The grey tokens turn into whites and
+   translucent whites here, so any component placed on blue (tabs, avatars, buttons) reads on it. */
+.on-blue {
+	--ink-gray-9: oklch(99% 0 0);
+	--ink-gray-8: oklch(96% 0.01 255);
+	--ink-gray-7: oklch(91% 0.03 255);
+	--ink-gray-6: oklch(87% 0.04 255);
+	--ink-gray-5: oklch(83% 0.05 255);
+	--ink-gray-4: oklch(74% 0.06 255);
+	--surface-base: oklch(100% 0 0 / 0.1);
+	--surface-gray-1: oklch(100% 0 0 / 0.06);
+	--surface-gray-2: oklch(100% 0 0 / 0.12);
+	--surface-gray-3: oklch(100% 0 0 / 0.18);
+	--outline-gray-1: oklch(100% 0 0 / 0.12);
+	--outline-gray-2: oklch(100% 0 0 / 0.2);
+	--outline-gray-3: oklch(100% 0 0 / 0.3);
+	/* a selected tab or link on blue: solid white with blue text */
+	--brand-soft: oklch(100% 0 0);
+	--brand-ink: var(--chrome);
+	--logo: oklch(100% 0 0);
+	--logo-ink: var(--chrome);
+	--hero-alert: oklch(85% 0.1 20);
+	color: var(--ink-gray-9);
+}
+/* a page's hero band: the top bar's blue, deepening downwards; the first card rises over its foot */
+.hero-band {
+	background:
+		radial-gradient(60rem 22rem at 85% -10%, oklch(62% 0.17 250 / 0.45), transparent 70%),
+		linear-gradient(180deg, var(--chrome), var(--chrome-deep));
+}
+
+/* The sidebar: navy, with the same on-blue tokens. */
 .side-panel {
 	--surface-sidebar: transparent;
-	background: var(--surface-base);
+	background: var(--sidebar);
 }
 
 /* Scrollbars: thin and rounded, no arrows, in the theme's colours. */
@@ -224,9 +260,9 @@ body {
 	display: none;
 }
 
-/* Cards: content sits on rounded cards over the canvas. */
+/* Cards: white, round and lifted by a soft shadow; a hairline only in dark mode. */
 .panel {
-	border: 1px solid var(--outline-gray-1);
+	border: 1px solid transparent;
 	border-radius: var(--radius-card);
 	background-color: var(--surface-base);
 	box-shadow: var(--shadow-card);
@@ -263,6 +299,9 @@ body {
 .app-canvas {
 	background: var(--app-canvas);
 }
+:root[data-theme="dark"] .panel {
+	border-color: var(--outline-gray-1);
+}
 
 /* Dropdowns and popovers float above sticky headers and cards (frappe-ui gives them no z-index). */
 [data-reka-popper-content-wrapper] {
@@ -278,7 +317,7 @@ body {
    as a field and as round; btn-round only takes the field's corners. */
 .btn-lg {
 	height: var(--tap-min) !important;
-	border-radius: var(--radius-field) !important;
+	border-radius: var(--radius-pill) !important;
 	font-size: 0.875rem !important;
 }
 .btn-round {
@@ -362,6 +401,14 @@ body {
 
 /* The pill (dynaura): the app's notifications and short messages, in the app's own type. */
 .dynaura-root {
-	--dynaura-font: "InterVar", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--dynaura-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 	--dynaura-info: oklch(74% 0.14 252);
+}
+
+/* A row that scrolls sideways (tabs) without a visible scrollbar. */
+.no-scrollbar {
+	scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
 }

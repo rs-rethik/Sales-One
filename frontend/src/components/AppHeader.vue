@@ -1,10 +1,13 @@
 <template>
 	<header
-		class="safe-top box-content flex h-14 shrink-0 items-center gap-2.5 border-b border-outline-gray-1 bg-surface-base px-4 md:border-0 md:bg-transparent"
+		class="on-blue safe-top box-content flex h-14 shrink-0 items-center gap-2.5 bg-chrome px-4"
 	>
 		<!-- inside the app the sidebar shows the brand on a laptop -->
 		<BrandLogo class="size-7" :class="showSearch && 'md:hidden'" />
-		<span class="text-base font-semibold text-ink-gray-9" :class="showSearch && 'md:hidden'"
+		<!-- on a narrow phone the logo alone, so the bar's buttons keep their room -->
+		<span
+			class="whitespace-nowrap text-base font-semibold text-ink-gray-9 max-[379px]:hidden"
+			:class="showSearch && 'md:hidden'"
 			>Sales One</span
 		>
 		<div class="ml-auto flex items-center gap-2">
@@ -28,7 +31,7 @@
 				<LucideBell class="size-5" />
 				<span
 					v-if="notes.unread"
-					class="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-[color:var(--surface-base)]"
+					class="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-red-5 px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-[color:var(--chrome)]"
 					>{{ notes.unread > 99 ? "99+" : notes.unread }}</span
 				>
 			</router-link>
@@ -43,7 +46,7 @@
 						<!-- the status dot on the avatar, as in Teams -->
 						<span
 							v-if="attendance.state !== 'not_started'"
-							class="absolute -bottom-1 -right-1 size-2.5 rounded-full ring-2 ring-[color:var(--surface-base)]"
+							class="absolute -bottom-1 -right-1 size-2.5 rounded-full ring-2 ring-[color:var(--chrome)]"
 							:class="
 								statusOf(
 									attendance.state === 'on_duty' ? attendance.work_mode : ''

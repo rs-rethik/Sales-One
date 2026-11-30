@@ -1,49 +1,39 @@
 <template>
-	<PageBody>
-		<header class="flex items-center gap-3">
-			<Avatar :label="boot.full_name" :image="boot.user_image" size="3xl" />
-			<div class="flex min-w-0 flex-1 flex-col">
-				<h1
-					class="truncate text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
-				>
-					{{ boot.full_name }}
-				</h1>
-				<p class="truncate text-base text-ink-gray-6">
-					{{ data?.designation || (boot.is_manager ? "Sales manager" : "Sales") }}
-				</p>
+	<PageBody hero>
+		<template #hero>
+			<header class="flex items-center gap-3.5">
+				<span class="rounded-full ring-2 ring-[color:var(--outline-gray-3)]">
+					<Avatar :label="boot.full_name" :image="boot.user_image" size="3xl" />
+				</span>
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+					<h1
+						class="truncate text-[1.625rem] font-bold leading-tight tracking-tight text-ink-gray-9"
+					>
+						{{ boot.full_name }}
+					</h1>
+					<p class="truncate text-base text-ink-gray-6">
+						{{ data?.designation || (boot.is_manager ? "Sales manager" : "Sales") }}
+					</p>
+				</div>
+			</header>
+			<StatTiles v-if="data" :tiles="tiles" :columns="3" :interactive="false" />
+			<div v-else-if="loading" class="grid grid-cols-3 gap-2" aria-busy="true">
+				<div
+					v-for="n in 3"
+					:key="n"
+					class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
+				/>
 			</div>
-		</header>
+		</template>
 
 		<DutyStrip :now="now" />
 
-		<div v-if="loading && !data" class="grid grid-cols-3 gap-2.5" aria-busy="true">
-			<div
-				v-for="n in 3"
-				:key="n"
-				class="h-20 animate-pulse rounded-card bg-surface-gray-2"
-			/>
-		</div>
-		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
+		<div v-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
 		</div>
 
 		<template v-else-if="data">
-			<div class="grid grid-cols-3 gap-2.5">
-				<div
-					v-for="tile in tiles"
-					:key="tile.label"
-					class="rounded-card border border-outline-gray-1 bg-surface-base px-3 py-3"
-				>
-					<p
-						class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
-					>
-						{{ tile.value }}
-					</p>
-					<p class="text-sm text-ink-gray-6">{{ tile.label }}</p>
-				</div>
-			</div>
-
 			<!-- HRMS: hidden when HRMS or the user's Employee record is missing -->
 			<template v-if="data.has_hrms">
 				<SectionCard
@@ -170,6 +160,7 @@ import { useRouter } from "vue-router";
 import DutyStrip from "@/components/DutyStrip.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import StatTiles from "@/components/StatTiles.vue";
 import { boot } from "@/boot";
 import { notes } from "@/notifications";
 import { errorText, get } from "@/utils/api";
@@ -190,6 +181,11 @@ const tiles = computed(() => [
 	{ label: "Tasks done", value: data.value.today.tasks_done },
 ]);
 
+const teamHint = {
+	all: "Every salesperson's day and numbers",
+	team: "Your team's day and numbers",
+	me: "Your own numbers",
+};
 const links = computed(() =>
 	[
 		{
@@ -211,9 +207,9 @@ const links = computed(() =>
 			to: { name: "Quotes" },
 		},
 		{ label: "Visits", hint: "Customer visits", icon: "map-pin", to: { name: "Visits" } },
-		boot.is_manager && {
+		{
 			label: "Team",
-			hint: "Your people today",
+			hint: teamHint[boot.team_reach] || teamHint.me,
 			icon: "users",
 			to: { name: "Team" },
 		},

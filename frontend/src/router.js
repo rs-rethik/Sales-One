@@ -41,7 +41,7 @@ const routes = [
 	page("Notifications", "/notifications", "Notifications"),
 	page("NotificationSettings", "/notifications/settings", "NotificationSettings"),
 	page("Stock", "/stock", "Stock"),
-	page("Team", "/team", "Team", { manager: true }),
+	page("Team", "/team", "Team"),
 	{ path: "/:pathMatch(.*)*", redirect: { name: "Today" } },
 ];
 

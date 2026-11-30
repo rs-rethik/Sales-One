@@ -13,6 +13,7 @@
     "copy-html-entry": "cp ../sales_one/public/frontend/index.html ../sales_one/www/sales.html"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@vitejs/plugin-vue": "^6.0.8",
     "dayjs": "^1.11.13",
     "dynaura": "0.2.2",

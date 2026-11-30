@@ -4,7 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-from sales_one import access, attendance, scope, today
+from sales_one import access, assignment, attendance, pipeline, scope, today
+from sales_one.attention import SPEC
 
 RECORD_FIELDS = {
 	"CRM Deal": [
@@ -19,6 +20,9 @@ RECORD_FIELDS = {
 		"deal_owner",
 		"modified",
 		"expected_closure_date",
+		"probability",
+		"source",
+		"territory",
 	],
 	"CRM Lead": [
 		"name",
@@ -30,6 +34,7 @@ RECORD_FIELDS = {
 		"lead_owner",
 		"modified",
 		"source",
+		"territory",
 	],
 }
 
@@ -65,14 +70,15 @@ def move_task(task: str | int, due_date: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_record(doctype: str, name: str) -> dict:
-	"""The quick view of a deal or lead: its details and open follow-ups."""
+	"""The quick view of a deal or lead: its details, its stages, who works on it and open follow-ups."""
 	attendance.require_started_day()
 	if doctype not in RECORD_FIELDS:
 		frappe.throw(_("Sales One can show only deals and leads here, not {0}.").format(doctype))
 	doc = scope.doc(doctype, name)
 	record = {field: doc.get(field) for field in RECORD_FIELDS[doctype]}
 	record["doctype"] = doctype
-	record["title"] = today.record_titles([(doctype, name)]).get((doctype, name), name)
+	# from the record itself: CRM's list permission would hide the title of a teammate's record
+	record["title"] = next((doc.get(f) for f in SPEC[doctype]["title"] if doc.get(f)), None) or name
 	record["tasks"] = frappe.get_list(
 		"CRM Task",
 		filters={"reference_doctype": doctype, "reference_docname": name, "status": ["in", today.OPEN_TASK]},
@@ -80,7 +86,20 @@ def get_record(doctype: str, name: str) -> dict:
 		order_by="due_date asc",
 		limit_page_length=10,
 	)
+	record["stages"], record["stage_index"] = _steps(doctype, doc.status)
+	record["people"] = assignment.people(doctype, name)
 	return record
+
+
+def _steps(doctype: str, status: str) -> tuple[list[str], int]:
+	"""The selling steps up to the first won status, and where the record is on them: the last step
+	for any won status (an order placed, dispatched...), -1 for one off the path (lost, on hold)."""
+	all_stages = pipeline.stages(doctype)
+	won = [s for s in all_stages if s.type == "Won"]
+	steps = [s.name for s in all_stages if s.type in ("Open", "Ongoing")] + [s.name for s in won[:1]]
+	if status in steps:
+		return steps, steps.index(status)
+	return steps, len(steps) - 1 if status in {s.name for s in won} else -1
 
 
 def _own_task(task: str | int):

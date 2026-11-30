@@ -1,42 +1,116 @@
-"""The Team screen for managers: each sales person's status today and their numbers for a period.
+"""The Team screen: each sales person's status today and their numbers for a period.
 
-Managers only (checked in the API). A handful of queries for the whole team, none per person.
+Who is on it follows sales_one/scope.py, the same rule as the Pipeline:
+- Sales One Manager (and System Manager): every Sales One User and Regional Manager.
+- Sales One Regional Manager: themselves and the Sales Persons below them in the Sales Person tree.
+- Sales One User: only themselves, never their teammates.
+
+A handful of queries for the whole team, none per person.
 """
 
 import frappe
-from frappe import _
 from frappe.query_builder.functions import Coalesce, Count, Sum
 from frappe.utils import get_first_day, get_quarter_start, getdate, nowdate
 
-from sales_one import access
-from sales_one.pipeline import OPEN_TASK
+from sales_one import scope
+from sales_one.pipeline import OPEN_TASK, OPEN_TYPES
 
 PERIODS = ("today", "month", "quarter")
+TEAM_ROLES = ("Sales One User", "Sales One Regional Manager")
 
 
-def overview(period: str = "month") -> dict:
+def overview(user: str, period: str = "month") -> dict:
 	start = _period_start(period)
-	users = _sales_people()
-	names = [u.name for u in users]
+	people = _people(members(user))
+	names = [p.name for p in people]
 	status = _status_today(names)
 	overdue = _count_by("CRM Task", "assigned_to", names, _overdue_filter)
+	done = _count_by("CRM Task", "assigned_to", names, lambda t: (t.status == "Done") & (t.modified >= start))
 	quotes = _count_by("Quotation", "owner", names, lambda t: (t.creation >= start) & (t.docstatus < 2))
-	won = _won(names, start)
+	won = _deals_by_owner(names, ("Won",), start)
+	lost = _deals_by_owner(names, ("Lost",), start)
+	open_deals = _deals_by_owner(names, OPEN_TYPES)
 	rows = []
-	for user in users:
+	for person in people:
+		won_count, won_value = won.get(person.name, (0, 0))
+		lost_count = lost.get(person.name, (0, 0))[0]
+		open_count, open_value = open_deals.get(person.name, (0, 0))
+		closed = won_count + lost_count
 		rows.append(
 			{
-				"user": user.name,
-				"full_name": user.full_name,
-				"user_image": user.user_image,
-				**status.get(user.name, {"state": "not_started"}),
-				"overdue": overdue.get(user.name, 0),
-				"quotes": quotes.get(user.name, 0),
-				"won_count": won.get(user.name, (0, 0))[0],
-				"won_value": won.get(user.name, (0, 0))[1],
+				"user": person.name,
+				"full_name": person.full_name,
+				"user_image": person.user_image,
+				"designation": person.designation,
+				"is_me": person.name == user,
+				**status.get(person.name, {"state": "not_started"}),
+				"overdue": overdue.get(person.name, 0),
+				"tasks_done": done.get(person.name, 0),
+				"quotes": quotes.get(person.name, 0),
+				"won_count": won_count,
+				"won_value": won_value,
+				"lost_count": lost_count,
+				"win_rate": round(100 * won_count / closed) if closed else None,
+				"open_count": open_count,
+				"open_value": open_value,
 			}
 		)
-	return {"period": period, "start": str(start), "rows": rows}
+	rows.sort(key=lambda r: (-r["won_value"], -r["won_count"], r["full_name"] or ""))
+	return {
+		"period": period,
+		"start": str(start),
+		"reach": reach(user),
+		"rows": rows,
+		"totals": {
+			"won_value": sum(r["won_value"] for r in rows),
+			"won_count": sum(r["won_count"] for r in rows),
+			"open_value": sum(r["open_value"] for r in rows),
+			"open_count": sum(r["open_count"] for r in rows),
+			"on_duty": sum(1 for r in rows if r["state"] == "on_duty"),
+		},
+	}
+
+
+def members(user: str) -> list[str]:
+	"""The users whose numbers this user may see."""
+	reach = scope.get(user)
+	if reach.everything:
+		return frappe.get_all(
+			"Has Role",
+			filters={"parenttype": "User", "role": ["in", TEAM_ROLES]},
+			pluck="parent",
+			distinct=True,
+		)
+	if reach.regional:
+		return list(reach.users)
+	return [user]
+
+
+def reach(user: str) -> str:
+	"""What the screen shows: ``all`` (a manager), ``team`` (a regional manager) or ``me``."""
+	reach = scope.get(user)
+	return "all" if reach.everything else "team" if reach.regional else "me"
+
+
+def _people(users: list[str]) -> list:
+	"""Enabled users among ``users``, with their name, picture and Employee designation."""
+	if not users:
+		return []
+	user = frappe.qb.DocType("User")
+	employee = frappe.qb.DocType("Employee")
+	rows = (
+		frappe.qb.from_(user)
+		.left_join(employee)
+		.on(employee.user_id == user.name)
+		.select(user.name, user.full_name, user.user_image, employee.designation)
+		.where(user.name.isin(users) & (user.enabled == 1))
+		.orderby(user.full_name)
+	).run(as_dict=True)
+	# a user linked to two Employee records is listed once
+	people = {}
+	for row in rows:
+		people.setdefault(row.name, row)
+	return list(people.values())
 
 
 def _period_start(period: str):
@@ -46,21 +120,6 @@ def _period_start(period: str):
 	if period == "quarter":
 		return getdate(get_quarter_start(today))
 	return getdate(get_first_day(today))
-
-
-def _sales_people() -> list:
-	"""Enabled users with the Sales One User role (managers themselves are not listed)."""
-	role = frappe.qb.DocType("Has Role")
-	user = frappe.qb.DocType("User")
-	return (
-		frappe.qb.from_(user)
-		.join(role)
-		.on((role.parent == user.name) & (role.parenttype == "User"))
-		.select(user.name, user.full_name, user.user_image)
-		.where((role.role == "Sales One User") & (user.enabled == 1))
-		.distinct()
-		.orderby(user.full_name)
-	).run(as_dict=True)
 
 
 def _status_today(users: list[str]) -> dict:
@@ -111,24 +170,18 @@ def _count_by(doctype: str, field: str, users: list[str], condition) -> dict:
 	)
 
 
-def _won(users: list[str], start) -> dict:
+def _deals_by_owner(users: list[str], types: tuple, start=None) -> dict:
+	"""{owner: (count, value)} of their deals in a status of these types; closed since ``start``."""
 	if not users:
 		return {}
-	won = frappe.get_all("CRM Deal Status", filters={"type": "Won"}, pluck="name") or [""]
+	statuses = frappe.get_all("CRM Deal Status", filters={"type": ["in", types]}, pluck="name") or [""]
 	deal = frappe.qb.DocType("CRM Deal")
-	rows = (
+	found = (
 		frappe.qb.from_(deal)
 		.select(deal.deal_owner, Count(deal.name), Sum(deal.deal_value))
-		.where(
-			deal.deal_owner.isin(users)
-			& deal.status.isin(won)
-			& (Coalesce(deal.closed_date, deal.modified) >= start)
-		)
+		.where(deal.deal_owner.isin(users) & deal.status.isin(statuses))
 		.groupby(deal.deal_owner)
-	).run()
-	return {owner: (count, value or 0) for owner, count, value in rows}
-
-
-def require_manager():
-	if not access.is_manager():
-		frappe.throw(_("Only a Sales One Manager can see the team."), frappe.PermissionError)
+	)
+	if start:
+		found = found.where(Coalesce(deal.closed_date, deal.modified) >= start)
+	return {owner: (count, value or 0) for owner, count, value in found.run()}

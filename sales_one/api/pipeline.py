@@ -10,19 +10,21 @@ VIEWS = ("open", "won", "lost")
 
 
 @frappe.whitelist(methods=["GET"])
-def get_deals(view: str = "open", text: str | None = None, reach: str = "mine") -> dict:
+def get_deals(
+	view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+) -> dict:
 	attendance.require_started_day()
 	frappe.has_permission(DEAL, "read", throw=True)
 	if view not in VIEWS:
 		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(VIEWS), view))
-	return pipeline.deals(frappe.session.user, view, text, reach)
+	return pipeline.deals(frappe.session.user, view, text, reach, owner)
 
 
 @frappe.whitelist(methods=["GET"])
-def get_leads(text: str | None = None, reach: str = "mine") -> dict:
+def get_leads(text: str | None = None, reach: str = "mine", owner: str | None = None) -> dict:
 	attendance.require_started_day()
 	frappe.has_permission(LEAD, "read", throw=True)
-	return pipeline.leads(frappe.session.user, text, reach)
+	return pipeline.leads(frappe.session.user, text, reach, owner)
 
 
 @frappe.whitelist(methods=["GET"])

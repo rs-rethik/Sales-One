@@ -87,14 +87,22 @@ class TestLayoutScreens(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			pipeline_api.get_deals(reach="unassigned")
 
-	def test_leads_are_grouped_by_status_and_searchable(self):
+	def test_leads_are_columns_per_status_and_searchable(self):
 		make_lead(REP, "Karthik Test")
 		make_lead(REP, "Ravi Test", status="Contacted")
 		frappe.set_user(REP)
 		leads = pipeline_api.get_leads()
-		self.assertEqual({g["stage"] for g in leads["groups"]}, {"New", "Contacted"})
+		# every open status is a column (a lead can be dragged into an empty one); these two have leads
+		self.assertEqual({c["stage"] for c in leads["columns"] if c["rows"]}, {"New", "Contacted"})
+		self.assertTrue(all(c["type"] in ("Open", "Ongoing", "On Hold") for c in leads["columns"]))
 		found = pipeline_api.get_leads(text="karthik")
-		self.assertEqual([r.title for g in found["groups"] for r in g["rows"]], ["Karthik Test"])
+		self.assertEqual([r.title for c in found["columns"] for r in c["rows"]], ["Karthik Test"])
+
+	def test_a_lead_moves_to_another_status(self):
+		lead = make_lead(REP, "Moving Lead Test")
+		frappe.set_user(REP)
+		pipeline_api.move_stage("CRM Lead", lead, "Contacted")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead, "status"), "Contacted")
 
 	def test_record_has_next_step_and_timeline(self):
 		deal = make_deal(REP, "Velan Fabrics Test")
@@ -199,11 +207,10 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertEqual(me["attendance"]["state"], "on_duty")
 		self.assertEqual(me["today"]["visits"], 0)
 
-	def test_team_is_for_managers_and_shows_status(self):
+	def test_team_shows_status_and_a_rep_sees_only_themselves(self):
 		make_task(REP, "Late task", add_days(nowdate(), -3))
 		frappe.set_user(REP)
-		with self.assertRaises(frappe.PermissionError):
-			me_api.get_team()
+		self.assertEqual([r["user"] for r in me_api.get_team()["rows"]], [REP])
 		frappe.set_user(MANAGER)
 		rows = {r["user"]: r for r in me_api.get_team("today")["rows"]}
 		self.assertEqual(

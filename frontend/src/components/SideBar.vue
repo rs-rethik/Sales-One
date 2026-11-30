@@ -1,8 +1,5 @@
 <template>
-	<aside
-		class="side-panel w-16 shrink-0 flex-col border-r border-outline-gray-1 lg:w-60"
-		aria-label="Sales One"
-	>
+	<aside class="side-panel on-blue w-16 shrink-0 flex-col lg:w-60" aria-label="Sales One">
 		<div class="flex h-14 items-center justify-center gap-2.5 px-4 lg:justify-start">
 			<BrandLogo class="size-7" />
 			<span class="hidden text-base font-semibold text-ink-gray-9 lg:inline">Sales One</span>
@@ -39,12 +36,6 @@
 				</p>
 				<hr class="mx-2 my-2 border-outline-gray-1 lg:hidden" />
 				<SideLink
-					label="Team"
-					icon="users"
-					:to="{ name: 'Team' }"
-					:active="route.name === 'Team' && route.hash !== '#approvals'"
-				/>
-				<SideLink
 					label="Approvals"
 					icon="check"
 					:to="{ name: 'Team', hash: '#approvals' }"
@@ -56,7 +47,7 @@
 		<div class="border-t border-outline-gray-1 p-2 lg:p-3">
 			<button
 				type="button"
-				class="flex h-10 w-full items-center justify-center gap-2 rounded-field bg-brand px-3 text-base font-medium text-white transition-colors hover:bg-surface-gray-9 active:scale-[0.98]"
+				class="flex h-10 w-full items-center justify-center gap-2 rounded-pill bg-brand px-3 text-base font-medium text-white transition-colors hover:bg-surface-gray-9 active:scale-[0.98]"
 				aria-label="New"
 				title="New"
 				@click="openNew()"
@@ -115,6 +106,13 @@ const links = computed(() =>
 			connect: true,
 		},
 		{ label: "Catalogue and stock", icon: "package", to: { name: "Stock" }, match: ["Stock"] },
+		// everyone: a manager sees every salesperson, a regional manager their team, a rep themselves
+		{
+			label: "Team",
+			icon: "users",
+			to: { name: "Team" },
+			match: route.hash === "#approvals" ? [] : ["Team"],
+		},
 		{ label: "Me", icon: "user", to: { name: "Me" }, match: ["Me"] },
 	].filter(Boolean)
 );

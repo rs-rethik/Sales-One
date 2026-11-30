@@ -1,5 +1,5 @@
 <template>
-	<PageBody title="Notifications" :subtitle="subtitle" width="sm">
+	<PageBody title="Notifications" :subtitle="subtitle" width="sm" hero>
 		<template #actions>
 			<router-link
 				:to="{ name: 'NotificationSettings' }"
