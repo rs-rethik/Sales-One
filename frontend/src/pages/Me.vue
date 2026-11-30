@@ -124,31 +124,6 @@
 			</span>
 			<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
 		</router-link>
-
-		<!-- on a tablet or laptop the sidebar has these -->
-		<nav class="panel flex flex-col md:hidden" aria-label="More">
-			<router-link
-				v-for="link in links"
-				:key="link.label"
-				:to="link.to"
-				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-			>
-				<span
-					class="grid size-9 place-items-center rounded-field bg-surface-gray-2 text-ink-gray-7"
-				>
-					<LucideBuilding2 v-if="link.icon === 'building'" class="size-5" />
-					<LucidePackage v-else-if="link.icon === 'package'" class="size-5" />
-					<LucideFileText v-else-if="link.icon === 'file'" class="size-5" />
-					<LucideMapPin v-else-if="link.icon === 'map-pin'" class="size-5" />
-					<LucideUsers v-else class="size-5" />
-				</span>
-				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="text-base text-ink-gray-9">{{ link.label }}</span>
-					<span class="truncate text-sm text-ink-gray-6">{{ link.hint }}</span>
-				</span>
-				<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
-			</router-link>
-		</nav>
 	</PageBody>
 </template>
 
@@ -180,41 +155,6 @@ const tiles = computed(() => [
 	{ label: "Quotes today", value: data.value.today.quotes },
 	{ label: "Tasks done", value: data.value.today.tasks_done },
 ]);
-
-const teamHint = {
-	all: "Every salesperson's day and numbers",
-	team: "Your team's day and numbers",
-	me: "Your own numbers",
-};
-const links = computed(() =>
-	[
-		{
-			label: "Customers",
-			hint: "Sales, dues, orders",
-			icon: "building",
-			to: { name: "Customers" },
-		},
-		{
-			label: "Catalogue and stock",
-			hint: "Every item, every warehouse",
-			icon: "package",
-			to: { name: "Stock" },
-		},
-		{
-			label: "Quotes and orders",
-			hint: "What you sent and booked",
-			icon: "file",
-			to: { name: "Quotes" },
-		},
-		{ label: "Visits", hint: "Customer visits", icon: "map-pin", to: { name: "Visits" } },
-		{
-			label: "Team",
-			hint: teamHint[boot.team_reach] || teamHint.me,
-			icon: "users",
-			to: { name: "Team" },
-		},
-	].filter(Boolean)
-);
 
 const inr = rupees;
 const expenseLabel = (row) =>

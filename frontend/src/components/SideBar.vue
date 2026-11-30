@@ -28,7 +28,7 @@
 				:active="!!link.match?.includes(route.name)"
 				@click="(event) => link.connect && openLink(event)"
 			/>
-			<template v-if="boot.is_manager">
+			<template v-if="managerLinks.length">
 				<p
 					class="hidden px-2.5 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-gray-5 lg:block"
 				>
@@ -36,12 +36,11 @@
 				</p>
 				<hr class="mx-2 my-2 border-outline-gray-1 lg:hidden" />
 				<SideLink
-					label="Approvals"
-					icon="check"
-					:to="{ name: 'Team', hash: '#approvals' }"
-					:active="route.name === 'Team' && route.hash === '#approvals'"
+					v-for="link in managerLinks"
+					:key="link.label"
+					v-bind="link"
+					:active="!!link.match?.includes(route.name)"
 				/>
-				<SideLink label="Settings" icon="settings" href="/app/sales-one-settings" />
 			</template>
 		</nav>
 		<div class="border-t border-outline-gray-1 p-2 lg:p-3">
@@ -59,61 +58,16 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
-import { useRoute } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
 import SideLink from "@/components/SideLink.vue";
-import { boot } from "@/boot";
+import { useNavLinks } from "@/nav";
 import { openNew, ui } from "@/ui";
 import { openConnect } from "@/utils/connect";
 
-const route = useRoute();
+const { links, managerLinks, route } = useNavLinks();
 
 function openLink(event) {
 	event.preventDefault();
 	openConnect("/today", event);
 }
-
-const links = computed(() =>
-	[
-		{ label: "Today", icon: "sun", to: { name: "Today" }, match: ["Today"] },
-		{
-			label: "Pipeline",
-			icon: "kanban",
-			to: { name: "Pipeline" },
-			count: ui.counts.deals,
-			match: ["Pipeline", "Deal", "Lead"],
-		},
-		{
-			label: "Customers",
-			icon: "building",
-			to: { name: "Customers" },
-			match: ["Customers", "Customer"],
-		},
-		{ label: "Quotes and orders", icon: "file", to: { name: "Quotes" }, match: ["Quotes"] },
-		{
-			label: "Visits",
-			icon: "map-pin",
-			to: { name: "Visits" },
-			match: ["Visits", "VisitCheckIn"],
-		},
-		// Pranera Connect, the WhatsApp app, opens on its own
-		boot.has_inbox && {
-			label: "Pranera Connect",
-			icon: "message",
-			href: "/whatsapp/today",
-			count: ui.counts.unread,
-			connect: true,
-		},
-		{ label: "Catalogue and stock", icon: "package", to: { name: "Stock" }, match: ["Stock"] },
-		// everyone: a manager sees every salesperson, a regional manager their team, a rep themselves
-		{
-			label: "Team",
-			icon: "users",
-			to: { name: "Team" },
-			match: route.hash === "#approvals" ? [] : ["Team"],
-		},
-		{ label: "Me", icon: "user", to: { name: "Me" }, match: ["Me"] },
-	].filter(Boolean)
-);
 </script>

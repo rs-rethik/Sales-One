@@ -9,6 +9,7 @@
 			<BottomBar v-if="!route.meta.form" class="md:hidden" />
 		</div>
 		<NewSheet />
+		<NavDrawer />
 		<SearchDialog />
 		<ConnectTransition />
 	</div>
@@ -20,6 +21,7 @@ import { useRoute } from "vue-router";
 import AppHeader from "@/components/AppHeader.vue";
 import BottomBar from "@/components/BottomBar.vue";
 import ConnectTransition from "@/components/ConnectTransition.vue";
+import NavDrawer from "@/components/NavDrawer.vue";
 import NewSheet from "@/components/NewSheet.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
 import SideBar from "@/components/SideBar.vue";

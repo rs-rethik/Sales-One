@@ -38,11 +38,7 @@
 				Connect
 			</a>
 			<span v-else />
-			<NavTab
-				to="Me"
-				label="Me"
-				:active="is('Me', 'Customers', 'Customer', 'Stock', 'Team', 'Quotes', 'Visits')"
-			>
+			<NavTab to="Me" label="Me" :active="is('Me', 'NotificationSettings')">
 				<LucideUserRound class="size-5" />
 			</NavTab>
 		</div>
