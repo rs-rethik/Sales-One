@@ -231,3 +231,18 @@ class TestLayoutScreens(FrappeTestCase):
 				self.assertRaisesRegex(frappe.ValidationError, "Start your day first"),
 			):
 				call()
+
+	def test_screens_close_when_the_day_ends_and_reopen_on_a_new_start(self):
+		here = {"latitude": 11.1, "longitude": 77.3}
+		frappe.set_user(REP)
+		attendance_api.check_out(location=here, client_id="end-closes")
+		for call in (pipeline_api.get_deals, me_api.get_me, lambda: attendance_api.set_status("Field")):
+			with (
+				self.subTest(call=call),
+				self.assertRaisesRegex(frappe.ValidationError, "ended|Start your day"),
+			):
+				call()
+		# ended by mistake: starting again opens the app
+		attendance_api.check_in(location=here, client_id="start-again")
+		self.assertEqual(attendance_api.get_status()["state"], "on_duty")
+		self.assertEqual(me_api.get_me()["attendance"]["state"], "on_duty")

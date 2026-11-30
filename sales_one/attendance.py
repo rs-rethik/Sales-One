@@ -35,10 +35,15 @@ def status(user: str) -> dict:
 
 
 def require_started_day():
-	"""Sales One opens with the check-in: its screens and their actions wait until the day has started."""
+	"""Sales One is open while the user is on duty: its screens and their actions wait until the day has
+	started, and close again once it has ended (Pranera Connect, a separate app, stays open). Starting
+	the day again reopens them."""
 	access.require_user()
-	if status(frappe.session.user)["state"] == "not_started":
+	state = status(frappe.session.user)["state"]
+	if state == "not_started":
 		frappe.throw(_("Start your day first: check in on Sales One, then the app opens."))
+	if state == "ended":
+		frappe.throw(_("Your day has ended. Start it again on Sales One to keep working here."))
 
 
 def check_in(location: dict, client_id: str) -> dict:
@@ -48,7 +53,10 @@ def check_in(location: dict, client_id: str) -> dict:
 def set_status(new_status: str) -> dict:
 	"""Change the user's status for the rest of the day; every change is kept."""
 	user = frappe.session.user
-	if new_status != status(user).get("work_mode"):
+	current = status(user)
+	if current["state"] != "on_duty":
+		frappe.throw(_("Start your day before you change your status."))
+	if new_status != current.get("work_mode"):
 		frappe.get_doc({"doctype": "Sales Status Change", "status": new_status}).insert()
 	return status(user)
 

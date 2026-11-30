@@ -43,6 +43,7 @@
 import { Button, Dialog, Textarea } from "frappe-ui";
 import { toast } from "@/utils/toast";
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import LocationCard from "@/components/LocationCard.vue";
 import { boot } from "@/boot";
 import { attendance, endDay } from "@/attendance";
@@ -57,6 +58,7 @@ const note = ref("");
 const error = ref("");
 const busy = ref(false);
 let clientId = newClientId();
+const router = useRouter();
 
 async function end() {
 	busy.value = true;
@@ -69,6 +71,8 @@ async function end() {
 		});
 		open.value = false;
 		toast.success(`Day ended at ${timeOf(state.ended_at)}`);
+		// Sales One closes with the day: the check-in screen offers Pranera Connect or a new start
+		router.replace({ name: "CheckIn" });
 	} catch (e) {
 		error.value = errorText(
 			e,

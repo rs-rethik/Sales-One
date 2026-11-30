@@ -310,8 +310,9 @@ async function load() {
 		data.value = await get("sales_one.api.today.get_today");
 		now.value = dayjs();
 	} catch (e) {
-		// a new day (the app stayed open overnight): start it first
-		if ((await refreshAttendance().catch(() => null))?.state === "not_started") {
+		// a new day (the app stayed open overnight), or the day ended on another phone
+		const state = (await refreshAttendance().catch(() => null))?.state;
+		if (state && state !== "on_duty") {
 			router.replace({ name: "CheckIn" });
 			return;
 		}

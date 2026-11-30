@@ -67,10 +67,11 @@ router.beforeEach((to) => {
 	if (to.name === "Login") return { name: "Today" };
 	// Today explains what to do when the user has no Sales One role.
 	if (!boot.can_use) return to.name === "Today" ? true : { name: "Today" };
-	// The day starts with a check-in: until then the check-in screen is the only screen.
-	const started = attendance.state !== "not_started";
-	if (to.name === "CheckIn") return started ? { name: "Today" } : true;
-	if (!started) return { name: "CheckIn" };
+	// Sales One is open while the user is on duty: before the day starts and after it ends, the
+	// check-in screen is the only screen (it offers Pranera Connect once the day has ended).
+	const onDuty = attendance.state === "on_duty";
+	if (to.name === "CheckIn") return onDuty ? { name: "Today" } : true;
+	if (!onDuty) return { name: "CheckIn" };
 	if (to.meta.manager && !boot.is_manager) return { name: "Today" };
 	return true;
 });

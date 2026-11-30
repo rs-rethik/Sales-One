@@ -27,6 +27,7 @@ import { nextTick, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppHeader from "@/components/AppHeader.vue";
 import AppLayout from "@/components/AppLayout.vue";
+import { refresh as refreshAttendance } from "@/attendance";
 import { boot } from "@/boot";
 import { startNotifications, stopNotifications } from "@/notifications";
 
@@ -48,8 +49,20 @@ watch(
 const route = useRoute();
 const router = useRouter();
 
+// Back to the app: the day may have ended on another phone, or a new one begun overnight. The route
+// guard then shows the check-in screen in place of the page.
+async function onVisible() {
+	if (document.visibilityState !== "visible" || !boot.can_use || !route.meta.shell) return;
+	const state = await refreshAttendance().catch(() => null);
+	if (state && state.state !== "on_duty") router.replace({ name: "CheckIn" });
+}
+
 onMounted(() => {
 	if (boot.can_use) startNotifications((path) => router.push(path));
+	document.addEventListener("visibilitychange", onVisible);
 });
-onBeforeUnmount(stopNotifications);
+onBeforeUnmount(() => {
+	stopNotifications();
+	document.removeEventListener("visibilitychange", onVisible);
+});
 </script>
