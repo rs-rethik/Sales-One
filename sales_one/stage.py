@@ -1,7 +1,7 @@
 """Moving a lead or deal to another status from its Sales One page, and turning a lead into a deal.
 
-Who may do it comes from sales_one/scope.py: anyone who reaches the record can move it; giving it to
-someone else is for Regional Managers and above; converting is for its owner or assignee.
+Who may do it comes from sales_one/scope.py: anyone who reaches the record can move it; converting is
+for its owner or assignee. Who works on it is sales_one/assignment.py.
 A Lost status needs a reason from CRM's Lost Reason list (and a note for "Other"), the same rule
 CRM's own form keeps. The conversion is CRM's own, so the contact, organisation and products carry
 over the way they do in CRM.
@@ -30,34 +30,6 @@ def move(doctype: str, name: str, status: str, lost_reason: str | None, lost_not
 	doc.status = status
 	scope.save(doc)
 	return {"status": doc.status}
-
-
-def reassign(doctype: str, name: str, user: str) -> dict:
-	"""Give the lead or deal to another Sales One user. Frappe CRM moves the assignment and the share
-	when the owner changes; the record's timeline says who gave it to whom."""
-	if not scope.may_reassign():
-		frappe.throw(
-			_("Only a regional manager or a manager can give a record to someone else."),
-			frappe.PermissionError,
-		)
-	doc = scope.doc(doctype, name, "write")
-	if user not in [row.name for row in scope.assignees()]:
-		frappe.throw(_("{0} isn't someone you can give this to. Pick a person from the list.").format(user))
-	field = scope.OWNER[doctype]
-	previous = doc.get(field)
-	if previous == user:
-		return {"owner": user, "owner_name": frappe.utils.get_fullname(user)}
-	doc.set(field, user)
-	scope.save(doc)
-	doc.add_comment(
-		"Info",
-		_("{0} gave this to {1} (it was with {2}).").format(
-			frappe.utils.get_fullname(frappe.session.user),
-			frappe.utils.get_fullname(user),
-			frappe.utils.get_fullname(previous) if previous else _("nobody"),
-		),
-	)
-	return {"owner": user, "owner_name": frappe.utils.get_fullname(user)}
 
 
 def _check_reason(lost_reason: str | None, lost_notes: str | None):

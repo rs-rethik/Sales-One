@@ -21,15 +21,50 @@
 						{{ record.title }}
 					</h1>
 					<p class="truncate text-base text-ink-gray-6">{{ headline }}</p>
+					<!-- the status and the people, each opening its own sheet -->
+					<div class="flex flex-wrap items-center gap-2 pt-2">
+						<component
+							:is="record.can_edit ? 'button' : 'span'"
+							:type="record.can_edit ? 'button' : undefined"
+							class="chip"
+							:class="[stageTone, record.can_edit && 'chip-action']"
+							:aria-label="
+								record.can_edit
+									? `Status: ${record.status}. Change status`
+									: `Status: ${record.status}`
+							"
+							@click="record.can_edit && (moving = true)"
+						>
+							<span class="size-2 shrink-0 rounded-full" :class="stageDot" />
+							{{ record.status }}
+							<LucideChevronDown v-if="record.can_edit" class="size-4 opacity-70" />
+						</component>
+						<component
+							:is="record.can_reassign ? 'button' : 'span'"
+							:type="record.can_reassign ? 'button' : undefined"
+							class="chip bg-surface-gray-2 text-ink-gray-8"
+							:class="record.can_reassign && 'chip-action'"
+							:aria-label="
+								record.can_reassign
+									? `${peopleLabel}. Change who works on it`
+									: peopleLabel
+							"
+							@click="record.can_reassign && (assigning = true)"
+						>
+							<InitialsAvatar
+								v-if="record.people.length"
+								:name="(owner || record.people[0]).full_name"
+								size="xs"
+							/>
+							<LucideUserRound v-else class="size-4" />
+							{{ peopleText }}
+							<LucideChevronDown
+								v-if="record.can_reassign"
+								class="size-4 opacity-70"
+							/>
+						</component>
+					</div>
 				</div>
-				<!-- an open status is in the stage track below; only Won, Lost and On hold show here -->
-				<span
-					v-if="!openStages.some((stage) => stage.name === record.status)"
-					class="mt-1 shrink-0 rounded-full px-2.5 py-1 text-sm font-medium"
-					:class="stageTone"
-				>
-					{{ record.status }}
-				</span>
 			</header>
 
 			<!-- one row of actions: the teal one is the next thing to do -->
@@ -193,8 +228,8 @@
 				</Button>
 			</div>
 
-			<!-- where it is in the pipeline; Move changes it -->
-			<div class="panel flex items-center gap-2 py-1.5 pl-1.5 pr-2">
+			<!-- where it is in the pipeline; the status chip at the top changes it -->
+			<div class="panel flex items-center py-1.5 pl-1.5 pr-2">
 				<!-- a track, not tabs: done stages are ticked, the current one is filled -->
 				<ol
 					class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
@@ -230,10 +265,6 @@
 						</span>
 					</li>
 				</ol>
-				<Button v-if="record.can_edit" class="tap shrink-0" @click="moving = true">
-					<template #prefix><LucideArrowRightLeft class="size-4" /></template>
-					Move
-				</Button>
 			</div>
 			<StageSheet
 				v-if="record.can_edit"
@@ -244,10 +275,16 @@
 				:stages="record.stages"
 				:reasons="record.lost_reasons"
 				:can-convert="canConvert && stageType !== 'Lost'"
-				:can-reassign="record.can_reassign"
-				:owner="record.owner_name"
 				@moved="load"
 				@convert="convertLead"
+			/>
+			<PeopleSheet
+				v-if="record.can_reassign"
+				v-model="assigning"
+				:doctype="doctype"
+				:name="props.name"
+				:people="record.people"
+				@saved="load"
 			/>
 
 			<PillTabs v-model="tab" :tabs="tabs" />
@@ -377,6 +414,7 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
+import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import StageSheet from "@/components/StageSheet.vue";
@@ -401,6 +439,7 @@ const error = ref("");
 const busy = ref("");
 const tab = ref("activity");
 const moving = ref(false);
+const assigning = ref(false);
 const converting = ref(false);
 
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
@@ -443,7 +482,25 @@ const stageTone = computed(
 		({
 			Won: "bg-surface-green-2 text-ink-green-8",
 			Lost: "bg-surface-red-2 text-ink-red-8",
-		}[stageType.value] || "bg-surface-blue-2 text-ink-blue-8")
+			"On Hold": "bg-surface-amber-2 text-ink-amber-8",
+		}[stageType.value] || "bg-brand-soft text-brand-ink")
+);
+const stageDot = computed(
+	() =>
+		({ Won: "bg-success", Lost: "bg-danger", "On Hold": "bg-warning" }[stageType.value] ||
+		"bg-brand")
+);
+const owner = computed(() => record.value.people.find((p) => p.is_owner));
+const peopleText = computed(() => {
+	const people = record.value.people;
+	if (!people.length) return "Unassigned";
+	const first = (owner.value || people[0]).full_name;
+	return people.length > 1 ? `${first} +${people.length - 1}` : first;
+});
+const peopleLabel = computed(() =>
+	record.value.people.length
+		? `Works on it: ${record.value.people.map((p) => p.full_name).join(", ")}`
+		: "Nobody works on it yet"
 );
 
 const headline = computed(() => {
@@ -453,8 +510,7 @@ const headline = computed(() => {
 			r.deal_value && money(r.deal_value, r.currency),
 			r.lead_name !== r.title && r.lead_name,
 			doctype === "CRM Lead" && r.organization !== r.title && r.organization,
-			// someone else's record, reached through my region or team: say whose it is
-			!r.is_mine && (r.owner_name ? `with ${r.owner_name}` : "unassigned"),
+			// someone else's record, reached through my region or team: the people chip says whose
 			!r.is_mine && r.territory,
 		]
 			.filter(Boolean)
@@ -565,6 +621,31 @@ load();
 </script>
 
 <style scoped>
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2rem;
+	border-radius: 9999px;
+	padding: 0.25rem 0.75rem 0.25rem 0.625rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.chip-action {
+	transition: filter var(--duration-fast) var(--ease-standard),
+		transform var(--duration-fast) var(--ease-standard);
+}
+.chip-action:hover {
+	filter: brightness(0.97);
+}
+.chip-action:active {
+	transform: scale(0.97);
+}
+.chip-action:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
 .action {
 	display: flex;
 	flex-direction: column;

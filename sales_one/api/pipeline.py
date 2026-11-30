@@ -3,7 +3,7 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import attendance, pipeline, record, scope, stage
+from sales_one import assignment, attendance, pipeline, record, scope, stage
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -63,7 +63,8 @@ def get_assignees() -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def reassign(doctype: str, name: str, user: str) -> dict:
-	"""Give a lead or deal to someone else (stage.reassign checks the role and the scope)."""
+def assign(doctype: str, name: str, owner: str, users: list[str]) -> list[dict]:
+	"""Choose the owner of a lead or deal and who else is assigned to it (assignment.assign checks the
+	role and the scope). Returns the record's people."""
 	attendance.require_started_day()
-	return stage.reassign(doctype, name, user)
+	return assignment.assign(doctype, name, owner, users)

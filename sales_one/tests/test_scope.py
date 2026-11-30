@@ -354,19 +354,22 @@ class TestScopedScreens(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.PermissionError, "can convert this lead"):
 			pipeline_api.convert_lead(self.north)
 
-	def test_a_regional_manager_reassigns_within_the_team(self):
+	def test_a_regional_manager_assigns_within_the_team(self):
 		from sales_one.api import pipeline as pipeline_api
 
 		frappe.set_user(NORTH_ONE)
 		with self.assertRaises(frappe.PermissionError):
-			pipeline_api.reassign(LEAD, self.north, NORTH_TWO)
+			pipeline_api.assign(LEAD, self.north, NORTH_TWO, [])
 		frappe.set_user(NORTH_HEAD)
 		self.assertEqual(
 			{row.name for row in pipeline_api.get_assignees()}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
 		)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't someone you can give this to"):
-			pipeline_api.reassign(LEAD, self.north, SOUTH_ONE)
-		pipeline_api.reassign(LEAD, self.north, NORTH_TWO)
+			pipeline_api.assign(LEAD, self.north, SOUTH_ONE, [])
+		with self.assertRaisesRegex(frappe.ValidationError, "isn't someone you can give this to"):
+			pipeline_api.assign(LEAD, self.north, NORTH_TWO, [SOUTH_ONE])
+		people = pipeline_api.assign(LEAD, self.north, NORTH_TWO, [])
+		self.assertEqual([(p["name"], p["is_owner"]) for p in people], [(NORTH_TWO, True)])
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value(LEAD, self.north, "lead_owner"), NORTH_TWO)
 		# CRM moved the assignment with the owner, and the timeline says who gave it to whom
@@ -377,3 +380,37 @@ class TestScopedScreens(FrappeTestCase):
 				{"reference_name": self.north, "comment_type": "Info", "content": ["like", "%gave this to%"]},
 			)
 		)
+
+	def test_several_people_work_on_one_lead(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		frappe.set_user(NORTH_HEAD)
+		people = pipeline_api.assign(LEAD, self.north, NORTH_ONE, [NORTH_ONE, NORTH_TWO, NORTH_HEAD])
+		self.assertEqual(
+			[(p["name"], p["is_owner"]) for p in people],
+			[(NORTH_ONE, True), (NORTH_TWO, False), (NORTH_HEAD, False)],
+		)
+		# everyone assigned reaches it, a Sales Person of another region does not
+		self.assertIn(self.north, reached(NORTH_TWO, mine=True))
+		self.assertNotIn(self.north, reached(SOUTH_ONE))
+		# taking one off leaves the rest, and the owner can't be left out
+		frappe.set_user(NORTH_HEAD)
+		people = pipeline_api.assign(LEAD, self.north, NORTH_ONE, [NORTH_HEAD])
+		self.assertEqual([p["name"] for p in people], [NORTH_ONE, NORTH_HEAD])
+		self.assertNotIn(self.north, reached(NORTH_TWO, mine=True))
+		frappe.set_user(NORTH_HEAD)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick who owns"):
+			pipeline_api.assign(LEAD, self.north, "", [NORTH_HEAD])
+
+	def test_a_new_owner_brings_their_sales_person(self):
+		from sales_one import assignment
+
+		if not frappe.get_meta(DEAL).has_field(assignment.SALES_PERSON_FIELD):
+			self.skipTest("this site has no Sales Person field on deals")
+		deal = frappe.get_doc({"doctype": DEAL, "deal_owner": NORTH_ONE, "status": "Qualification"})
+		deal.set(assignment.SALES_PERSON_FIELD, "SO North One")
+		deal.insert(ignore_permissions=True)
+		frappe.set_user(NORTH_HEAD)
+		assignment.assign(DEAL, deal.name, NORTH_TWO, [])
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(DEAL, deal.name, assignment.SALES_PERSON_FIELD), "SO North Two")

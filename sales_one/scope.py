@@ -80,6 +80,12 @@ def _sales_person(user: str):
 	return rows[0] if rows else None
 
 
+def sales_person_of(user: str) -> str | None:
+	"""The user's Sales Person (through their Employee), or None."""
+	person = _sales_person(user)
+	return person.name if person else None
+
+
 def _user_of_sales_person():
 	"""The join that turns Sales Persons into their users: Sales Person → Employee → user_id."""
 	person, employee = frappe.qb.DocType("Sales Person"), frappe.qb.DocType("Employee")

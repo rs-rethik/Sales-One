@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import scope
+from sales_one import assignment, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
@@ -94,6 +94,7 @@ def get(doctype: str, name: str) -> dict:
 			# converting and the customer set-up run in CRM's own code: for the owner or an assignee
 			"is_mine": scope.get().everything or scope.is_mine(doctype, name),
 			"can_reassign": scope.may_reassign(),
+			"people": assignment.people(doctype, name),
 			"lost_reasons": lost_reasons(),
 			"deal": deal_of(name) if doctype == LEAD else None,
 		}
