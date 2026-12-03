@@ -26,6 +26,8 @@ MAX_ITEMS = 30
 TASK_TIME = "10:00:00"
 # Walk-ins and event stalls have CRM lead sources already; visits and meetings come from Settings.
 SOURCES = {"Walk-in": "Walk In", "Event": "Exhibition"}
+# CRM Product's link to its ERPNext Item, where CRM's ERPNext Item sync is installed
+ERPNEXT_ITEM_FIELD = "erpnext_item_code"
 
 
 def places() -> dict:
@@ -458,16 +460,41 @@ def add_products(record, items: list[dict], names: dict):
 
 
 def _crm_product(item_code: str, item_name: str) -> str:
-	"""The CRM Product for an ERPNext item, made the first time a salesperson captures it."""
-	name = frappe.db.get_value("CRM Product", {"product_code": item_code})
+	"""The CRM Product for an ERPNext item, made the first time a salesperson captures it.
+
+	With CRM's ERPNext link on, CRM refuses a CRM Product made directly ("Create an Item in ERPNext")
+	and makes one only when an Item is created, so items older than the link have none. Then it is
+	made by CRM's own Item sync, linked to its Item and with its rate and image, as if the Item were
+	new. Without the link it is made plainly."""
+	linked = frappe.get_meta("CRM Product").has_field(ERPNEXT_ITEM_FIELD)
+	name = (linked and frappe.db.get_value("CRM Product", {ERPNEXT_ITEM_FIELD: item_code})) or (
+		frappe.db.get_value("CRM Product", {"product_code": item_code})
+	)
 	if name:
 		return name
+	if linked and _crm_syncs_items():
+		from crm.integrations.erpnext.item import after_insert as sync_item
+
+		# a shared master, not the salesperson's own data: CRM's sync makes it for the system
+		sync_item(frappe.get_doc("Item", item_code))
+		name = frappe.db.get_value("CRM Product", {ERPNEXT_ITEM_FIELD: item_code})
+		if name:
+			return name
 	# a shared master, not the salesperson's own data: made by the system for any capture
 	return (
 		frappe.get_doc({"doctype": "CRM Product", "product_code": item_code, "product_name": item_name})
 		.insert(ignore_permissions=True)
 		.name
 	)
+
+
+def _crm_syncs_items() -> bool:
+	"""CRM's ERPNext Item to CRM Product sync is on (Frappe CRM 1.90 and later have it)."""
+	try:
+		from crm.integrations.erpnext.utils import should_sync
+	except ImportError:
+		return False
+	return should_sync()
 
 
 def _want_tasks(record, items: list[dict], names: dict, assignee: str, editable: bool) -> list:

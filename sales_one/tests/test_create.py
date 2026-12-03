@@ -336,3 +336,40 @@ class TestCreate(FrappeTestCase):
 		frappe.set_user(LATE)
 		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
 			create_api.create_lead({"first_name": "X", "mobile_no": "98765 40009"})
+
+
+class TestProductsWithCrmItemSync(FrappeTestCase):
+	"""CRM's ERPNext link with product sync on refuses a CRM Product made directly; an item made
+	before the link was on has none. A lead with that item still saves, and its CRM Product is made by
+	CRM's own Item sync, linked to the item."""
+
+	SETTINGS = "ERPNext CRM Settings"
+
+	def setUp(self):
+		if not frappe.db.exists("DocType", self.SETTINGS) or not frappe.get_meta("CRM Product").has_field(
+			"erpnext_item_code"
+		):
+			self.skipTest("this CRM has no ERPNext Item sync")
+		frappe.db.savepoint("crm_sync_test")
+		make_user(REP, "Sales One User", "Sales User", "Employee")
+		start_day(REP)
+		# the item first, with the link off: like an item older than the link, it has no CRM Product
+		make_item(ITEM)
+		frappe.db.delete("CRM Product", {"product_code": ITEM})
+		for field, value in (("enabled", 1), ("is_erpnext_in_different_site", 0), ("sync_products", 1)):
+			frappe.db.set_single_value(self.SETTINGS, field, value)
+		frappe.clear_document_cache(self.SETTINGS, self.SETTINGS)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="crm_sync_test")
+		frappe.clear_document_cache(self.SETTINGS, self.SETTINGS)
+
+	def test_a_lead_with_an_older_item_saves_and_links_its_product(self):
+		frappe.set_user(REP)
+		made = create_api.create_lead(
+			{"first_name": "Sync Test", "mobile_no": "98765 40091", "items": [{"item_code": ITEM, "qty": 2}]}
+		)
+		lead = frappe.get_doc("CRM Lead", made["name"])
+		product = lead.products[0].product_code
+		self.assertEqual(frappe.db.get_value("CRM Product", product, "erpnext_item_code"), ITEM)
