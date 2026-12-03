@@ -9,9 +9,10 @@ gets two records (the CRM document's duplicate rule, M7).
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate, validate_email_address
+from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import scope
+from sales_one import gstin as lead_gstin
+from sales_one import places, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
 	TASK_TIME,
@@ -22,10 +23,10 @@ from sales_one.capture import (
 	match,
 	mobile_pattern,
 	shown,
-	territory_for,
 )
 from sales_one.customer_setup import customer_of_deal
 from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
+from sales_one.email_check import check_email
 
 MAX_LINES = 50
 MAX_CUSTOMERS = 5
@@ -54,6 +55,8 @@ def options() -> dict:
 		if _has_hrms() and frappe.has_permission("Expense Claim Type", "read")
 		else [],
 		"has_employee": bool(_employee(throw=False)) if _has_hrms() else False,
+		# the lead form's State and City lists (places.py)
+		"places": places.options(),
 	}
 
 
@@ -245,8 +248,12 @@ def _cities(addresses: list[str | None]) -> dict:
 
 
 def lead(values: dict) -> dict:
-	data = _fields(values, ("first_name", "organization", "mobile_no", "email", "city", "source"))
+	data = _fields(
+		values, ("first_name", "organization", "mobile_no", "email", "state", "city", "source", "gstin")
+	)
 	data.mobile_no = clean_mobile(data.mobile_no)
+	data.gstin = lead_gstin.clean(data.gstin)
+	data.email = check_email(data.email)
 	if not data.first_name:
 		frappe.throw(_("Type the person's name."))
 	items = _products(values.get("items"))
@@ -265,13 +272,19 @@ def lead(values: dict) -> dict:
 			"mobile_no": data.mobile_no,
 			"email": data.email,
 			"source": _source(data.source),
-			"territory": territory_for(data.city),
-			"lead_owner": frappe.session.user,
 		}
 	)
+	places.place_new_lead(doc, data.state, data.city)
+	lead_gstin.set_on(doc, data.gstin)
 	add_products(doc, items, names)
 	doc.insert()
-	return {"doctype": LEAD, "name": doc.name}
+	return {
+		"doctype": LEAD,
+		"name": doc.name,
+		# given by the territory to someone else: the maker may not reach it (scope.py)
+		"owner_name": frappe.utils.get_fullname(doc.lead_owner),
+		"can_open": scope.can(LEAD, doc.name, "read"),
+	}
 
 
 def _products(rows) -> list[dict]:
@@ -333,7 +346,7 @@ def deal(values: dict) -> dict:
 	elif not (data.first_name or data.mobile_no):
 		frappe.throw(_("Pick the contact, or type the name of a new one."))
 	if data.email and not contact:
-		data.email = validate_email_address(data.email, throw=True)
+		data.email = check_email(data.email)
 	if data.mobile_no and not contact:
 		data.mobile_no = clean_mobile(data.mobile_no)
 		existing = _existing(data.mobile_no)

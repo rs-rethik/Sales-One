@@ -2,15 +2,7 @@
 	<div class="flex min-h-0 flex-1 flex-col">
 		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="sm">
 			<FormField v-slot="{ id }" label="Mobile" :hint="mobileHint">
-				<input
-					:id="id"
-					v-model="form.mobile_no"
-					type="tel"
-					inputmode="tel"
-					autocomplete="off"
-					class="field tabular-nums"
-					placeholder="98430 12345"
-				/>
+				<MobileInput :id="id" v-model="form.mobile_no" />
 			</FormField>
 			<ExistingRecord
 				v-if="found"
@@ -64,51 +56,61 @@
 					placeholder="Senthil Kumar"
 				/>
 			</FormField>
-			<FormField
-				v-slot="{ id }"
-				label="Company"
-				hint="Leave empty if you don't know it yet."
-			>
-				<input
+			<!-- the GST name replaces what was typed: the lead carries the registered name -->
+			<GstinField v-model="form.gstin" @found="onGstFound" />
+			<FormField v-slot="{ id }" label="Company">
+				<CompanyInput
 					:id="id"
 					v-model="form.organization"
-					type="text"
-					class="field"
+					:locked="companyFromGst"
 					placeholder="Velan Fabrics"
 				/>
 			</FormField>
-			<FormField v-slot="{ id }" label="City">
-				<input
-					:id="id"
-					v-model="form.city"
-					type="text"
-					class="field"
-					placeholder="Tiruppur"
-				/>
-			</FormField>
+			<!-- as the visitor app's gate asks: the state, then a city from its list or typed -->
+			<div class="grid grid-cols-2 gap-3">
+				<FormField v-slot="{ id }" label="State">
+					<SelectField
+						:id="id"
+						:model-value="form.state"
+						:options="formOptions.places.states"
+						@update:model-value="pickState"
+						label="State"
+						placeholder="Pick the state"
+					/>
+				</FormField>
+				<FormField v-slot="{ id }" label="City">
+					<SelectField
+						:id="id"
+						v-model="form.city"
+						:options="cityOptions"
+						label="City"
+						placeholder="Pick the city"
+						allow-custom
+					/>
+				</FormField>
+			</div>
 			<FormField v-slot="{ id }" label="Email">
-				<input
-					:id="id"
-					v-model="form.email"
-					type="email"
-					inputmode="email"
-					class="field"
-					placeholder="name@company.in"
-				/>
+				<EmailInput :id="id" v-model="form.email" />
 			</FormField>
 			<FormField v-slot="{ id }" label="Source">
-				<select :id="id" v-model="form.source" class="field">
-					<option value="">Not known</option>
-					<option v-for="source in formOptions.sources" :key="source" :value="source">
-						{{ source }}
-					</option>
-				</select>
+				<SelectField
+					:id="id"
+					v-model="form.source"
+					:options="formOptions.sources"
+					label="Source"
+					placeholder="Not known"
+					allow-empty
+				/>
 			</FormField>
 			<CaptureProducts v-model="items" simple />
 		</PageBody>
 		<FormFooter
 			label="Save lead"
-			note="The lead is yours; it shows on your pipeline."
+			:note="
+				boot.has_sales_person
+					? 'The lead is yours; it shows on your pipeline.'
+					: 'The lead goes to the Territory Manager of its city.'
+			"
 			:error="error"
 			:loading="saving"
 			:disabled="!ready || blocked"
@@ -121,14 +123,23 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CaptureProducts from "@/components/CaptureProducts.vue";
+import CompanyInput from "@/components/CompanyInput.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
+import EmailInput from "@/components/EmailInput.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
+import GstinField from "@/components/GstinField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
+import SelectField from "@/components/SelectField.vue";
+import { boot } from "@/boot";
 import { refreshCounts } from "@/ui";
+import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { formOptions, loadFormOptions } from "@/utils/options";
+import { emailProblem } from "@/utils/email";
+import { mobileComplete } from "@/utils/phone";
 
 const FILLED = ["first_name", "organization", "city", "email", "source"];
 const router = useRouter();
@@ -136,11 +147,17 @@ const form = reactive({
 	mobile_no: "",
 	first_name: "",
 	organization: "",
+	gstin: "",
+	state: "",
 	city: "",
 	email: "",
 	source: "",
 });
 const items = ref([]);
+// the state's cities, from CRM Territory as the visitor app lists them; none: the city is typed
+const cityOptions = computed(() => formOptions.places.cities[form.state] || []);
+// the company name came from the GSTIN: the Company field is locked until the GSTIN changes
+const companyFromGst = ref(false);
 const found = ref(null);
 const customers = ref([]);
 const chosen = ref("");
@@ -152,43 +169,49 @@ let filled = {};
 let timer = null;
 let latest = 0;
 
-const digits = computed(() => form.mobile_no.replace(/\D/g, ""));
-const ready = computed(() => digits.value.length >= 10 && form.first_name.trim());
+// enough digits for the country (10 for India): the number is looked up and can be saved
+const complete = computed(() => mobileComplete(form.mobile_no));
+const ready = computed(
+	() => complete.value && form.first_name.trim() && !emailProblem(form.email)
+);
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));
 const mobileHint = computed(() => {
-	if (digits.value.length < 10) return "We look the number up in your customers as you type.";
+	if (!complete.value) return "";
 	if (looking.value) return "Looking up the number…";
 	if (!found.value && !customers.value.length)
 		return "Not in the CRM or your customers: a new person.";
 	return "";
 });
 
-watch(digits, (value) => {
-	clearTimeout(timer);
-	const ticket = ++latest;
-	if (value.length < 10) {
-		reset();
-		return;
-	}
-	timer = setTimeout(async () => {
-		looking.value = true;
-		try {
-			const result = await get("sales_one.api.create.lookup_mobile", {
-				mobile: form.mobile_no,
-			});
-			if (ticket !== latest) return;
+watch(
+	() => form.mobile_no,
+	() => {
+		clearTimeout(timer);
+		const ticket = ++latest;
+		if (!complete.value) {
 			reset();
-			found.value = result.existing;
-			customers.value = result.customers;
-			if (result.customers.length === 1) fill(result.customers[0]);
-		} catch {
-			if (ticket === latest) reset();
-		} finally {
-			if (ticket === latest) looking.value = false;
+			return;
 		}
-	}, 400);
-});
+		timer = setTimeout(async () => {
+			looking.value = true;
+			try {
+				const result = await get("sales_one.api.create.lookup_mobile", {
+					mobile: form.mobile_no,
+				});
+				if (ticket !== latest) return;
+				reset();
+				found.value = result.existing;
+				customers.value = result.customers;
+				if (result.customers.length === 1) fill(result.customers[0]);
+			} catch {
+				if (ticket === latest) reset();
+			} finally {
+				if (ticket === latest) looking.value = false;
+			}
+		}, 400);
+	}
+);
 
 // Put the customer's details in the fields the salesperson hasn't typed in.
 function fill(row) {
@@ -210,8 +233,32 @@ function fill(row) {
 }
 
 function clearFilled() {
-	for (const [key, value] of Object.entries(filled)) if (form[key] === value) form[key] = "";
+	for (const [key, value] of Object.entries(filled))
+		if (form[key] === value && !(key === "organization" && companyFromGst.value))
+			form[key] = "";
 	filled = {};
+}
+
+// GstinField: the GSTIN's company name replaces what was typed, and its state and city too (a
+// customer's own, else the GST address's); a customer's contact fills an empty name and email.
+// null opens the Company field again.
+function onGstFound(result) {
+	companyFromGst.value = Boolean(result);
+	if (!result) return;
+	form.organization = result.organization;
+	if (result.state) form.state = result.state;
+	if (result.city) form.city = result.city;
+	if (result.contact) {
+		if (!form.first_name.trim()) form.first_name = result.contact.name;
+		if (!form.email.trim()) form.email = result.contact.email;
+	}
+}
+
+// a city of another state isn't one of this state's: picking a new state clears it
+function pickState(state) {
+	const cities = formOptions.places.cities[state] || [];
+	if (state !== form.state && form.city && !cities.includes(form.city)) form.city = "";
+	form.state = state;
 }
 
 function reset() {
@@ -239,6 +286,12 @@ async function save() {
 			return;
 		}
 		refreshCounts();
+		// not a Sales Person: the territory gave the lead to its Territory Manager, whom it now belongs to
+		if (!result.can_open) {
+			toast.success(`Lead saved and given to ${result.owner_name}`);
+			router.replace({ name: "Pipeline" });
+			return;
+		}
 		router.replace({ name: "Lead", params: { name: result.name } });
 	} catch (e) {
 		error.value = errorText(e, "The lead couldn't be saved. Try again.");
@@ -247,5 +300,10 @@ async function save() {
 	}
 }
 
-loadFormOptions().catch(() => {});
+// the home state first (Visitor Settings), as most leads are local
+loadFormOptions()
+	.then(() => {
+		if (!form.state) form.state = formOptions.places.home_state || "";
+	})
+	.catch(() => {});
 </script>

@@ -59,6 +59,9 @@ export function useNavLinks() {
 				match: route.hash === "#approvals" ? [] : ["Team"],
 			},
 			{ label: "Me", icon: "user", to: { name: "Me" }, match: ["Me"] },
+			// Frappe HR's own app (leave, attendance, payslips, expenses) opens on its own, like Pranera
+			// Connect; only for a user with an Employee record, as it opens on an error without one
+			boot.has_hr_app && { label: "HR", icon: "briefcase", href: "/hrms" },
 		].filter(Boolean)
 	);
 	// a manager's own section

@@ -78,15 +78,7 @@
 						Who are they?
 					</h2>
 					<FormField v-slot="{ id }" label="Mobile number">
-						<input
-							:id="id"
-							v-model="form.mobile_no"
-							type="tel"
-							inputmode="tel"
-							autocomplete="off"
-							class="field"
-							placeholder="+91 98430 12345"
-						/>
+						<MobileInput :id="id" v-model="form.mobile_no" />
 					</FormField>
 					<p v-if="looking" class="text-sm text-ink-gray-6" aria-live="polite">
 						Checking the number…
@@ -106,36 +98,37 @@
 					</div>
 
 					<template v-if="isNew">
-						<div
-							class="flex items-center gap-3 rounded-card border border-dashed border-outline-gray-3 p-3"
-						>
-							<img
-								v-if="cardPreview"
-								:src="cardPreview"
+						<div class="flex flex-col gap-1.5">
+							<PhotoUpload
+								:key="cardKey"
+								v-model="form.card_photo"
+								compact
+								file-name="business-card.jpg"
+								prompt="Scan the business card"
+								action="Scan card"
+								replace-label="Retake"
 								alt="Business card"
-								class="h-14 w-20 rounded-control object-cover"
+								:icon="LucideContact"
+								@uploaded="readCard"
+								@removed="cardStatus = ''"
 							/>
-							<LucideContact v-else class="size-6 shrink-0 text-ink-gray-5" />
-							<div class="flex min-w-0 flex-1 flex-col">
-								<span class="text-sm font-medium text-ink-gray-8">{{
-									cardStatus
-								}}</span>
-								<span v-if="!places.can_read_cards" class="text-xs text-ink-gray-5"
-									>The photo is kept; type the details.</span
-								>
-							</div>
-							<label
-								class="tap shrink-0 cursor-pointer rounded-control bg-surface-gray-2 px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+							<!-- reading the card is a step of its own: an upload that worked can still be unreadable -->
+							<p
+								v-if="cardStatus"
+								class="flex items-center gap-1.5 px-1 text-sm"
+								:class="
+									cardRead === false ? 'text-ink-amber-8' : 'text-ink-gray-7'
+								"
+								aria-live="polite"
 							>
-								{{ cardPreview ? "Retake" : "Scan card" }}
-								<input
-									type="file"
-									accept="image/*"
-									capture="environment"
-									class="sr-only"
-									@change="onCard"
+								<LucideLoaderCircle
+									v-if="cardRead === null"
+									class="size-4 shrink-0 animate-spin"
 								/>
-							</label>
+								<LucideSparkles v-else-if="cardRead" class="size-4 shrink-0" />
+								<LucideCircleAlert v-else class="size-4 shrink-0" />
+								{{ cardStatus }}
+							</p>
 						</div>
 						<div class="grid grid-cols-2 gap-3">
 							<FormField v-slot="{ id }" label="Name">
@@ -157,12 +150,10 @@
 								/>
 							</FormField>
 							<FormField v-slot="{ id }" label="Company">
-								<input
+								<CompanyInput
 									:id="id"
 									v-model="form.company_name"
-									type="text"
-									class="field"
-									autocomplete="off"
+									:locked="companyFromGst"
 								/>
 							</FormField>
 							<FormField v-slot="{ id }" label="Designation">
@@ -175,23 +166,14 @@
 								/>
 							</FormField>
 							<FormField v-slot="{ id }" label="Email">
-								<input
-									:id="id"
-									v-model="form.email"
-									type="email"
-									class="field"
-									autocomplete="off"
-								/>
+								<EmailInput :id="id" v-model="form.email" />
 							</FormField>
-							<FormField v-slot="{ id }" label="GSTIN">
-								<input
-									:id="id"
-									v-model="form.gstin"
-									type="text"
-									class="field uppercase"
-									autocomplete="off"
-								/>
-							</FormField>
+							<!-- typed or read from the card: the GST name replaces the company -->
+							<GstinField
+								v-model="form.gstin"
+								class="col-span-2"
+								@found="onGstFound"
+							/>
 						</div>
 					</template>
 				</section>
@@ -261,14 +243,21 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CaptureProducts from "@/components/CaptureProducts.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
+import EmailInput from "@/components/EmailInput.vue";
 import FormField from "@/components/FormField.vue";
+import CompanyInput from "@/components/CompanyInput.vue";
+import GstinField from "@/components/GstinField.vue";
+import MobileInput from "@/components/MobileInput.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
+import PhotoUpload from "@/components/PhotoUpload.vue";
+import LucideContact from "~icons/lucide/contact";
 import SectionCard from "@/components/SectionCard.vue";
+import { emailProblem } from "@/utils/email";
+import { mobileComplete } from "@/utils/phone";
 import { errorText, get, post } from "@/utils/api";
 import { dueText } from "@/utils/format";
 import { locate, newClientId } from "@/utils/location";
-import { shrinkPhoto, uploadPrivate } from "@/utils/upload";
 
 const router = useRouter();
 const today = dayjs().format("YYYY-MM-DD");
@@ -278,8 +267,13 @@ const places = reactive({ place_types: [], locations: [], events: [], can_read_c
 const form = reactive(blank());
 const known = ref(null);
 const looking = ref(false);
-const cardPreview = ref("");
-const cardStatus = ref("Scan the business card to fill the details");
+// what reading the card says: null while it reads, true once read, false when it couldn't
+const cardStatus = ref("");
+const cardRead = ref(null);
+// the company name came from the GSTIN: the Company field is locked until the GSTIN changes
+const companyFromGst = ref(false);
+// a new capture starts a fresh photo box
+const cardKey = ref(0);
 const saving = ref(false);
 const error = ref("");
 const result = ref(null);
@@ -318,8 +312,11 @@ function remembered() {
 	}
 }
 
+// every digit, the code too: the server matches a number on its last 10
 const digits = computed(() => form.mobile_no.replace(/\D/g, ""));
-const isNew = computed(() => digits.value.length >= 10 && !looking.value && !known.value);
+// enough digits for the country (10 for India)
+const complete = computed(() => mobileComplete(form.mobile_no));
+const isNew = computed(() => complete.value && !looking.value && !known.value);
 const knownText = computed(() => {
 	const k = known.value;
 	if (k.kind === "contact") return `Contact of ${k.organization}. A new deal opens on it.`;
@@ -344,9 +341,10 @@ const missing = computed(() => {
 	if (!form.place_type) return "Pick where you are.";
 	if (form.place_type === "Walk-in" && !form.place) return "Pick the walk-in location.";
 	if (form.place_type === "Event" && !form.sales_event) return "Pick the event.";
-	if (digits.value.length < 10) return "Type the 10-digit mobile number.";
+	if (!complete.value) return "Type the mobile number: 10 digits for India.";
 	if (isNew.value && !form.contact_name.trim()) return "Type their name.";
 	if (isNew.value && !form.city.trim()) return "Type their city.";
+	if (emailProblem(form.email)) return "Fix the email address, or leave it empty.";
 	const line = form.items.find(
 		(l) =>
 			!l.want || (["Bulk Enquiry", "Confirmed Order"].includes(l.want) && !l.required_date)
@@ -363,7 +361,7 @@ const missing = computed(() => {
 watch(digits, (value) => {
 	clearTimeout(lookupTimer);
 	known.value = null;
-	if (value.length < 10) return;
+	if (!complete.value) return;
 	looking.value = true;
 	lookupTimer = setTimeout(async () => {
 		try {
@@ -377,26 +375,34 @@ watch(digits, (value) => {
 	}, 300);
 });
 
-async function onCard(event) {
-	const file = event.target.files?.[0];
-	event.target.value = "";
-	if (!file) return;
-	cardPreview.value = URL.createObjectURL(file);
-	cardStatus.value = "Uploading the card…";
+// The card is up (PhotoUpload): read it, where the site can, to fill the details.
+async function readCard(fileUrl) {
+	if (!places.can_read_cards) return;
+	cardRead.value = null;
+	cardStatus.value = "Reading the card…";
 	try {
-		form.card_photo = await uploadPrivate(await shrinkPhoto(file), "business-card.jpg");
-		if (!places.can_read_cards) {
-			cardStatus.value = "Card photo added";
-			return;
-		}
-		cardStatus.value = "Reading the card…";
-		const fields = await post("sales_one.api.capture.read_card", {
-			file_url: form.card_photo,
-		});
-		fill(fields);
+		fill(await post("sales_one.api.capture.read_card", { file_url: fileUrl }));
+		cardRead.value = true;
 		cardStatus.value = "Card read. Check the details below.";
 	} catch (e) {
-		cardStatus.value = errorText(e, "The card couldn't be read. Type the details.");
+		cardRead.value = false;
+		cardStatus.value = errorText(
+			e,
+			"The card couldn't be read. The photo is kept; type the details."
+		);
+	}
+}
+
+// GstinField: the GSTIN's company name replaces what was typed, and its city too; a customer's
+// contact fills an empty name and email. null opens the Company field again.
+function onGstFound(result) {
+	companyFromGst.value = Boolean(result);
+	if (!result) return;
+	form.company_name = result.organization;
+	if (result.city) form.city = result.city;
+	if (result.contact) {
+		if (!form.contact_name.trim()) form.contact_name = result.contact.name;
+		if (!form.email.trim()) form.email = result.contact.email;
 	}
 }
 
@@ -409,8 +415,10 @@ function fill(fields) {
 		city: "city",
 		gstin: "gstin",
 	};
+	// a company name from the GSTIN stays; the card's own GSTIN may still replace it below
+	if (companyFromGst.value) delete map.company;
 	for (const [from, to] of Object.entries(map)) if (fields[from]) form[to] = fields[from];
-	if (fields.mobile && digits.value.length < 10) form.mobile_no = fields.mobile;
+	if (fields.mobile && !complete.value) form.mobile_no = fields.mobile;
 }
 
 async function save() {
@@ -458,8 +466,8 @@ async function save() {
 function reset() {
 	Object.assign(form, blank());
 	known.value = null;
-	cardPreview.value = "";
-	cardStatus.value = "Scan the business card to fill the details";
+	cardStatus.value = "";
+	cardKey.value += 1;
 	result.value = null;
 	clientId = newClientId();
 	where();

@@ -1,0 +1,14 @@
+[
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Lead-custom_gstin",
+  "dt": "CRM Lead",
+  "fieldname": "custom_gstin",
+  "label": "GSTIN",
+  "fieldtype": "Data",
+  "length": 15,
+  "insert_after": "organization",
+  "description": "Optional. Sales One fills the Organization from it; the customer is made from it when the lead becomes a deal.",
+  "modified": "2026-12-03 10:00:00.000000"
+ }
+]

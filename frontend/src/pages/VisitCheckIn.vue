@@ -30,7 +30,7 @@
 					placeholder="Type, or hold the mic on your keyboard to speak"
 				/>
 			</FormField>
-			<FormField label="Shop, sample or cheque" hint="Photos are added when saving arrives.">
+			<FormField label="Shop, sample or cheque">
 				<div
 					class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
 				>

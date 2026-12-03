@@ -10,8 +10,12 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, escape_html, flt, get_datetime, getdate, nowdate
 
+from sales_one import gstin as lead_gstin
+from sales_one import places as lead_places
 from sales_one import scope
 from sales_one.activity import DEAL, LEAD
+from sales_one.email_check import check_email
+from sales_one.phone import check_mobile
 
 PLACE_TYPES = ("Walk-in", "Field Visit", "Event", "Meeting")
 TEMPERATURES = ("Hot", "Warm", "Cold")
@@ -160,11 +164,13 @@ def _clean(values: dict) -> frappe._dict:
 	"""Only the fields the form sends, checked one by one (never the whole dict onto a document)."""
 	if not isinstance(values, dict):
 		frappe.throw(_("The capture didn't arrive whole. Try saving again."))
-	text = {key: _text(values.get(key)) for key in (*_CAPTURE_FIELDS, "contact_name")}
+	text = {key: _text(values.get(key)) for key in (*_CAPTURE_FIELDS, "contact_name", "state")}
 	data = frappe._dict(text)
 	data.latitude, data.longitude = _number(values.get("latitude")), _number(values.get("longitude"))
 	_check_place(data)
 	data.mobile_no = clean_mobile(data.mobile_no)
+	data.gstin = lead_gstin.clean(data.gstin)
+	data.email = check_email(data.email)
 	_check_choice(data.temperature, TEMPERATURES, _("Hot, Warm or Cold"))
 	_check_choice(data.next_action, NEXT_ACTIONS, _("the next action: Call, Mail or Visit"))
 	if not data.next_action_date:
@@ -233,10 +239,8 @@ def _check_choice(value, choices, what: str):
 
 
 def clean_mobile(value: str | None) -> str:
-	digits = "".join(c for c in (value or "") if c.isdigit())
-	if len(digits) < 10:
-		frappe.throw(_("Type the 10-digit mobile number first."))
-	return value.strip()
+	"""A valid mobile number for its country code (phone.py), as typed."""
+	return check_mobile(value)
 
 
 def mobile_pattern(mobile: str | None) -> str | None:
@@ -353,12 +357,12 @@ def _new_lead(data):
 			"email": data.email,
 			"job_title": data.designation,
 			"source": _source(data.place_type),
-			"lead_owner": frappe.session.user,
-			"territory": territory_for(data.city),
 		}
 	)
+	lead_places.place_new_lead(lead, data.state, data.city)
 	if lead.meta.has_field("custom_temp_organization"):
 		lead.custom_temp_organization = data.company_name  # the visitor app's temporary organisation
+	lead_gstin.set_on(lead, data.gstin)
 	lead.insert()
 	return lead
 
@@ -386,10 +390,6 @@ def _source(place_type: str) -> str | None:
 		"Meeting": settings.meeting_source,
 	}.get(place_type)
 	return source if source and frappe.db.exists("CRM Lead Source", source) else None
-
-
-def territory_for(city: str) -> str | None:
-	return frappe.db.get_value("CRM Territory", {"name": city}) if city else None
 
 
 def _title(record) -> str:

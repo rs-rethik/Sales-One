@@ -7,7 +7,7 @@ the app starts with; every API call checks access again.
 import frappe
 from frappe import _
 
-from sales_one import access, attendance, create, customer_setup, scope, team
+from sales_one import access, attendance, create, customer_setup, me, scope, team
 from sales_one.sales_one.doctype.sales_check_in.sales_check_in import location_required
 
 no_cache = 1
@@ -44,6 +44,8 @@ def get_boot() -> dict:
 		boot["attendance"] = attendance.status(user)
 		boot["has_inbox"] = _has_inbox()
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
+		# Frappe HR's own app (/hrms) works only for a user with an active Employee record
+		boot["has_hr_app"] = bool(me.employee_of(user))
 		boot["company"] = create.default_company()
 		boot["customer_wizard"] = customer_setup.wizard_available()
 		# which Pipeline lists this user gets (Mine, My region or My team, Unassigned...)

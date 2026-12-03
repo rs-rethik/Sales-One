@@ -1,18 +1,14 @@
 <template>
 	<FormField v-slot="{ id }" :label="question.label + (question.is_mandatory ? ' *' : '')">
-		<!-- a few answers: tap one; a long list (industries): a select -->
-		<select
+		<!-- a few answers: tap one; a long list (industries): a dropdown -->
+		<SelectField
 			v-if="(question.options || []).length > MAX_PILLS"
 			:id="id"
-			:value="current ?? ''"
-			class="field"
-			@change="choose($event.target.value)"
-		>
-			<option value="">Pick one</option>
-			<option v-for="option in question.options" :key="option.value" :value="option.value">
-				{{ option.label }}
-			</option>
-		</select>
+			:model-value="current ?? ''"
+			:options="question.options"
+			:label="question.label"
+			@update:model-value="choose"
+		/>
 		<div v-else :id="id" class="flex flex-wrap gap-2" role="radiogroup">
 			<button
 				v-for="option in question.options"
@@ -38,6 +34,7 @@
 <script setup>
 import { computed } from "vue";
 import FormField from "@/components/FormField.vue";
+import SelectField from "@/components/SelectField.vue";
 import { defaultAnswer } from "@/utils/wizard";
 
 // One customer question from Pranera CRM's Customer Wizard Mapping. v-model: the answers object.

@@ -10,6 +10,7 @@ off, there is no wizard and a lead converts the plain CRM way.
 import frappe
 from frappe import _
 
+from sales_one import gstin as lead_gstin
 from sales_one import scope
 from sales_one.activity import DEAL
 
@@ -59,6 +60,8 @@ def deal_context(name: str) -> dict:
 			"lead_name": deal.lead_name,
 			"mobile_no": deal.mobile_no,
 			"email": deal.email,
+			# the GSTIN typed on the lead the deal came from: the wizard starts from it
+			"gstin": lead_gstin.of_lead(deal.lead),
 		},
 		"customer": customer_of_deal(deal),
 		"setup": get_context(deal.organization),

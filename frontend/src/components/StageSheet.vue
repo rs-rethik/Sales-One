@@ -8,11 +8,7 @@
 			<FormField label="Why was it lost?">
 				<ChoicePills v-model="reason" :options="reasons" />
 			</FormField>
-			<FormField
-				v-slot="{ id }"
-				label="Note"
-				:hint="reason === 'Other' ? 'Needed when the reason is Other.' : 'Optional.'"
-			>
+			<FormField v-slot="{ id }" label="Note">
 				<textarea
 					:id="id"
 					v-model="notes"

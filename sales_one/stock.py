@@ -15,6 +15,7 @@ MAX_BATCHES = 50
 # Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
 QTY_PRECISION = 3
 ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no"]
+ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
 
 
 def search(text: str, start: int = 0) -> dict:
@@ -24,7 +25,7 @@ def search(text: str, start: int = 0) -> dict:
 		return {"rows": [], "more": False}
 	rows = frappe.get_list(
 		"Item",
-		filters={"disabled": 0, "is_stock_item": 1, "has_variants": 0},
+		filters=ITEM_FILTERS,
 		or_filters={"item_code": ["like", pattern], "item_name": ["like", pattern]},
 		fields=ITEM_FIELDS,
 		order_by="item_name asc",
@@ -33,6 +34,34 @@ def search(text: str, start: int = 0) -> dict:
 	)
 	more = len(rows) > PAGE
 	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
+
+
+def catalogue(text: str | None = None, item_group: str | None = None, start: int = 0) -> dict:
+	"""The product catalogue the lead form shows like a shop: every stock item, or those matching the
+	text, in one item group or all, with stock totals and the list rate. The first page also brings
+	the item groups that have items (with how many), for the group chips."""
+	filters = {**ITEM_FILTERS, **({"item_group": item_group} if item_group else {})}
+	pattern = _like_pattern(text or "")
+	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
+	rows = frappe.get_list(
+		"Item",
+		filters=filters,
+		or_filters=or_filters,
+		fields=ITEM_FIELDS,
+		order_by="item_name asc",
+		start=start,
+		limit_page_length=PAGE + 1,
+	)
+	result = {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
+	if not start:
+		result["groups"] = frappe.get_list(
+			"Item",
+			filters=ITEM_FILTERS,
+			fields=["item_group as name", "count(name) as count"],
+			group_by="item_group",
+			order_by="count desc",
+		)
+	return result
 
 
 def lines_for(item_codes: list[str]) -> list[frappe._dict]:

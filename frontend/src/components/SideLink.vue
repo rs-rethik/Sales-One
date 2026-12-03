@@ -23,6 +23,7 @@
 		<LucideUserRound v-else-if="icon === 'user'" class="size-4 shrink-0" />
 		<LucideUsers v-else-if="icon === 'users'" class="size-4 shrink-0" />
 		<LucideCircleCheck v-else-if="icon === 'check'" class="size-4 shrink-0" />
+		<LucideBriefcaseBusiness v-else-if="icon === 'briefcase'" class="size-4 shrink-0" />
 		<span class="min-w-0 flex-1 truncate" :class="!expanded && 'hidden lg:block'">{{
 			label
 		}}</span>

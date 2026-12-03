@@ -8,6 +8,7 @@ from frappe.utils import add_days, nowdate
 from sales_one import card_reader
 from sales_one.api import capture as api
 from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
+from sales_one.tests.test_scope import make_sales_person
 from sales_one.tests.test_stock import make_stock_item
 from sales_one.tests.test_today import make_deal, make_lead, start_day
 
@@ -61,6 +62,8 @@ class TestCapture(FrappeTestCase):
 		return api.save_capture(form(**overrides), client_id)
 
 	def test_new_number_becomes_a_lead_with_products_and_tasks(self):
+		# a Sales Person gets the lead they make (places.py); anyone else gives it by territory
+		make_sales_person("SO Capture Rep", REP)
 		result = self.save(items=[{"item_code": self.item, "colour": "Navy", "qty": 500, "want": "Price"}])
 
 		lead = frappe.get_doc("CRM Lead", result["record"]["name"])

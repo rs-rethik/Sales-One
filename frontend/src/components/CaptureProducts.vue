@@ -13,7 +13,27 @@
 			</Button>
 		</div>
 
-		<div class="relative">
+		<!-- the lead form: a shop-style catalogue to browse and add from (ProductCatalog.vue) -->
+		<button
+			v-if="simple"
+			type="button"
+			class="panel flex items-center gap-3 p-3 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+			@click="browsing = true"
+		>
+			<span class="grid size-10 shrink-0 place-items-center rounded-field bg-brand-soft">
+				<LucideShoppingBag class="size-5 text-brand-ink" aria-hidden="true" />
+			</span>
+			<span class="flex min-w-0 flex-1 flex-col">
+				<span class="text-base font-semibold text-ink-gray-9">{{
+					items.length ? "Add more products" : "Add products"
+				}}</span>
+				<span class="truncate text-sm text-ink-gray-6"
+					>Browse the catalogue or search</span
+				>
+			</span>
+			<LucideChevronRight class="size-5 shrink-0 text-ink-gray-5" aria-hidden="true" />
+		</button>
+		<div v-else class="relative">
 			<LucideSearch
 				class="pointer-events-none absolute left-3.5 top-3.5 size-4 text-ink-gray-5"
 			/>
@@ -52,22 +72,44 @@
 		<p v-if="notice" role="status" class="text-sm text-ink-amber-8">{{ notice }}</p>
 
 		<p
-			v-if="!items.length"
+			v-if="!items.length && !simple"
 			class="rounded-card bg-surface-gray-1 px-4 py-3 text-sm text-ink-gray-6"
 		>
-			{{
-				simple
-					? "Optional. Search or scan the products they asked about."
-					: "No products yet. Scan the swatch card or search, then mark what they want for each."
-			}}
+			No products yet. Scan the swatch card or search, then mark what they want for each.
 		</p>
 
+		<!-- the lead form: a review of the cart; quantities change in the catalogue, so a tap opens it -->
+		<button
+			v-if="simple && items.length"
+			type="button"
+			class="panel flex flex-col text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+			aria-label="Change the products or their quantities"
+			@click="browsing = true"
+		>
+			<span
+				v-for="line in items"
+				:key="line.item_code"
+				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+			>
+				<ItemThumb :image="line.image" />
+				<span class="min-w-0 flex-1 truncate text-base font-medium text-ink-gray-9">{{
+					line.item_name
+				}}</span>
+				<span
+					class="shrink-0 text-base tabular-nums"
+					:class="line.qty ? 'font-semibold text-ink-gray-9' : 'text-ink-gray-5'"
+					>{{ line.qty ? quantity(line.qty, line.uom) : "No quantity" }}</span
+				>
+			</span>
+		</button>
+
 		<div
-			v-for="(line, index) in items"
+			v-for="(line, index) in simple ? [] : items"
 			:key="line.item_code"
 			class="panel flex flex-col gap-3 p-4"
 		>
 			<div class="flex items-start gap-3">
+				<ItemThumb v-if="simple" :image="line.image" />
 				<div class="flex min-w-0 flex-1 flex-col">
 					<span class="text-base font-medium text-ink-gray-9">{{ line.item_name }}</span>
 					<span class="text-sm text-ink-gray-6"
@@ -122,6 +164,15 @@
 			</FormField>
 		</div>
 
+		<ProductCatalog
+			v-if="simple"
+			v-model="browsing"
+			:lines="items"
+			@add="add"
+			@qty="setQty"
+			@remove="removeCode"
+			@scan="scanning = true"
+		/>
 		<BarcodeScanner v-model="scanning" @code="onCode" />
 	</section>
 </template>
@@ -134,19 +185,21 @@ import BarcodeScanner from "@/components/BarcodeScanner.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import FormField from "@/components/FormField.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
+import ProductCatalog from "@/components/ProductCatalog.vue";
 import { get } from "@/utils/api";
 import { quantity } from "@/utils/format";
 
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
 // simple: only the item and a quantity (the lead form), without the want, colour and date.
 const items = defineModel({ type: Array, required: true });
-defineProps({ simple: { type: Boolean, default: false } });
+const props = defineProps({ simple: { type: Boolean, default: false } });
 const WANTS = ["Price", "Swatch", "Bulk Enquiry", "Confirmed Order"];
 const today = dayjs().format("YYYY-MM-DD");
 const text = ref("");
 const found = ref([]);
 const notice = ref("");
 const scanning = ref(false);
+const browsing = ref(false);
 let timer = null;
 
 const needsDate = (line) => ["Bulk Enquiry", "Confirmed Order"].includes(line.want);
@@ -176,14 +229,25 @@ function add(row) {
 			item_name: row.item_name || row.name,
 			uom: row.stock_uom,
 			available: row.available,
+			image: row.image || "",
 			colour: "",
-			qty: null,
+			// the lead form's cart starts at one, like a shop's; Capture asks for it on the line
+			qty: props.simple ? 1 : null,
 			want: "Price",
 			required_date: "",
 		});
 	}
 	text.value = "";
 	found.value = [];
+}
+
+function setQty(code, qty) {
+	const line = items.value.find((row) => row.item_code === code);
+	if (line) line.qty = qty;
+}
+
+function removeCode(code) {
+	items.value = items.value.filter((line) => line.item_code !== code);
 }
 
 // A scanned label carries the ERPNext item code.

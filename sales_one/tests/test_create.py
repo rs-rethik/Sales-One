@@ -190,13 +190,13 @@ class TestCreate(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "number of employees"):
 			create_api.create_deal({**values, "first_name": "Lata", "no_of_employees": "lots"})
 		create_api.create_deal(
-			{**values, "first_name": "Lata", "last_name": "M", "email": "lata@lambda.test"}
+			{**values, "first_name": "Lata", "last_name": "M", "email": "lata@lambdaprints.in"}
 		)
 		org = frappe.get_doc("CRM Organization", "Lambda Looms Test")
 		self.assertEqual(
 			(org.website, org.no_of_employees, org.annual_revenue), ("lambda.test", "11-50", 5000000)
 		)
-		contact = frappe.get_doc("Contact", {"email_id": "lata@lambda.test"})
+		contact = frappe.get_doc("Contact", {"email_id": "lata@lambdaprints.in"})
 		self.assertEqual((contact.first_name, contact.last_name), ("Lata", "M"))
 
 	def test_deal_closing_date_cannot_be_in_the_past(self):

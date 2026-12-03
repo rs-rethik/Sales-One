@@ -65,20 +65,20 @@
 					</FormField>
 					<div class="grid grid-cols-2 gap-3">
 						<FormField v-slot="{ id }" label="Industry">
-							<select :id="id" v-model="newOrg.industry" class="field">
-								<option value="">Pick one</option>
-								<option v-for="o in options.industries" :key="o" :value="o">
-									{{ o }}
-								</option>
-							</select>
+							<SelectField
+								:id="id"
+								v-model="newOrg.industry"
+								:options="options.industries"
+								label="Industry"
+							/>
 						</FormField>
 						<FormField v-slot="{ id }" label="Territory">
-							<select :id="id" v-model="newOrg.territory" class="field">
-								<option value="">Pick one</option>
-								<option v-for="o in options.territories" :key="o" :value="o">
-									{{ o }}
-								</option>
-							</select>
+							<SelectField
+								:id="id"
+								v-model="newOrg.territory"
+								:options="options.territories"
+								label="Territory"
+							/>
 						</FormField>
 					</div>
 					<FormField v-if="options.employee_ranges.length" label="Employees">
@@ -209,24 +209,12 @@
 					</FormField>
 				</div>
 				<FormField v-slot="{ id }" label="Mobile">
-					<input
-						:id="id"
-						v-model="form.mobile_no"
-						type="tel"
-						inputmode="tel"
-						autocomplete="off"
-						class="field tabular-nums"
-						placeholder="98430 12345"
-					/>
+					<MobileInput :id="id" v-model="form.mobile_no" />
 				</FormField>
 				<FormField v-slot="{ id }" label="Email">
-					<input
+					<EmailInput
 						:id="id"
 						v-model="form.email"
-						type="email"
-						inputmode="email"
-						autocomplete="off"
-						class="field"
 						placeholder="senthil@prakashknits.in"
 					/>
 				</FormField>
@@ -324,13 +312,17 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ChoicePills from "@/components/ChoicePills.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
+import EmailInput from "@/components/EmailInput.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
+import SelectField from "@/components/SelectField.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
 import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
+import { emailProblem } from "@/utils/email";
 import { money } from "@/utils/format";
 
 const route = useRoute();
@@ -391,7 +383,9 @@ const facts = computed(() => {
 const hasContact = computed(() =>
 	Boolean(contact.value || (newContact.value && form.first_name.trim()))
 );
-const ready = computed(() => Boolean(organization.value) && hasContact.value);
+const ready = computed(
+	() => Boolean(organization.value) && hasContact.value && !emailProblem(form.email)
+);
 const footerNote = computed(() => {
 	if (ready.value) return "The deal starts at the first stage and is yours.";
 	if (!organization.value && !hasContact.value)

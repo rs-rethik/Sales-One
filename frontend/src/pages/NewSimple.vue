@@ -37,10 +37,7 @@
 						:placeholder="mode === 'Cheque' ? '000123' : 'UTR or note'"
 					/>
 				</FormField>
-				<FormField
-					label="Photo of the cheque or slip"
-					hint="Photos are added when saving arrives."
-				>
+				<FormField label="Photo of the cheque or slip">
 					<div
 						class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
 					>
@@ -105,27 +102,13 @@
 					/>
 				</FormField>
 				<FormField label="Bill photo">
-					<label
-						class="relative grid h-28 cursor-pointer place-items-center overflow-hidden rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-					>
-						<img
-							v-if="photoPreview"
-							:src="photoPreview"
-							alt="The bill"
-							class="absolute inset-0 size-full object-cover"
-						/>
-						<span v-else class="flex flex-col items-center gap-1 text-sm">
-							<LucideCamera class="size-7" />
-							{{ uploading ? "Adding the photo…" : "Snap or pick the bill" }}
-						</span>
-						<input
-							type="file"
-							accept="image/*"
-							capture="environment"
-							class="sr-only"
-							@change="addPhoto"
-						/>
-					</label>
+					<PhotoUpload
+						v-model="billPhoto"
+						v-model:busy="uploading"
+						file-name="bill.jpg"
+						prompt="Snap or pick the bill"
+						alt="Bill photo"
+					/>
 				</FormField>
 			</template>
 		</PageBody>
@@ -149,11 +132,11 @@ import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import PageBody from "@/components/PageBody.vue";
+import PhotoUpload from "@/components/PhotoUpload.vue";
 import RecordPicker from "@/components/RecordPicker.vue";
 import { errorText, post } from "@/utils/api";
 import { contextFrom } from "@/utils/context";
 import { formOptions, loadFormOptions } from "@/utils/options";
-import { shrinkPhoto, uploadPrivate } from "@/utils/upload";
 
 const route = useRoute();
 const router = useRouter();
@@ -190,7 +173,6 @@ const date = ref(kind === "follow-up" ? dayjs().add(1, "day").format("YYYY-MM-DD
 const expenseType = ref("");
 const description = ref("");
 const billPhoto = ref("");
-const photoPreview = ref("");
 const uploading = ref(false);
 const saving = ref(false);
 const error = ref("");
@@ -215,21 +197,6 @@ watch(
 	},
 	{ immediate: true }
 );
-
-async function addPhoto(event) {
-	const file = event.target.files?.[0];
-	if (!file) return;
-	uploading.value = true;
-	error.value = "";
-	try {
-		billPhoto.value = await uploadPrivate(await shrinkPhoto(file), "bill.jpg");
-		photoPreview.value = URL.createObjectURL(file);
-	} catch (e) {
-		error.value = errorText(e, "The photo couldn't be added. Try again.");
-	} finally {
-		uploading.value = false;
-	}
-}
 
 async function save() {
 	saving.value = true;

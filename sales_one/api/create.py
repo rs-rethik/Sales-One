@@ -4,6 +4,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 
 from sales_one import attendance, create, customer_setup, documents
+from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
 
@@ -20,6 +21,16 @@ def lookup_mobile(mobile: str) -> dict:
 	attendance.require_started_day()
 	frappe.has_permission("CRM Lead", "create", throw=True)
 	return create.lookup(mobile)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
+def organization_for_gstin(gstin: str) -> dict:
+	"""The Organization name for a GSTIN typed on the lead form (an existing customer's, else the GST
+	portal's legal name). POST: a new GSTIN is a paid call to the GST portal."""
+	attendance.require_started_day()
+	frappe.has_permission("CRM Lead", "create", throw=True)
+	return lead_gstin.organization_for(gstin)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -222,12 +222,7 @@
 
 				<!-- 2. the new customer's details -->
 				<template v-else-if="step === 'details'">
-					<FormField
-						v-if="kind !== 'individual'"
-						v-slot="{ id }"
-						label="Company name"
-						:hint="fromPortal ? 'As registered on the GST portal.' : ''"
-					>
+					<FormField v-if="kind !== 'individual'" v-slot="{ id }" label="Company name">
 						<input
 							:id="id"
 							v-model="org.values.organization"
@@ -282,12 +277,13 @@
 							</datalist>
 						</FormField>
 						<FormField v-slot="{ id }" label="State *">
-							<select :id="id" v-model="address.state" class="field">
-								<option value="">Pick the state</option>
-								<option v-for="state in states" :key="state" :value="state">
-									{{ state }}
-								</option>
-							</select>
+							<SelectField
+								:id="id"
+								v-model="address.state"
+								:options="states"
+								label="State"
+								placeholder="Pick the state"
+							/>
 						</FormField>
 						<FormField v-slot="{ id }" label="Street *">
 							<input
@@ -387,21 +383,13 @@
 							v-slot="{ id }"
 							:label="`${field.label || field.fieldname} *`"
 						>
-							<select
+							<SelectField
 								v-if="field.options === 'CRM Deal Status'"
 								:id="id"
 								v-model="dealValues[field.fieldname]"
-								class="field"
-							>
-								<option value="">Pick one</option>
-								<option
-									v-for="s in ctx.deal_statuses"
-									:key="s.name"
-									:value="s.name"
-								>
-									{{ s.name }}
-								</option>
-							</select>
+								:options="ctx.deal_statuses.map((s) => s.name)"
+								:label="field.label || 'Status'"
+							/>
 							<input
 								v-else
 								:id="id"
@@ -485,6 +473,7 @@ import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import QuestionPicker from "@/components/QuestionPicker.vue";
+import SelectField from "@/components/SelectField.vue";
 import { errorText, get, post } from "@/utils/api";
 import {
 	CUSTOMER_TYPE,
@@ -628,7 +617,7 @@ const states = computed(() => {
 });
 const pincodeNote = computed(() => {
 	if (lookingUp.value) return "Looking up the pincode…";
-	if (!pincodeInfo.value) return "The state and city fill in from the pincode.";
+	if (!pincodeInfo.value) return "";
 	if (!cities.value.length) return "Pincode not found: pick the state and type the city.";
 	return "City and state filled in.";
 });
@@ -832,6 +821,12 @@ function start() {
 	}
 	answerCustomerType();
 	ready.value = true;
+	// the GSTIN typed on the lead: checked straight away, so the portal's name and address fill in
+	const leadGstin = forLead ? c.lead.custom_gstin : c.deal.gstin;
+	if (leadGstin) {
+		gstin.value = leadGstin;
+		if (canCheck.value) checkGstin();
+	}
 }
 
 function answerCustomerType() {
