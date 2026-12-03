@@ -2,7 +2,7 @@
 	<div class="flex flex-col gap-2">
 		<div
 			v-if="modelValue"
-			class="flex items-center gap-3 rounded-xl border border-outline-gray-2 bg-surface-base px-3 py-2"
+			class="flex items-center gap-3 rounded-field border border-outline-gray-2 bg-surface-base px-3 py-2"
 		>
 			<InitialsAvatar :name="modelValue.title" size="sm" />
 			<span class="flex min-w-0 flex-1 flex-col">
@@ -11,7 +11,7 @@
 			</span>
 			<button
 				type="button"
-				class="rounded-lg px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+				class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 				@click="emit('update:modelValue', null)"
 			>
 				Change
@@ -30,7 +30,7 @@
 				<li v-for="row in rows" :key="`${row.doctype}-${row.name}`">
 					<button
 						type="button"
-						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left hover:bg-surface-gray-1"
+						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
 						@click="pick(row)"
 					>
 						<InitialsAvatar :name="row.title" size="sm" />

@@ -1,8 +1,11 @@
 """Create API for Sales One's create sheet (the plus button). The work is in sales_one/create.py."""
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
-from sales_one import attendance, create
+from sales_one import attendance, create, customer_setup, documents
+from sales_one import gstin as lead_gstin
+from sales_one.api.capture import LOOKUPS_A_MINUTE
 
 
 @frappe.whitelist(methods=["GET"])
@@ -12,6 +15,7 @@ def get_options() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
 def lookup_mobile(mobile: str) -> dict:
 	"""Open records and ERPNext customers with this number, for filling the lead form."""
 	attendance.require_started_day()
@@ -19,11 +23,42 @@ def lookup_mobile(mobile: str) -> dict:
 	return create.lookup(mobile)
 
 
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
+def organization_for_gstin(gstin: str) -> dict:
+	"""The Organization name for a GSTIN typed on the lead form (an existing customer's, else the GST
+	portal's legal name). POST: a new GSTIN is a paid call to the GST portal."""
+	attendance.require_started_day()
+	frappe.has_permission("CRM Lead", "create", throw=True)
+	return lead_gstin.organization_for(gstin)
+
+
 @frappe.whitelist(methods=["GET"])
 def search_organizations(text: str | None = None) -> list[dict]:
 	attendance.require_started_day()
 	frappe.has_permission("CRM Organization", "read", throw=True)
 	return create.organizations(text)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_deal_options() -> dict:
+	attendance.require_started_day()
+	frappe.has_permission("CRM Deal", "create", throw=True)
+	return create.deal_options()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_organization(name: str) -> dict:
+	"""An organisation's details and people, for the deal form (create checks read access)."""
+	attendance.require_started_day()
+	return create.organization_details(name)
+
+
+@frappe.whitelist(methods=["GET"])
+def search_contacts(text: str | None = None, organization: str | None = None) -> list[dict]:
+	attendance.require_started_day()
+	frappe.has_permission("Contact", "read", throw=True)
+	return create.contacts(text, organization)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -42,6 +77,40 @@ def create_deal(values: dict) -> dict:
 def create_quotation(values: dict) -> dict:
 	_require("Quotation", "submit")
 	return create.quotation(values)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_sales_order(values: dict) -> dict:
+	_require("Sales Order")
+	return create.sales_order(values)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_document(doctype: str, name: str) -> dict:
+	"""One quotation or sales order with its links (documents.document checks read access)."""
+	attendance.require_started_day()
+	return documents.document(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_record_lines(doctype: str, name: str) -> list[dict]:
+	"""A deal's or lead's products as quote or order lines (create.record_lines checks read access)."""
+	attendance.require_started_day()
+	return create.record_lines(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_deal_customer_setup(deal: str) -> dict:
+	"""The customer wizard for a deal made without a customer (customer_setup checks write access)."""
+	attendance.require_started_day()
+	return customer_setup.deal_context(deal)
+
+
+@frappe.whitelist(methods=["POST"])
+def link_deal_customer(deal: str, customer: str) -> dict:
+	"""Use an existing customer, found by its GSTIN, for the deal (customer_setup checks access)."""
+	attendance.require_started_day()
+	return customer_setup.link_customer(deal, customer)
 
 
 @frappe.whitelist(methods=["POST"])

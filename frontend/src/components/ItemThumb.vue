@@ -1,6 +1,6 @@
 <template>
 	<span
-		class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-gray-2 text-ink-gray-5"
+		class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-field bg-surface-gray-2 text-ink-gray-5"
 	>
 		<img
 			v-if="image && !broken"

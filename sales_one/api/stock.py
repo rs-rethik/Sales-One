@@ -12,6 +12,13 @@ def search_items(text: str, start: int = 0) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+def get_catalogue(text: str | None = None, item_group: str | None = None, start: int = 0) -> dict:
+	"""The lead form's product catalogue: items to browse, by group or by search."""
+	_require_stock_access()
+	return stock.catalogue(text, item_group, max(int(start), 0))
+
+
+@frappe.whitelist(methods=["GET"])
 def get_item_stock(item_code: str) -> dict:
 	_require_stock_access()
 	return stock.item_stock(item_code)

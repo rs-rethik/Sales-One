@@ -25,7 +25,7 @@ const TONES = [
 	"bg-surface-red-2 text-ink-red-8",
 	"bg-surface-cyan-2 text-ink-cyan-8",
 ];
-const sizes = { sm: "size-8 text-xs", md: "size-10 text-sm" };
+const sizes = { xs: "size-6 text-[10px]", sm: "size-8 text-xs", md: "size-10 text-sm" };
 const tone = computed(() => {
 	let h = 0;
 	for (const ch of props.name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;

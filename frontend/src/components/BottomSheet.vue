@@ -3,7 +3,7 @@
 		<Transition name="sheet">
 			<div
 				v-if="open"
-				class="fixed inset-0 z-50 flex items-end justify-center bg-[oklch(20%_0.02_180/0.45)] lg:items-center"
+				class="fixed inset-0 z-50 flex items-end justify-center bg-[oklch(20%_0.03_258/0.45)] lg:items-center"
 				@click.self="open = false"
 				@keydown.esc="open = false"
 			>
@@ -13,23 +13,32 @@
 					aria-modal="true"
 					:aria-label="title"
 					tabindex="-1"
-					class="sheet-panel safe-bottom w-full max-w-lg rounded-t-3xl bg-surface-base shadow-2xl outline-none lg:rounded-3xl"
+					class="sheet-panel safe-bottom flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-card bg-surface-base shadow-overlay outline-none lg:rounded-card"
 				>
 					<div class="flex justify-center pt-2.5 lg:hidden">
 						<span class="h-1 w-10 rounded-full bg-surface-gray-4" />
 					</div>
-					<header class="flex items-center gap-3 px-5 pb-2 pt-3">
-						<h2 class="flex-1 text-lg font-semibold text-ink-gray-9">{{ title }}</h2>
+					<header class="flex shrink-0 items-start gap-3 px-5 pb-2 pt-3">
+						<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+							<h2 class="text-lg font-semibold text-ink-gray-9">{{ title }}</h2>
+							<p v-if="subtitle" class="truncate text-sm text-ink-gray-6">
+								{{ subtitle }}
+							</p>
+						</div>
 						<button
 							type="button"
-							class="grid size-8 place-items-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2"
+							class="tap grid size-8 place-items-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 							aria-label="Close"
 							@click="open = false"
 						>
 							<LucideX class="size-4" />
 						</button>
 					</header>
-					<slot />
+					<!-- a long sheet scrolls inside; its own footer slot stays put -->
+					<div class="min-h-0 flex-1 overflow-y-auto">
+						<slot />
+					</div>
+					<slot name="footer" />
 				</div>
 			</div>
 		</Transition>
@@ -40,7 +49,10 @@
 import { nextTick, ref, watch } from "vue";
 
 const open = defineModel({ type: Boolean, default: false });
-defineProps({ title: { type: String, required: true } });
+defineProps({
+	title: { type: String, required: true },
+	subtitle: { type: String, default: "" },
+});
 const panel = ref(null);
 watch(open, async (value) => {
 	if (!value) return;
@@ -52,11 +64,11 @@ watch(open, async (value) => {
 <style scoped>
 .sheet-enter-active,
 .sheet-leave-active {
-	transition: opacity 0.18s ease;
+	transition: opacity var(--duration-base) var(--ease-standard);
 }
 .sheet-enter-active .sheet-panel,
 .sheet-leave-active .sheet-panel {
-	transition: transform 0.22s ease;
+	transition: transform var(--duration-slow) var(--ease-standard);
 }
 .sheet-enter-from,
 .sheet-leave-to {

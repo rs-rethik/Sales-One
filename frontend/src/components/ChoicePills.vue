@@ -6,11 +6,11 @@
 			type="button"
 			role="radio"
 			:aria-checked="modelValue === option"
-			class="rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+			class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors active:scale-[0.97]"
 			:class="
 				modelValue === option
 					? 'border-transparent bg-brand-soft text-brand-ink'
-					: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+					: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3'
 			"
 			@click="emit('update:modelValue', modelValue === option ? '' : option)"
 		>

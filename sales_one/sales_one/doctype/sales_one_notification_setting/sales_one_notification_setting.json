@@ -1,0 +1,85 @@
+{
+ "actions": [],
+ "autoname": "field:user",
+ "creation": "2026-11-29 10:00:00.000000",
+ "description": "What one Sales One user wants to be told about, set from the app's Notifications screen.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "phone_notifications",
+  "column_break_types",
+  "lead_assigned",
+  "deal_assigned",
+  "reassigned",
+  "new_message"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "phone_notifications",
+   "fieldtype": "Check",
+   "label": "Phone Notifications",
+   "in_list_view": 1,
+   "description": "Also send to the user's phone when the app is closed."
+  },
+  {
+   "fieldname": "column_break_types",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lead_assigned",
+   "fieldtype": "Check",
+   "label": "Lead Assigned",
+   "default": "1"
+  },
+  {
+   "fieldname": "deal_assigned",
+   "fieldtype": "Check",
+   "label": "Deal Assigned",
+   "default": "1"
+  },
+  {
+   "fieldname": "reassigned",
+   "fieldtype": "Check",
+   "label": "Given By Someone Else",
+   "default": "1"
+  },
+  {
+   "fieldname": "new_message",
+   "fieldtype": "Check",
+   "label": "New Message",
+   "default": "1"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-29 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "name": "Sales One Notification Setting",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "user"
+}

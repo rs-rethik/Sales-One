@@ -2,6 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
+from sales_one import documents
 from sales_one.api import create as create_api
 from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
 from sales_one.tests.test_layout import make_customer
@@ -12,7 +13,13 @@ LATE = "sales.one.create.late@example.com"
 ITEM = "SO-CREATE-TEST-ITEM"
 
 
+HSN = "60063200"
+
+
 def make_item(code: str) -> str:
+	# India Compliance wants an HSN code on every item
+	if not frappe.db.exists("GST HSN Code", HSN):
+		frappe.get_doc({"doctype": "GST HSN Code", "hsn_code": HSN}).insert(ignore_permissions=True)
 	if not frappe.db.exists("Item", code):
 		frappe.get_doc(
 			{
@@ -23,6 +30,7 @@ def make_item(code: str) -> str:
 				"stock_uom": "Nos",
 				"is_stock_item": 0,
 				"is_sales_item": 1,
+				"gst_hsn_code": HSN,
 			}
 		).insert(ignore_permissions=True)
 	return code
@@ -51,6 +59,35 @@ class TestCreate(FrappeTestCase):
 		self.assertEqual((again["existing"]["kind"], again["existing"]["name"]), ("lead", lead.name))
 		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 0)
 
+	def test_lead_keeps_the_products_at_the_list_rate(self):
+		frappe.set_user("Administrator")
+		make_item(ITEM)
+		price_list = (
+			frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+		)
+		frappe.get_doc(
+			{"doctype": "Item Price", "item_code": ITEM, "price_list": price_list, "price_list_rate": 150}
+		).insert()
+		frappe.set_user(REP)
+
+		made = create_api.create_lead(
+			{
+				"first_name": "Products Test",
+				"mobile_no": "98765 40031",
+				"items": [{"item_code": ITEM, "qty": 4}],
+			}
+		)
+		lead = frappe.get_doc("CRM Lead", made["name"])
+		self.assertEqual(
+			[(p.product_name, p.qty, p.rate, p.amount) for p in lead.products], [(ITEM, 4, 150, 600)]
+		)
+		self.assertEqual((lead.total, lead.net_total), (600, 600))
+
+		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found"):
+			create_api.create_lead(
+				{"first_name": "X", "mobile_no": "98765 40032", "items": [{"item_code": "NO-SUCH-ITEM"}]}
+			)
+
 	def test_mobile_lookup_fills_from_the_customer_and_its_contact(self):
 		frappe.set_user("Administrator")
 		customer = make_customer("Lookup Mills Test")
@@ -60,6 +97,7 @@ class TestCreate(FrappeTestCase):
 				"address_title": customer,
 				"address_line1": "12 Avinashi Road",
 				"city": "Coimbatore",
+				"state": "Tamil Nadu",
 				"country": "India",
 				"links": [{"link_doctype": "Customer", "link_name": customer}],
 			}
@@ -119,6 +157,48 @@ class TestCreate(FrappeTestCase):
 		self.assertEqual(deal.expected_deal_value, 250000)
 		self.assertEqual(len(deal.contacts), 1)
 
+	def test_deal_for_a_known_organisation_uses_the_picked_contact(self):
+		frappe.set_user("Administrator")
+		org = frappe.get_doc(
+			{"doctype": "CRM Organization", "organization_name": "Kappa Knits Test", "website": "kappa.test"}
+		).insert()
+		person = frappe.get_doc(
+			{"doctype": "Contact", "first_name": "Kavin", "company_name": org.name, "email_ids": []}
+		)
+		person.append("phone_nos", {"phone": "98765 40011", "is_primary_mobile_no": 1})
+		person.insert()
+		frappe.set_user(REP)
+
+		page = create_api.get_organization(org.name)
+		self.assertEqual(page["website"], "kappa.test")
+		self.assertEqual([c.name for c in page["contacts"]], [person.name])
+		self.assertEqual([c.name for c in create_api.search_contacts("40011")], [person.name])
+
+		made = create_api.create_deal({"organization": org.name, "contact": person.name})
+		deal = frappe.get_doc("CRM Deal", made["name"])
+		self.assertEqual((deal.organization, deal.contacts[0].contact), (org.name, person.name))
+
+	def test_deal_with_a_new_organisation_keeps_its_details_and_needs_a_contact(self):
+		values = {
+			"organization_name": "Lambda Looms Test",
+			"website": "lambda.test",
+			"no_of_employees": "11-50",
+			"annual_revenue": "5000000",
+		}
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick the contact"):
+			create_api.create_deal(values)
+		with self.assertRaisesRegex(frappe.ValidationError, "number of employees"):
+			create_api.create_deal({**values, "first_name": "Lata", "no_of_employees": "lots"})
+		create_api.create_deal(
+			{**values, "first_name": "Lata", "last_name": "M", "email": "lata@lambdaprints.in"}
+		)
+		org = frappe.get_doc("CRM Organization", "Lambda Looms Test")
+		self.assertEqual(
+			(org.website, org.no_of_employees, org.annual_revenue), ("lambda.test", "11-50", 5000000)
+		)
+		contact = frappe.get_doc("Contact", {"email_id": "lata@lambdaprints.in"})
+		self.assertEqual((contact.first_name, contact.last_name), ("Lata", "M"))
+
 	def test_deal_closing_date_cannot_be_in_the_past(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "can't be in the past"):
 			create_api.create_deal(
@@ -138,6 +218,79 @@ class TestCreate(FrappeTestCase):
 		quotation = frappe.get_doc("Quotation", made["name"])
 		self.assertEqual((quotation.docstatus, quotation.party_name), (1, customer))
 		self.assertEqual((quotation.items[0].qty, quotation.items[0].rate), (10, 120))
+
+	def test_sales_order_is_a_draft_or_submitted(self):
+		customer = make_customer("Order Create Test")
+		make_item(ITEM)
+		values = {
+			"party": {"doctype": "Customer", "name": customer},
+			"delivery_date": add_days(nowdate(), 7),
+			"items": [{"item_code": ITEM, "qty": 5, "rate": 90}],
+		}
+		draft = create_api.create_sales_order(values)
+		submitted = create_api.create_sales_order({**values, "submit": 1})
+		self.assertEqual((draft["docstatus"], submitted["docstatus"]), (0, 1))
+		order = frappe.get_doc("Sales Order", submitted["name"])
+		self.assertEqual((order.customer, order.items[0].qty, order.items[0].rate), (customer, 5, 90))
+		with self.assertRaisesRegex(frappe.ValidationError, "delivery date"):
+			create_api.create_sales_order({**values, "delivery_date": None})
+
+	def test_order_against_a_quotation_links_back_to_it_and_its_deal(self):
+		frappe.set_user("Administrator")
+		deal = make_deal(REP, "Quote Order Mills Test")
+		make_customer("Quote Order Mills Test")
+		make_item(ITEM)
+		frappe.set_user(REP)
+		quote = create_api.create_quotation(
+			{
+				"party": {"doctype": "CRM Deal", "name": deal},
+				"valid_till": add_days(nowdate(), 10),
+				"items": [{"item_code": ITEM, "qty": 10, "rate": 120}],
+			}
+		)
+		line = frappe.get_doc("Quotation", quote["name"]).items[0].name
+		order = {"quotation": quote["name"], "delivery_date": add_days(nowdate(), 7), "submit": 1}
+
+		with self.assertRaisesRegex(frappe.ValidationError, "only 10"):
+			create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 11}]})
+		first = create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 4}]})
+
+		made = frappe.get_doc("Sales Order", first["name"])
+		self.assertEqual(
+			(made.items[0].prevdoc_docname, made.items[0].qty, made.items[0].rate),
+			(quote["name"], 4, 120),
+		)
+		if documents.deal_field("Sales Order"):
+			self.assertEqual(made.custom_crm_deal, deal)
+		page = create_api.get_document("Quotation", quote["name"])
+		self.assertEqual(page["status"], "Partially Ordered")
+		self.assertEqual(page["lines"][0]["left_to_order"], 6)
+		self.assertIn(("Sales Order", first["name"]), [(l["doctype"], l["name"]) for l in page["links"]])
+		self.assertIn(("CRM Deal", deal), [(l["doctype"], l["name"]) for l in page["links"]])
+
+		create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 6}]})
+		page = create_api.get_document("Quotation", quote["name"])
+		self.assertEqual(page["status"], "Ordered")
+		self.assertIn("already ordered", page["order_block"])
+		order_page = create_api.get_document("Sales Order", first["name"])
+		self.assertIn(("Quotation", quote["name"]), [(l["doctype"], l["name"]) for l in order_page["links"]])
+
+	def test_deal_quote_uses_its_customer_once_the_office_enables_it(self):
+		frappe.set_user("Administrator")
+		deal = make_deal(REP, "Waiting Mills Test")
+		customer = make_customer("Waiting Mills Test")
+		frappe.db.set_value("Customer", customer, "disabled", 1)
+		make_item(ITEM)
+		frappe.set_user(REP)
+		values = {"party": {"doctype": "CRM Deal", "name": deal}, "items": [{"item_code": ITEM, "qty": 2}]}
+		with self.assertRaisesRegex(frappe.ValidationError, "waiting for the office"):
+			create_api.create_quotation(values)
+
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Customer", customer, "disabled", 0)
+		frappe.set_user(REP)
+		made = create_api.create_quotation(values)
+		self.assertEqual(frappe.db.get_value("Quotation", made["name"], "party_name"), customer)
 
 	def test_quotation_rejects_a_zero_quantity(self):
 		customer = make_customer("Quote Create Test")
@@ -169,6 +322,11 @@ class TestCreate(FrappeTestCase):
 	def test_expense_needs_an_employee(self):
 		if "hrms" not in frappe.get_installed_apps():
 			self.skipTest("HRMS isn't installed")
+		# ERPNext takes the Employee role away from a user with no Employee record, so the right to
+		# make a claim comes from HR User here
+		frappe.set_user("Administrator")
+		make_user(REP, "HR User")
+		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't linked to an active Employee"):
 			create_api.create_expense(
 				{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}

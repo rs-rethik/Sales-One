@@ -2,12 +2,14 @@ import { reactive } from "vue";
 import { boot } from "@/boot";
 import { get } from "@/utils/api";
 
-// App-wide UI state: the ＋ sheet, search, and the menu badges.
+// App-wide UI state: the ＋ sheet, search, the phone's menu, and the menu badges.
 export const ui = reactive({
 	newOpen: false,
 	// the record the ＋ sheet was opened from ({ doctype, name, title }), passed on to the form
 	newContext: null,
 	searchOpen: false,
+	// the phone's menu drawer (NavDrawer)
+	menuOpen: false,
 	// where the opening animation for Pranera Connect starts ({ x, y }), while it plays
 	connecting: null,
 	counts: { deals: 0, leads: 0, unread: 0 },

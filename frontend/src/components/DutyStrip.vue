@@ -2,7 +2,7 @@
 	<!-- on duty -->
 	<section
 		v-if="attendance.state === 'on_duty'"
-		class="flex items-center gap-3 rounded-2xl border border-outline-gray-1 bg-surface-base py-2.5 pl-3.5 pr-2"
+		class="flex items-center gap-3 rounded-card border border-outline-gray-1 bg-surface-base py-2.5 pl-3.5 pr-2"
 	>
 		<span class="relative flex size-2.5 shrink-0">
 			<span
@@ -16,7 +16,7 @@
 			</p>
 			<p class="truncate text-sm text-ink-gray-6">{{ details }}</p>
 		</div>
-		<Button variant="subtle" size="md" @click="endOpen = true">
+		<Button variant="subtle" size="md" class="tap" @click="endOpen = true">
 			<template #prefix><LucideLogOut class="size-4" /></template>
 			End day
 		</Button>
@@ -26,7 +26,7 @@
 	<!-- day ended -->
 	<section
 		v-else
-		class="flex items-center gap-3 rounded-2xl border border-outline-gray-1 bg-surface-base px-3.5 py-2.5"
+		class="flex items-center gap-3 rounded-card border border-outline-gray-1 bg-surface-base px-3.5 py-2.5"
 	>
 		<LucideMoon class="size-4 shrink-0 text-ink-gray-6" />
 		<p class="text-sm text-ink-gray-8">

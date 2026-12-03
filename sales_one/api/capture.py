@@ -2,8 +2,12 @@
 sales_one/card_reader.py."""
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
 from sales_one import attendance, capture, card_reader
+
+# looking a number up tells whether someone has it: enough for typing, too few for trying numbers
+LOOKUPS_A_MINUTE = 40
 
 
 @frappe.whitelist(methods=["GET"])
@@ -14,9 +18,10 @@ def get_places() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
 def lookup(mobile: str) -> dict:
 	_require_capture_rights()
-	return capture.match(mobile)
+	return capture.shown(capture.match(mobile))
 
 
 @frappe.whitelist(methods=["POST"])

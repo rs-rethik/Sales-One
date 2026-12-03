@@ -30,9 +30,9 @@
 					placeholder="Type, or hold the mic on your keyboard to speak"
 				/>
 			</FormField>
-			<FormField label="Shop, sample or cheque" hint="Photos are added when saving arrives.">
+			<FormField label="Shop, sample or cheque">
 				<div
-					class="grid h-20 place-items-center rounded-xl border border-dashed border-outline-gray-3 text-ink-gray-5"
+					class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
 				>
 					<LucideCamera class="size-6" />
 				</div>
@@ -54,7 +54,7 @@
 		</PageBody>
 		<FormFooter
 			label="Check in"
-			note="Checking in and out of a visit comes in the next step."
+			note="Visit check-in isn't switched on yet, so this can't be saved. Use Capture for now."
 		/>
 	</div>
 </template>

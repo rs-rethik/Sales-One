@@ -78,18 +78,31 @@ class TestLayoutScreens(FrappeTestCase):
 			[r.title for c in pipeline_api.get_deals("won")["columns"] for r in c["rows"]], ["Won Test"]
 		)
 
+		# a manager's Pipeline opens on their own deals too; everyone's are in the "All" list
 		frappe.set_user(MANAGER)
-		titles = {r.title for c in pipeline_api.get_deals()["columns"] for r in c["rows"]}
+		self.assertEqual([c["rows"] for c in pipeline_api.get_deals()["columns"] if c["rows"]], [])
+		titles = {r.title for c in pipeline_api.get_deals(reach="team")["columns"] for r in c["rows"]}
 		self.assertTrue({"Velan Fabrics Test", "KPR Knits Test"} <= titles)
+		frappe.set_user(REP)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.get_deals(reach="unassigned")
 
-	def test_leads_are_grouped_by_status_and_searchable(self):
+	def test_leads_are_columns_per_status_and_searchable(self):
 		make_lead(REP, "Karthik Test")
 		make_lead(REP, "Ravi Test", status="Contacted")
 		frappe.set_user(REP)
 		leads = pipeline_api.get_leads()
-		self.assertEqual({g["stage"] for g in leads["groups"]}, {"New", "Contacted"})
+		# every open status is a column (a lead can be dragged into an empty one); these two have leads
+		self.assertEqual({c["stage"] for c in leads["columns"] if c["rows"]}, {"New", "Contacted"})
+		self.assertTrue(all(c["type"] in ("Open", "Ongoing", "On Hold") for c in leads["columns"]))
 		found = pipeline_api.get_leads(text="karthik")
-		self.assertEqual([r.title for g in found["groups"] for r in g["rows"]], ["Karthik Test"])
+		self.assertEqual([r.title for c in found["columns"] for r in c["rows"]], ["Karthik Test"])
+
+	def test_a_lead_moves_to_another_status(self):
+		lead = make_lead(REP, "Moving Lead Test")
+		frappe.set_user(REP)
+		pipeline_api.move_stage("CRM Lead", lead, "Contacted")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead, "status"), "Contacted")
 
 	def test_record_has_next_step_and_timeline(self):
 		deal = make_deal(REP, "Velan Fabrics Test")
@@ -106,6 +119,41 @@ class TestLayoutScreens(FrappeTestCase):
 		frappe.set_user(REP)
 		with self.assertRaises(frappe.PermissionError):
 			pipeline_api.get_record("CRM Deal", theirs)
+
+	def test_lead_moves_and_a_lost_status_needs_a_reason(self):
+		lead = make_lead(REP, "Stage Test")
+		lost = frappe.get_all("CRM Lead Status", filters={"type": "Lost"}, pluck="name", limit=1)[0]
+		if not frappe.db.exists("CRM Lost Reason", "Other"):
+			frappe.get_doc({"doctype": "CRM Lost Reason", "lost_reason": "Other"}).insert()
+		frappe.set_user(REP)
+		pipeline_api.move_stage("CRM Lead", lead, "Contacted")
+		self.assertEqual(frappe.db.get_value("CRM Lead", lead, "status"), "Contacted")
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick why it was lost"):
+			pipeline_api.move_stage("CRM Lead", lead, lost)
+		with self.assertRaisesRegex(frappe.ValidationError, "reason is Other"):
+			pipeline_api.move_stage("CRM Lead", lead, lost, lost_reason="Other")
+		pipeline_api.move_stage("CRM Lead", lead, lost, lost_reason="Other", lost_notes="Bought elsewhere")
+		self.assertEqual(
+			frappe.db.get_value("CRM Lead", lead, ["status", "lost_reason", "lost_notes"]),
+			(lost, "Other", "Bought elsewhere"),
+		)
+
+	def test_reps_cannot_move_someone_elses_lead(self):
+		theirs = make_lead(OTHER_REP, "Theirs Test")
+		frappe.set_user(REP)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.move_stage("CRM Lead", theirs, "Contacted")
+
+	def test_converting_a_lead_makes_one_deal(self):
+		lead = make_lead(REP, "Convert Test")
+		frappe.db.set_value("CRM Lead", lead, "organization", "Convert Knits Test")
+		frappe.set_user(REP)
+		deal = pipeline_api.convert_lead(lead)["name"]
+		self.assertEqual(
+			frappe.db.get_value("CRM Deal", deal, ["lead", "organization"]), (lead, "Convert Knits Test")
+		)
+		self.assertEqual(pipeline_api.convert_lead(lead)["name"], deal)
+		self.assertEqual(pipeline_api.get_record("CRM Lead", lead)["deal"], deal)
 
 	def test_new_lead_number_finds_existing_records(self):
 		lead = make_lead(REP, "Karthik Test")
@@ -159,11 +207,10 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertEqual(me["attendance"]["state"], "on_duty")
 		self.assertEqual(me["today"]["visits"], 0)
 
-	def test_team_is_for_managers_and_shows_status(self):
+	def test_team_shows_status_and_a_rep_sees_only_themselves(self):
 		make_task(REP, "Late task", add_days(nowdate(), -3))
 		frappe.set_user(REP)
-		with self.assertRaises(frappe.PermissionError):
-			me_api.get_team()
+		self.assertEqual([r["user"] for r in me_api.get_team()["rows"]], [REP])
 		frappe.set_user(MANAGER)
 		rows = {r["user"]: r for r in me_api.get_team("today")["rows"]}
 		self.assertEqual(
@@ -184,3 +231,18 @@ class TestLayoutScreens(FrappeTestCase):
 				self.assertRaisesRegex(frappe.ValidationError, "Start your day first"),
 			):
 				call()
+
+	def test_screens_close_when_the_day_ends_and_reopen_on_a_new_start(self):
+		here = {"latitude": 11.1, "longitude": 77.3}
+		frappe.set_user(REP)
+		attendance_api.check_out(location=here, client_id="end-closes")
+		for call in (pipeline_api.get_deals, me_api.get_me, lambda: attendance_api.set_status("Field")):
+			with (
+				self.subTest(call=call),
+				self.assertRaisesRegex(frappe.ValidationError, "ended|Start your day"),
+			):
+				call()
+		# ended by mistake: starting again opens the app
+		attendance_api.check_in(location=here, client_id="start-again")
+		self.assertEqual(attendance_api.get_status()["state"], "on_duty")
+		self.assertEqual(me_api.get_me()["attendance"]["state"], "on_duty")

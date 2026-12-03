@@ -1,10 +1,10 @@
 <template>
 	<PageBody back="Pipeline" :back-to="{ name: 'Pipeline' }">
 		<div v-if="loading && !record" class="flex flex-col gap-3" aria-busy="true">
-			<div class="h-16 animate-pulse rounded-2xl bg-surface-gray-2" />
-			<div class="h-12 animate-pulse rounded-2xl bg-surface-gray-2" />
-			<div class="h-28 animate-pulse rounded-2xl bg-surface-gray-2" />
-			<div class="h-48 animate-pulse rounded-2xl bg-surface-gray-2" />
+			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />
+			<div class="h-12 animate-pulse rounded-card bg-surface-gray-2" />
+			<div class="h-28 animate-pulse rounded-card bg-surface-gray-2" />
+			<div class="h-48 animate-pulse rounded-card bg-surface-gray-2" />
 		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
@@ -16,22 +16,62 @@
 				<InitialsAvatar :name="record.title" />
 				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 					<h1
-						class="text-[22px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+						class="text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
 					>
 						{{ record.title }}
 					</h1>
 					<p class="truncate text-base text-ink-gray-6">{{ headline }}</p>
+					<!-- the status and the people, each opening its own sheet -->
+					<div class="flex flex-wrap items-center gap-2 pt-2">
+						<component
+							:is="record.can_edit ? 'button' : 'span'"
+							:type="record.can_edit ? 'button' : undefined"
+							class="chip"
+							:class="[stageTone, record.can_edit && 'chip-action']"
+							:aria-label="
+								record.can_edit
+									? `Status: ${record.status}. Change status`
+									: `Status: ${record.status}`
+							"
+							@click="record.can_edit && (moving = true)"
+						>
+							<span class="size-2 shrink-0 rounded-full" :class="stageDot" />
+							{{ record.status }}
+							<LucideChevronDown v-if="record.can_edit" class="size-4 opacity-70" />
+						</component>
+						<component
+							:is="record.can_reassign ? 'button' : 'span'"
+							:type="record.can_reassign ? 'button' : undefined"
+							class="chip bg-surface-gray-2 text-ink-gray-8"
+							:class="record.can_reassign && 'chip-action'"
+							:aria-label="
+								record.can_reassign
+									? `${peopleLabel}. Change who works on it`
+									: peopleLabel
+							"
+							@click="record.can_reassign && (assigning = true)"
+						>
+							<InitialsAvatar
+								v-if="record.people.length"
+								:name="(owner || record.people[0]).full_name"
+								size="xs"
+							/>
+							<LucideUserRound v-else class="size-4" />
+							{{ peopleText }}
+							<LucideChevronDown
+								v-if="record.can_reassign"
+								class="size-4 opacity-70"
+							/>
+						</component>
+					</div>
 				</div>
-				<span
-					class="mt-1 shrink-0 rounded-full px-2.5 py-1 text-sm font-medium"
-					:class="stageTone"
-				>
-					{{ record.status }}
-				</span>
 			</header>
 
 			<!-- one row of actions: the teal one is the next thing to do -->
-			<div class="grid grid-cols-4 gap-2">
+			<div
+				class="grid gap-2"
+				:class="doctype === 'CRM Deal' ? 'grid-cols-5' : 'grid-cols-4'"
+			>
 				<a
 					v-if="record.mobile_no"
 					:href="`tel:${record.mobile_no}`"
@@ -53,20 +93,48 @@
 				>
 					<LucideMessageCircle class="size-5" /> Chat
 				</a>
-				<span v-else class="action action-off" title="No WhatsApp chat linked"
+				<span
+					v-else
+					class="action action-off"
+					aria-disabled="true"
+					title="No WhatsApp chat linked"
 					><LucideMessageCircle class="size-5" /> Chat</span
 				>
 				<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
 					<LucideMapPin class="size-5" /> Visit
 				</router-link>
+				<span
+					v-if="record.customer_disabled"
+					class="action action-off"
+					title="The customer is waiting for the office to enable it"
+					><LucideFileText class="size-5" /> Quote</span
+				>
 				<router-link
-					:to="{ name: 'NewQuotation', query: context }"
+					v-else
+					:to="sellTo('quote')"
 					class="action"
 					:class="primary === 'quote' && 'action-primary'"
 				>
-					<LucideFileText class="size-5" />
-					{{ record.status === "Won" ? "Order" : "Quote" }}
+					<LucideFileText class="size-5" /> Quote
 				</router-link>
+				<template
+					v-if="doctype === 'CRM Deal' && boot.can_create?.['Sales Order'] !== false"
+				>
+					<span
+						v-if="record.customer_disabled"
+						class="action action-off"
+						title="The customer is waiting for the office to enable it"
+						><LucideShoppingCart class="size-5" /> Order</span
+					>
+					<router-link
+						v-else
+						:to="sellTo('order')"
+						class="action"
+						:class="primary === 'order' && 'action-primary'"
+					>
+						<LucideShoppingCart class="size-5" /> Order
+					</router-link>
+				</template>
 			</div>
 
 			<!-- next step, like Pranera Connect's CRM panel -->
@@ -77,19 +145,14 @@
 							· {{ dueText(record.next_task.due_date).toLowerCase() }}</template
 						>
 					</h2>
-					<button
-						type="button"
-						class="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2"
-						@click="
-							openNew({
-								doctype: record.doctype,
-								name: record.name,
-								title: record.title,
-							})
-						"
+					<!-- straight to a follow-up for this record: the ＋ sheet's other forms don't belong here -->
+					<router-link
+						:to="{ name: 'NewFollowUp', query: context }"
+						class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						aria-label="Add a follow-up"
 					>
 						<LucidePlus class="size-4" /> Add
-					</button>
+					</router-link>
 				</div>
 				<template v-if="record.next_task">
 					<p class="text-base text-ink-gray-9">{{ record.next_task.title }}</p>
@@ -121,23 +184,103 @@
 				</p>
 			</section>
 
-			<!-- where it is in the pipeline -->
-			<ol class="-mx-4 flex gap-1.5 overflow-x-auto px-4" :aria-label="`${kind} stages`">
-				<li
-					v-for="stage in openStages"
-					:key="stage.name"
-					class="shrink-0 rounded-full px-3 py-1 text-sm"
-					:class="
-						stage.name === record.status
-							? 'bg-surface-gray-10 font-medium text-ink-base'
-							: passed(stage)
-							? 'bg-surface-green-2 text-ink-green-8'
-							: 'bg-surface-gray-2 text-ink-gray-6'
-					"
+			<p
+				v-if="record.customer_disabled"
+				role="status"
+				class="flex items-start gap-3 rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
+			>
+				<LucideClock class="mt-0.5 size-5 shrink-0" />
+				<span
+					>The customer {{ record.customer }} is waiting for the office to check and
+					enable it in ERPNext. Quotes and orders open after that.</span
 				>
-					{{ stage.name }}
-				</li>
-			</ol>
+			</p>
+
+			<!-- a lead made into a deal: the deal is where the work goes on -->
+			<router-link
+				v-if="record.deal"
+				:to="{ name: 'Deal', params: { name: record.deal } }"
+				class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-ink-green-8 hover:opacity-90"
+			>
+				<LucideHandshake class="size-5 shrink-0" />
+				<span class="flex-1 text-base">Converted to deal {{ record.deal }}</span>
+				<LucideChevronRight class="size-4 shrink-0" />
+			</router-link>
+			<div
+				v-else-if="canConvert && stageType === 'Won'"
+				class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-brand-ink"
+			>
+				<span class="flex-1 text-base">
+					{{ record.status }}. Make it a deal to quote and follow the order.
+				</span>
+				<Button
+					variant="solid"
+					class="shrink-0"
+					:loading="converting"
+					@click="convertLead"
+				>
+					Convert to deal
+				</Button>
+			</div>
+
+			<!-- where it is in the pipeline; the status chip at the top changes it -->
+			<div class="panel flex items-center py-1.5 pl-1.5 pr-2">
+				<!-- a track, not tabs: done stages are ticked, the current one is filled -->
+				<ol
+					class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+					:aria-label="`${kind} stages`"
+				>
+					<li
+						v-for="(stage, index) in openStages"
+						:key="stage.name"
+						class="flex shrink-0 items-center gap-1 text-sm"
+						:aria-current="stage.name === record.status ? 'step' : undefined"
+					>
+						<LucideChevronRight
+							v-if="index"
+							class="size-3.5 shrink-0 text-ink-gray-4"
+							aria-hidden="true"
+						/>
+						<span
+							class="flex items-center gap-1 rounded-full px-2.5 py-1"
+							:class="
+								stage.name === record.status
+									? 'bg-brand-soft font-medium text-brand-ink'
+									: passed(stage)
+									? 'text-success'
+									: 'text-ink-gray-5'
+							"
+						>
+							<LucideCheck
+								v-if="stage.name !== record.status && passed(stage)"
+								class="size-3.5 shrink-0"
+								aria-hidden="true"
+							/>
+							{{ stage.name }}
+						</span>
+					</li>
+				</ol>
+			</div>
+			<StageSheet
+				v-if="record.can_edit"
+				v-model="moving"
+				:doctype="doctype"
+				:name="props.name"
+				:status="record.status"
+				:stages="record.stages"
+				:reasons="record.lost_reasons"
+				:can-convert="canConvert && stageType !== 'Lost'"
+				@moved="load"
+				@convert="convertLead"
+			/>
+			<PeopleSheet
+				v-if="record.can_reassign"
+				v-model="assigning"
+				:doctype="doctype"
+				:name="props.name"
+				:people="record.people"
+				@saved="load"
+			/>
 
 			<PillTabs v-model="tab" :tabs="tabs" />
 
@@ -154,30 +297,83 @@
 				</dl>
 			</section>
 
-			<section v-else-if="tab === 'quotes'" class="panel flex flex-col">
-				<p v-if="!record.quotes.length" class="px-4 py-4 text-base text-ink-gray-6">
-					No quotations for {{ record.organization || "this customer" }} yet.
+			<section v-else-if="tab === 'products'" class="panel flex flex-col">
+				<p v-if="!record.products.length" class="px-4 py-4 text-base text-ink-gray-6">
+					No products yet.
 				</p>
 				<div
-					v-for="quote in record.quotes"
-					:key="quote.name"
+					v-for="(product, index) in record.products"
+					:key="index"
 					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 				>
-					<LucideFileText class="size-5 shrink-0 text-ink-gray-5" />
+					<LucidePackage class="size-5 shrink-0 text-ink-gray-5" />
+					<div class="flex min-w-0 flex-1 flex-col">
+						<span class="truncate text-base text-ink-gray-9">{{
+							product.product_name
+						}}</span>
+						<span class="truncate text-sm text-ink-gray-6">{{
+							product.qty ? `Qty ${product.qty}` : "Quantity not known"
+						}}</span>
+					</div>
+					<span
+						class="w-24 shrink-0 text-right text-base tabular-nums text-ink-gray-9"
+						>{{ product.amount ? money(product.amount, record.currency) : "—" }}</span
+					>
+				</div>
+				<div
+					v-if="record.products_total"
+					class="flex items-center gap-3 border-t border-outline-gray-2 px-4 py-3"
+				>
+					<span class="flex-1 text-base font-medium text-ink-gray-8">Total</span>
+					<span
+						class="w-24 shrink-0 text-right text-base font-semibold tabular-nums text-ink-gray-9"
+						>{{ money(record.products_total, record.currency) }}</span
+					>
+				</div>
+			</section>
+
+			<section v-else-if="tab === 'quotes'" class="panel flex flex-col">
+				<p v-if="!record.quotes.length" class="px-4 py-4 text-base text-ink-gray-6">
+					{{
+						record.customer || doctype !== "CRM Deal"
+							? `No quotations or orders for ${
+									record.organization || "this customer"
+							  } yet.`
+							: "No ERPNext customer yet: Quote or Order sets it up first."
+					}}
+				</p>
+				<router-link
+					v-for="quote in record.quotes"
+					:key="quote.name"
+					:to="{
+						name: quote.doctype === 'Sales Order' ? 'Order' : 'Quotation',
+						params: { name: quote.name },
+					}"
+					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+				>
+					<LucideShoppingCart
+						v-if="quote.doctype === 'Sales Order'"
+						class="size-5 shrink-0 text-ink-gray-5"
+					/>
+					<LucideFileText v-else class="size-5 shrink-0 text-ink-gray-5" />
 					<div class="flex min-w-0 flex-1 flex-col">
 						<span class="truncate text-base text-ink-gray-9">{{ quote.name }}</span>
 						<span class="truncate text-sm text-ink-gray-6">
+							{{ quote.doctype === "Sales Order" ? "Order" : "Quote" }} ·
 							{{ docState(quote)
 							}}<template v-if="quote.valid_till">
 								· valid till
 								{{ dayjs(quote.valid_till).format("D MMM") }}</template
+							><template v-if="quote.delivery_date">
+								· deliver by
+								{{ dayjs(quote.delivery_date).format("D MMM") }}</template
 							>
 						</span>
 					</div>
 					<span class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9">{{
 						money(quote.grand_total, quote.currency)
 					}}</span>
-				</div>
+				</router-link>
 			</section>
 
 			<section v-else class="panel flex flex-col">
@@ -190,7 +386,7 @@
 					:href="file.file_url"
 					target="_blank"
 					rel="noopener"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1"
+					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 				>
 					<LucidePaperclip class="size-5 shrink-0 text-ink-gray-5" />
 					<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
@@ -206,24 +402,28 @@
 </template>
 
 <script setup>
-import { Button, toast } from "frappe-ui";
+import { Button } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
+import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
+import StageSheet from "@/components/StageSheet.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
+import { markRead, notes } from "@/notifications";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, money } from "@/utils/format";
-import { openNew } from "@/ui";
 import { openConnect } from "@/utils/connect";
 
 const props = defineProps({ name: { type: String, required: true } });
 const route = useRoute();
+const router = useRouter();
 const doctype = route.meta.doctype;
 const kind = doctype === "CRM Deal" ? "Deal" : "Lead";
 
@@ -232,9 +432,27 @@ const loading = ref(false);
 const error = ref("");
 const busy = ref("");
 const tab = ref("activity");
+const moving = ref(false);
+const assigning = ref(false);
+const converting = ref(false);
 
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
-const primary = computed(() => (doctype === "CRM Deal" ? "quote" : "call"));
+const primary = computed(() => {
+	if (doctype !== "CRM Deal") return "call";
+	return stageType.value === "Won" ? "order" : "quote";
+});
+
+// A quote or order for a deal goes to its ERPNext customer: a deal without one sets it up first.
+function sellTo(kind) {
+	const form = kind === "order" ? "NewOrder" : "NewQuotation";
+	if (doctype === "CRM Deal" && !record.value?.customer && boot.customer_wizard)
+		return {
+			name: "DealCustomer",
+			params: { name: props.name },
+			query: { next: kind, title: record.value?.title },
+		};
+	return { name: form, query: context.value };
+}
 const openStages = computed(() =>
 	(record.value?.stages || []).filter(
 		(s) => !["Won", "Lost"].includes(s.type) || s.name === record.value.status
@@ -243,12 +461,40 @@ const openStages = computed(() =>
 const stageType = computed(
 	() => record.value?.stages.find((s) => s.name === record.value.status)?.type
 );
+// a lead not made into a deal yet, by someone who may edit it and make deals
+const canConvert = computed(
+	() =>
+		doctype === "CRM Lead" &&
+		record.value?.can_edit &&
+		// CRM's own conversion takes it only from the owner or an assignee
+		record.value.is_mine &&
+		!record.value.deal &&
+		boot.can_create?.["CRM Deal"] !== false
+);
 const stageTone = computed(
 	() =>
 		({
 			Won: "bg-surface-green-2 text-ink-green-8",
 			Lost: "bg-surface-red-2 text-ink-red-8",
-		}[stageType.value] || "bg-surface-blue-2 text-ink-blue-8")
+			"On Hold": "bg-surface-amber-2 text-ink-amber-8",
+		}[stageType.value] || "bg-brand-soft text-brand-ink")
+);
+const stageDot = computed(
+	() =>
+		({ Won: "bg-success", Lost: "bg-danger", "On Hold": "bg-warning" }[stageType.value] ||
+		"bg-brand")
+);
+const owner = computed(() => record.value.people.find((p) => p.is_owner));
+const peopleText = computed(() => {
+	const people = record.value.people;
+	if (!people.length) return "Unassigned";
+	const first = (owner.value || people[0]).full_name;
+	return people.length > 1 ? `${first} +${people.length - 1}` : first;
+});
+const peopleLabel = computed(() =>
+	record.value.people.length
+		? `Works on it: ${record.value.people.map((p) => p.full_name).join(", ")}`
+		: "Nobody works on it yet"
 );
 
 const headline = computed(() => {
@@ -258,6 +504,8 @@ const headline = computed(() => {
 			r.deal_value && money(r.deal_value, r.currency),
 			r.lead_name !== r.title && r.lead_name,
 			doctype === "CRM Lead" && r.organization !== r.title && r.organization,
+			// someone else's record, reached through my region or team: the people chip says whose
+			!r.is_mine && r.territory,
 		]
 			.filter(Boolean)
 			.join(" · ") || kind
@@ -267,7 +515,12 @@ const headline = computed(() => {
 const tabs = computed(() => [
 	{ value: "activity", label: "Activity" },
 	{ value: "details", label: "Details" },
-	{ value: "quotes", label: "Quotes", count: record.value?.quotes.length || undefined },
+	{ value: "products", label: "Products", count: record.value?.products.length || undefined },
+	{
+		value: "quotes",
+		label: doctype === "CRM Deal" ? "Quotes & orders" : "Quotes",
+		count: record.value?.quotes.length || undefined,
+	},
 	{ value: "files", label: "Files", count: record.value?.files.length || undefined },
 ]);
 
@@ -288,7 +541,10 @@ const details = computed(() => {
 			label: "Closing",
 			value: r.expected_closure_date && dayjs(r.expected_closure_date).format("D MMM YYYY"),
 		},
-		{ label: "Lost because", value: r.lost_reason },
+		{
+			label: "Lost because",
+			value: [r.lost_reason, r.lost_notes].filter(Boolean).join(": "),
+		},
 		{ label: "Created", value: dayjs(r.creation).format("D MMM YYYY") },
 	].filter((item) => item.value);
 });
@@ -306,6 +562,7 @@ async function load() {
 			doctype,
 			name: props.name,
 		});
+		if (notes.unread) markRead({ doctype, record: props.name });
 	} catch (e) {
 		error.value = errorText(
 			e,
@@ -334,17 +591,65 @@ async function changeTask(method, values, which) {
 	}
 }
 
+function openDeal(deal) {
+	router.push({ name: "Deal", params: { name: deal } });
+}
+
+async function convertLead() {
+	// the customer wizard asks for the ERPNext customer's details and makes it with the deal
+	if (boot.customer_wizard)
+		return router.push({ name: "ConvertLead", params: { name: props.name } });
+	converting.value = true;
+	try {
+		const deal = await post("sales_one.api.pipeline.convert_lead", { name: props.name });
+		toast.success(`Converted to ${deal.name}`);
+		openDeal(deal.name);
+	} catch (e) {
+		toast.error(errorText(e, "The lead couldn't be converted. Try again."));
+	} finally {
+		converting.value = false;
+	}
+}
+
 load();
 </script>
 
 <style scoped>
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 2rem;
+	border-radius: 9999px;
+	padding: 0.25rem 0.75rem 0.25rem 0.625rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.chip-action {
+	transition: filter var(--duration-fast) var(--ease-standard),
+		transform var(--duration-fast) var(--ease-standard);
+}
+.chip-action:hover {
+	filter: brightness(0.97);
+}
+.chip-action:active {
+	transform: scale(0.97);
+}
+.chip-action:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
 .action {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 0.25rem;
-	border-radius: 0.875rem;
+	border-radius: var(--radius-field);
 	border: 1px solid var(--outline-gray-1);
+	box-shadow: var(--shadow-card);
+	transition: background-color var(--duration-fast) var(--ease-standard),
+		transform var(--duration-fast) var(--ease-standard);
 	background: var(--surface-base);
 	padding: 0.625rem 0.25rem;
 	font-size: 0.875rem;
@@ -354,18 +659,24 @@ load();
 .action:hover {
 	background: var(--surface-gray-1);
 }
+.action:active {
+	transform: scale(0.97);
+}
 .action-primary {
 	border-color: transparent;
 	background: var(--surface-gray-10);
 	color: var(--ink-base);
 }
 .action-primary:hover {
-	background: var(--surface-gray-10);
-	opacity: 0.92;
+	background: var(--surface-gray-9);
 }
 .action-off {
 	color: var(--ink-gray-4);
 	cursor: not-allowed;
+	box-shadow: none;
+}
+.action-off:active {
+	transform: none;
 }
 .action-off:hover {
 	background: var(--surface-base);

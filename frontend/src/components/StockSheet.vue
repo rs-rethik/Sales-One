@@ -5,8 +5,8 @@
 				<div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
 					<div class="h-6 w-2/3 animate-pulse rounded bg-surface-gray-2" />
 					<div class="h-4 w-1/3 animate-pulse rounded bg-surface-gray-2" />
-					<div class="h-20 animate-pulse rounded-xl bg-surface-gray-2" />
-					<div class="h-28 animate-pulse rounded-xl bg-surface-gray-2" />
+					<div class="h-20 animate-pulse rounded-field bg-surface-gray-2" />
+					<div class="h-28 animate-pulse rounded-field bg-surface-gray-2" />
 				</div>
 				<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
 				<template v-else-if="item">
@@ -31,7 +31,7 @@
 					</header>
 
 					<div class="grid grid-cols-2 gap-2.5">
-						<div class="rounded-2xl bg-surface-green-1 px-3.5 py-3">
+						<div class="rounded-card bg-surface-green-1 px-3.5 py-3">
 							<p class="text-sm font-medium text-ink-green-8">Available</p>
 							<p
 								class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
@@ -40,7 +40,7 @@
 							</p>
 							<p class="text-sm text-ink-gray-6">{{ item.stock_uom }}</p>
 						</div>
-						<div class="rounded-2xl bg-surface-gray-2 px-3.5 py-3">
+						<div class="rounded-card bg-surface-gray-2 px-3.5 py-3">
 							<p class="text-sm font-medium text-ink-gray-7">In stock</p>
 							<p
 								class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
@@ -67,14 +67,15 @@
 							<li
 								v-for="row in item.warehouses"
 								:key="row.warehouse"
-								class="rounded-xl bg-surface-gray-2"
+								class="rounded-field bg-surface-gray-2"
 							>
 								<component
 									:is="item.has_batch_no ? 'button' : 'div'"
 									:type="item.has_batch_no ? 'button' : undefined"
 									class="flex w-full items-center gap-3 px-3 py-2.5 text-left"
 									:class="
-										item.has_batch_no && 'rounded-xl hover:bg-surface-gray-3'
+										item.has_batch_no &&
+										'rounded-field hover:bg-surface-gray-3'
 									"
 									:aria-expanded="
 										item.has_batch_no ? expanded === row.warehouse : undefined

@@ -4,14 +4,14 @@
 			<p
 				v-if="problem"
 				role="alert"
-				class="rounded-xl bg-surface-amber-1 px-3 py-2.5 text-sm text-ink-amber-8"
+				class="rounded-field bg-surface-amber-1 px-3 py-2.5 text-sm text-ink-amber-8"
 			>
 				{{ problem }}
 			</p>
-			<div v-else class="relative overflow-hidden rounded-2xl bg-black">
+			<div v-else class="relative overflow-hidden rounded-card bg-black">
 				<video ref="video" class="aspect-[4/3] w-full object-cover" playsinline muted />
 				<span
-					class="pointer-events-none absolute inset-x-10 top-1/2 h-0.5 -translate-y-1/2 bg-[#4ade80] shadow-[0_0_12px_#4ade80]"
+					class="pointer-events-none absolute inset-x-10 top-1/2 h-0.5 -translate-y-1/2 bg-surface-green-5 shadow-[0_0_12px_var(--surface-green-5)]"
 				/>
 			</div>
 			<p class="text-sm text-ink-gray-6">

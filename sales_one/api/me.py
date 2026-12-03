@@ -13,8 +13,9 @@ def get_me() -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_team(period: str = "month") -> dict:
+	"""The people the user may see (team.members): everyone for a manager, their team for a regional
+	manager, only themselves for a sales person."""
 	attendance.require_started_day()
-	team.require_manager()
 	if period not in team.PERIODS:
 		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(team.PERIODS), period))
-	return team.overview(period)
+	return team.overview(frappe.session.user, period)

@@ -8,6 +8,7 @@ from frappe.utils import add_days, nowdate
 from sales_one import card_reader
 from sales_one.api import capture as api
 from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
+from sales_one.tests.test_scope import make_sales_person
 from sales_one.tests.test_stock import make_stock_item
 from sales_one.tests.test_today import make_deal, make_lead, start_day
 
@@ -61,6 +62,8 @@ class TestCapture(FrappeTestCase):
 		return api.save_capture(form(**overrides), client_id)
 
 	def test_new_number_becomes_a_lead_with_products_and_tasks(self):
+		# a Sales Person gets the lead they make (places.py); anyone else gives it by territory
+		make_sales_person("SO Capture Rep", REP)
 		result = self.save(items=[{"item_code": self.item, "colour": "Navy", "qty": 500, "want": "Price"}])
 
 		lead = frappe.get_doc("CRM Lead", result["record"]["name"])
@@ -135,7 +138,9 @@ class TestCapture(FrappeTestCase):
 		self.assertEqual(first["capture"], second["capture"])
 		self.assertEqual(frappe.db.count("CRM Lead", {"mobile_no": MOBILE}), 1)
 
-	def test_capture_needs_crm_rights_and_the_check_in(self):
+	def test_capture_needs_the_role_and_the_check_in(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", NO_CRM).remove_roles("Sales One User")
 		frappe.set_user(NO_CRM)
 		with self.assertRaises(frappe.PermissionError):
 			api.save_capture(form(), "cap-nocrm")
@@ -143,12 +148,20 @@ class TestCapture(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
 			api.save_capture(form(), "cap-late")
 
-	def test_lookup_names_the_open_lead(self):
-		lead = make_lead(OTHER_REP, "Karthik Test")
-		frappe.db.set_value("CRM Lead", lead, "mobile_no", "98430 55501")
+	def test_lookup_names_my_lead_and_only_says_who_has_someone_elses(self):
+		theirs = make_lead(OTHER_REP, "Karthik Test")
+		frappe.db.set_value("CRM Lead", theirs, "mobile_no", "98430 55501")
+		mine = make_lead(REP, "Mani Test")
+		frappe.db.set_value("CRM Lead", mine, "mobile_no", "98430 55502")
 		frappe.set_user(REP)
+		found = api.lookup("9843055502")
+		self.assertEqual((found["kind"], found["name"]), ("lead", mine))
+		# a lead outside my scope: that it exists and who has it, never its name, title or status
 		found = api.lookup("9843055501")
-		self.assertEqual((found["kind"], found["name"]), ("lead", lead))
+		self.assertEqual((found["kind"], found["restricted"]), ("lead", True))
+		self.assertTrue(found["owner_name"])
+		for hidden in ("name", "title", "status", "organization"):
+			self.assertNotIn(hidden, found)
 		self.assertEqual(api.lookup("12345")["kind"], "new")
 
 

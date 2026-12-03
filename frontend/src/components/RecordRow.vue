@@ -1,7 +1,7 @@
 <template>
 	<button
 		type="button"
-		class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left transition-colors first-of-type:border-t-0 hover:bg-surface-gray-1"
+		class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left transition-colors first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 		@click="emit('open')"
 	>
 		<InitialsAvatar :name="row.title" />

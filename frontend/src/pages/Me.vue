@@ -1,49 +1,39 @@
 <template>
-	<PageBody>
-		<header class="flex items-center gap-3">
-			<Avatar :label="boot.full_name" :image="boot.user_image" size="3xl" />
-			<div class="flex min-w-0 flex-1 flex-col">
-				<h1
-					class="truncate text-[22px] font-semibold leading-tight tracking-tight text-ink-gray-9"
-				>
-					{{ boot.full_name }}
-				</h1>
-				<p class="truncate text-base text-ink-gray-6">
-					{{ data?.designation || (boot.is_manager ? "Sales manager" : "Sales") }}
-				</p>
+	<PageBody hero>
+		<template #hero>
+			<header class="flex items-center gap-3.5">
+				<span class="rounded-full ring-2 ring-[color:var(--outline-gray-3)]">
+					<Avatar :label="boot.full_name" :image="boot.user_image" size="3xl" />
+				</span>
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+					<h1
+						class="truncate text-[1.625rem] font-bold leading-tight tracking-tight text-ink-gray-9"
+					>
+						{{ boot.full_name }}
+					</h1>
+					<p class="truncate text-base text-ink-gray-6">
+						{{ data?.designation || (boot.is_manager ? "Sales manager" : "Sales") }}
+					</p>
+				</div>
+			</header>
+			<StatTiles v-if="data" :tiles="tiles" :columns="3" :interactive="false" />
+			<div v-else-if="loading" class="grid grid-cols-3 gap-2" aria-busy="true">
+				<div
+					v-for="n in 3"
+					:key="n"
+					class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
+				/>
 			</div>
-		</header>
+		</template>
 
 		<DutyStrip :now="now" />
 
-		<div v-if="loading && !data" class="grid grid-cols-3 gap-2.5" aria-busy="true">
-			<div
-				v-for="n in 3"
-				:key="n"
-				class="h-20 animate-pulse rounded-2xl bg-surface-gray-2"
-			/>
-		</div>
-		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
+		<div v-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
 		</div>
 
 		<template v-else-if="data">
-			<div class="grid grid-cols-3 gap-2.5">
-				<div
-					v-for="tile in tiles"
-					:key="tile.label"
-					class="rounded-2xl border border-outline-gray-1 bg-surface-base px-3 py-3"
-				>
-					<p
-						class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
-					>
-						{{ tile.value }}
-					</p>
-					<p class="text-sm text-ink-gray-6">{{ tile.label }}</p>
-				</div>
-			</div>
-
 			<!-- HRMS: hidden when HRMS or the user's Employee record is missing -->
 			<template v-if="data.has_hrms">
 				<SectionCard
@@ -53,7 +43,7 @@
 					:subtitle="`This month · ${inr(data.expenses.total)}`"
 				>
 					<template #actions>
-						<Button size="sm" @click="router.push({ name: 'NewExpense' })">
+						<Button size="sm" class="tap" @click="router.push({ name: 'NewExpense' })">
 							<template #prefix><LucidePlus class="size-4" /></template>
 							Add
 						</Button>
@@ -110,36 +100,30 @@
 
 				<p
 					v-if="!data.employee"
-					class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+					class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 				>
 					Expenses and leave show here once HR links your user to your employee record.
 				</p>
 			</template>
 		</template>
 
-		<nav class="panel flex flex-col" aria-label="More">
-			<router-link
-				v-for="link in links"
-				:key="link.label"
-				:to="link.to"
-				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1"
+		<router-link
+			:to="{ name: 'NotificationSettings' }"
+			class="panel flex items-center gap-3 px-4 py-3 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+		>
+			<span
+				class="grid size-9 place-items-center rounded-field bg-surface-gray-2 text-ink-gray-7"
 			>
-				<span
-					class="grid size-9 place-items-center rounded-xl bg-surface-gray-2 text-ink-gray-7"
-				>
-					<LucideBuilding2 v-if="link.icon === 'building'" class="size-5" />
-					<LucidePackage v-else-if="link.icon === 'package'" class="size-5" />
-					<LucideFileText v-else-if="link.icon === 'file'" class="size-5" />
-					<LucideMapPin v-else-if="link.icon === 'map-pin'" class="size-5" />
-					<LucideUsers v-else class="size-5" />
-				</span>
-				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="text-base text-ink-gray-9">{{ link.label }}</span>
-					<span class="truncate text-sm text-ink-gray-6">{{ link.hint }}</span>
-				</span>
-				<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
-			</router-link>
-		</nav>
+				<LucideBell class="size-5" />
+			</span>
+			<span class="flex min-w-0 flex-1 flex-col">
+				<span class="text-base text-ink-gray-9">Notifications</span>
+				<span class="truncate text-sm text-ink-gray-6">{{
+					notes.device === "on" ? "On for this phone" : "Choose what you hear about"
+				}}</span>
+			</span>
+			<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
+		</router-link>
 	</PageBody>
 </template>
 
@@ -151,8 +135,11 @@ import { useRouter } from "vue-router";
 import DutyStrip from "@/components/DutyStrip.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import StatTiles from "@/components/StatTiles.vue";
 import { boot } from "@/boot";
+import { notes } from "@/notifications";
 import { errorText, get } from "@/utils/api";
+import { rupees } from "@/utils/format";
 
 const router = useRouter();
 const now = ref(dayjs());
@@ -169,42 +156,7 @@ const tiles = computed(() => [
 	{ label: "Tasks done", value: data.value.today.tasks_done },
 ]);
 
-const links = computed(() =>
-	[
-		{
-			label: "Customers",
-			hint: "Sales, dues, orders",
-			icon: "building",
-			to: { name: "Customers" },
-		},
-		{
-			label: "Catalogue and stock",
-			hint: "Every item, every warehouse",
-			icon: "package",
-			to: { name: "Stock" },
-		},
-		{
-			label: "Quotes and orders",
-			hint: "What you sent and booked",
-			icon: "file",
-			to: { name: "Quotes" },
-		},
-		{ label: "Visits", hint: "Customer visits", icon: "map-pin", to: { name: "Visits" } },
-		boot.is_manager && {
-			label: "Team",
-			hint: "Your people today",
-			icon: "users",
-			to: { name: "Team" },
-		},
-	].filter(Boolean)
-);
-
-const inrFormat = new Intl.NumberFormat("en-IN", {
-	style: "currency",
-	currency: "INR",
-	maximumFractionDigits: 0,
-});
-const inr = (value) => inrFormat.format(Number(value) || 0);
+const inr = rupees;
 const expenseLabel = (row) =>
 	row.docstatus === 0
 		? "Draft"

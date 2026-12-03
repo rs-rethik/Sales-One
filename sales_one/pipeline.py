@@ -1,14 +1,16 @@
 """The Pipeline screen: the sales person's CRM leads and deals by stage.
 
-Reps see their own records; managers see every record CRM lets them read. Frappe CRM holds the data
-and its permissions apply (every list is read with get_list).
+Each list is read through sales_one/scope.py: a Sales Person's own records, their region's, a
+Regional Manager's team, or everything for a manager. Frappe CRM holds the data.
 """
 
 import frappe
-from frappe.query_builder.functions import Min
+from frappe import _
+from frappe.query_builder import Criterion
+from frappe.query_builder.functions import Count, Min
 from frappe.utils import now_datetime
 
-from sales_one import access
+from sales_one import scope
 from sales_one.activity import DEAL, LEAD, last_activity
 from sales_one.attention import SPEC, no_action_days
 
@@ -25,6 +27,8 @@ DEAL_FIELDS = [
 	"currency",
 	"modified",
 	"deal_owner",
+	"territory",
+	"expected_closure_date",
 ]
 LEAD_FIELDS = [
 	"name",
@@ -35,6 +39,7 @@ LEAD_FIELDS = [
 	"creation",
 	"modified",
 	"lead_owner",
+	"territory",
 ]
 
 
@@ -45,12 +50,16 @@ def stages(doctype: str) -> list[dict]:
 	)
 
 
-def deals(user: str, view: str = "open", text: str | None = None) -> dict:
-	"""Open deals as columns per stage, or the latest won or lost deals as one list."""
+def deals(
+	user: str, view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+) -> dict:
+	"""Open deals as columns per stage, or the latest won or lost deals as one list. ``owner`` narrows
+	the list to one person's deals (Team's "Their deals"), within what the user reaches."""
 	all_stages = stages(DEAL)
 	types = OPEN_TYPES if view == "open" else (view.title(),)
 	wanted = [s for s in all_stages if s.type in types]
-	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open")
+	extra = {"deal_owner": owner} if owner else None
+	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach, extra)
 	_add_follow_up(DEAL, rows)
 	columns = [
 		{
@@ -71,54 +80,81 @@ def deals(user: str, view: str = "open", text: str | None = None) -> dict:
 	}
 
 
-def leads(user: str, text: str | None = None) -> dict:
-	"""Leads not yet converted, grouped by status: open ones first, then on hold."""
+def leads(user: str, text: str | None = None, reach: str = "mine", owner: str | None = None) -> dict:
+	"""Leads not yet converted, as columns per status: open ones first, then on hold. ``owner`` narrows the
+	list to one person's leads, within what the user reaches."""
 	wanted = [s for s in stages(LEAD) if s.type in OPEN_TYPES]
-	rows = _records(LEAD, user, [s.name for s in wanted], LEAD_FIELDS, text, True, {"converted": 0})
+	extra = {"converted": 0, **({"lead_owner": owner} if owner else {})}
+	rows = _records(LEAD, user, [s.name for s in wanted], LEAD_FIELDS, text, True, reach, extra)
 	_add_follow_up(LEAD, rows)
-	groups = [
+	# every open status is a column, empty ones too, so a lead can be dragged into any of them
+	columns = [
 		{"stage": s.name, "type": s.type, "rows": [r for r in rows if r.status == s.name]} for s in wanted
 	]
+	for column in columns:
+		column["count"] = len(column["rows"])
 	return {
-		"groups": [g for g in groups if g["rows"]],
+		"columns": columns,
 		"count": len(rows),
 		"days": no_action_days()[0],
 	}
 
 
 def counts(user: str) -> dict:
-	"""How many open deals and leads the user has, for the menu badges."""
+	"""How many open deals and leads are the user's own, for the menu badges."""
 	result = {}
 	for doctype, key in ((DEAL, "deals"), (LEAD, "leads")):
+		if not frappe.has_permission(doctype, "read"):
+			result[key] = 0
+			continue
 		names = [s.name for s in stages(doctype) if s.type in OPEN_TYPES]
-		filters = {"status": ["in", names or [""]], **_mine(doctype, user), **SPEC[doctype]["filters"]}
-		result[key] = access.count(doctype, filters)
+		table = frappe.qb.DocType(doctype)
+		found = (
+			frappe.qb.from_(table)
+			.select(Count(table.name))
+			.where(scope.condition(doctype, user, mine=True) & table.status.isin(names or [""]))
+		)
+		for field, value in SPEC[doctype]["filters"].items():
+			found = found.where(table[field] == value)
+		result[key] = found.run()[0][0]
 	return result
 
 
-def _records(doctype, user, statuses, fields, text, is_open, extra=None) -> list:
-	filters = {"status": ["in", statuses or [""]], **_mine(doctype, user), **(extra or {})}
-	or_filters = None
+def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra=None) -> list:
+	if reach not in [r["value"] for r in scope.reaches(user)]:
+		frappe.throw(_("That list isn't one of yours. Pick another."), frappe.PermissionError)
+	found, table = scope.query(doctype, fields, user, mine=reach == "mine")
+	found = scope.narrow(found, table, doctype, reach).where(table.status.isin(statuses or [""]))
+	for field, value in (extra or {}).items():
+		found = found.where(table[field] == value)
 	if text and text.strip():
 		pattern = f"%{text.strip()}%"
-		or_filters = {f: ["like", pattern] for f in ("name", *SPEC[doctype]["title"])}
-	rows = frappe.get_list(
-		doctype,
-		filters=filters,
-		or_filters=or_filters,
-		fields=fields,
-		order_by="modified desc",
-		limit_page_length=OPEN_LIMIT if is_open else CLOSED_LIMIT,
+		found = found.where(
+			Criterion.any([table[f].like(pattern) for f in ("name", *SPEC[doctype]["title"])])
+		)
+	rows = (
+		found.orderby(table.modified, order=frappe.qb.desc)
+		.limit(OPEN_LIMIT if is_open else CLOSED_LIMIT)
+		.run(as_dict=True)
 	)
+	owners = _full_names({row.get(scope.OWNER[doctype]) for row in rows})
 	for row in rows:
 		row.doctype = doctype
 		row.title = next((row.get(f) for f in SPEC[doctype]["title"] if row.get(f)), None) or row.name
+		row.owner_name = owners.get(row.get(scope.OWNER[doctype]))
 	return rows
 
 
-def _mine(doctype: str, user: str) -> dict:
-	"""Reps see their own records; managers everything CRM lets them read."""
-	return {} if access.is_manager(user) else {SPEC[doctype]["owner"]: user}
+def _full_names(users: set) -> dict:
+	users.discard(None)
+	users.discard("")
+	if not users:
+		return {}
+	return dict(
+		frappe.get_all(
+			"User", filters={"name": ["in", list(users)]}, fields=["name", "full_name"], as_list=True
+		)
+	)
 
 
 def _add_follow_up(doctype: str, rows: list):

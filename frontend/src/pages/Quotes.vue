@@ -2,42 +2,38 @@
 	<PageBody
 		title="Quotes and orders"
 		:subtitle="boot.is_manager ? 'Everyone in your team' : 'The ones you made'"
+		:create="{ to: { name: 'NewQuotation' }, label: 'New quotation' }"
+		hero
 	>
-		<template #actions>
-			<Button
-				variant="solid"
-				class="shrink-0"
-				@click="router.push({ name: 'NewQuotation' })"
-			>
-				<template #prefix><LucidePlus class="size-4" /></template>
-				Quotation
-			</Button>
+		<template #hero>
+			<PillTabs
+				v-model="kind"
+				:tabs="[
+					{ value: 'quotes', label: 'Quotations' },
+					{ value: 'orders', label: 'Open orders' },
+				]"
+			/>
 		</template>
-		<PillTabs
-			v-model="kind"
-			:tabs="[
-				{ value: 'quotes', label: 'Quotations' },
-				{ value: 'orders', label: 'Open orders' },
-			]"
-		/>
-		<div v-if="loading && !rows" class="panel h-64 animate-pulse" aria-busy="true" />
+		<SkeletonRows v-if="loading && !rows" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
 		</div>
 		<p
 			v-else-if="!rows.length"
-			class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+			class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 		>
 			{{ kind === "quotes" ? "No quotations yet." : "No open orders." }}
 		</p>
 		<section v-else class="panel flex flex-col">
-			<button
+			<router-link
 				v-for="row in rows"
 				:key="row.name"
-				type="button"
-				class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left first:border-t-0 hover:bg-surface-gray-1"
-				@click="openCustomer(row)"
+				:to="{
+					name: kind === 'quotes' ? 'Quotation' : 'Order',
+					params: { name: row.name },
+				}"
+				class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 			>
 				<InitialsAvatar :name="row.customer_name || row.party_name || row.customer" />
 				<span class="flex min-w-0 flex-1 flex-col">
@@ -59,7 +55,7 @@
 						dayjs(row.transaction_date).format("D MMM")
 					}}</span>
 				</span>
-			</button>
+			</router-link>
 		</section>
 	</PageBody>
 </template>
@@ -68,16 +64,15 @@
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { ref, watch } from "vue";
-import { useRouter } from "vue-router";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
+import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { money } from "@/utils/format";
 
-const router = useRouter();
 const kind = ref("quotes");
 const rows = ref(null);
 const loading = ref(false);
@@ -93,12 +88,6 @@ async function load() {
 	} finally {
 		loading.value = false;
 	}
-}
-
-function openCustomer(row) {
-	const customer =
-		row.customer || (row.party_name && row.quotation_to !== "Lead" ? row.party_name : null);
-	if (customer) router.push({ name: "Customer", params: { name: customer } });
 }
 
 watch(kind, () => {

@@ -1,11 +1,13 @@
 """One search for the whole app: leads, deals, customers and items, a few of each.
 
-Each kind is read with get_list, so the caller sees only what they may read; kinds they can't read
-are left out.
+Leads and deals come through sales_one/scope.py (the user's own, their region's, their team's);
+customers and items are read with get_list. Kinds the user can't read are left out.
 """
 
 import frappe
+from frappe.query_builder import Criterion
 
+from sales_one import scope
 from sales_one.customers import gstin_fields
 
 PER_KIND = 5
@@ -52,6 +54,9 @@ def everything(text: str) -> dict:
 		if not frappe.has_permission(doctype, "read"):
 			result[key] = []
 			continue
+		if doctype in scope.OWNER:
+			result[key] = _reached(doctype, searched, fields, filters, pattern)
+			continue
 		if key == "customers":
 			searched = [*searched, *gstin_fields()]
 		result[key] = frappe.get_list(
@@ -65,6 +70,14 @@ def everything(text: str) -> dict:
 	return result
 
 
+def _reached(doctype: str, searched: list, fields: list, filters: dict, pattern: str, limit=PER_KIND):
+	found, table = scope.query(doctype, fields)
+	for field, value in filters.items():
+		found = found.where(table[field] == value)
+	found = found.where(Criterion.any([table[field].like(pattern) for field in searched]))
+	return found.orderby(table.modified, order=frappe.qb.desc).limit(limit).run(as_dict=True)
+
+
 def by_mobile(mobile: str) -> list[dict]:
 	"""Leads and deals with this mobile number (last 10 digits), so a new lead isn't made twice."""
 	digits = "".join(c for c in (mobile or "") if c.isdigit())[-10:]
@@ -76,12 +89,7 @@ def by_mobile(mobile: str) -> list[dict]:
 	for doctype, title in (("CRM Deal", "organization"), ("CRM Lead", "lead_name")):
 		if not frappe.has_permission(doctype, "read"):
 			continue
-		for row in frappe.get_list(
-			doctype,
-			filters={"mobile_no": ["like", pattern]},
-			fields=["name", "status", title],
-			limit_page_length=PER_KIND,
-		):
+		for row in _reached(doctype, ["mobile_no"], ["name", "status", title], {}, pattern):
 			found.append(
 				{
 					"doctype": doctype,

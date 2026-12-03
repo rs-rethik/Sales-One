@@ -1,32 +1,53 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
-			<div class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-10 pt-2 lg:max-w-6xl">
-				<div class="flex items-end gap-3">
-					<div class="flex min-w-0 flex-1 flex-col gap-1">
-						<p class="text-sm text-ink-gray-6">{{ now.format("dddd, D MMMM") }}</p>
+			<HeroBand>
+				<div class="flex items-start gap-3">
+					<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+						<p class="text-sm font-medium text-ink-gray-6">
+							{{ now.format("dddd, D MMMM") }}
+						</p>
 						<h1
-							class="text-[26px] font-semibold leading-tight tracking-tight text-ink-gray-9"
+							class="text-[1.875rem] font-bold leading-9 tracking-tight text-ink-gray-9 [text-wrap:balance]"
 						>
 							{{ greeting(now) }}, {{ firstName(boot.full_name) }}
 						</h1>
+						<p v-if="dayLine" class="text-base text-ink-gray-6">{{ dayLine }}</p>
 					</div>
-					<Button
+					<button
 						v-if="boot.can_use"
-						variant="ghost"
-						class="tap shrink-0"
+						type="button"
+						class="tap grid size-10 shrink-0 place-items-center rounded-pill text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 						aria-label="Refresh"
-						:loading="loading && !!data"
+						:disabled="loading"
 						@click="load"
 					>
-						<template #icon><LucideRefreshCw class="size-4" /></template>
-					</Button>
+						<LucideRefreshCw
+							class="size-4"
+							:class="loading && data && 'animate-spin'"
+						/>
+					</button>
 				</div>
+				<StatTiles v-if="data" :tiles="tiles" @select="scrollTo" />
+				<div
+					v-else-if="boot.can_use && loading"
+					class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+					aria-busy="true"
+					aria-label="Loading your day"
+				>
+					<div
+						v-for="n in 4"
+						:key="n"
+						class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
+					/>
+				</div>
+			</HeroBand>
 
+			<div class="page-frame relative -mt-10 flex flex-col gap-4 pb-10">
 				<!-- signed in, but not a Sales One user -->
 				<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
 					<span
-						class="grid size-10 place-items-center rounded-xl bg-surface-amber-2 text-ink-amber-8"
+						class="grid size-10 place-items-center rounded-field bg-surface-amber-2 text-ink-amber-8"
 					>
 						<LucideLock class="size-5" />
 					</span>
@@ -50,17 +71,10 @@
 						aria-busy="true"
 						aria-label="Loading your day"
 					>
-						<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-							<div
-								v-for="n in 4"
-								:key="n"
-								class="h-[88px] animate-pulse rounded-2xl bg-surface-gray-2"
-							/>
-						</div>
 						<div
 							v-for="n in 2"
 							:key="n"
-							class="h-40 animate-pulse rounded-2xl bg-surface-gray-2"
+							class="h-40 animate-pulse rounded-card bg-surface-gray-2"
 						/>
 					</div>
 
@@ -73,10 +87,8 @@
 					</div>
 
 					<template v-else-if="data">
-						<StatTiles :tiles="tiles" @select="scrollTo" />
-
 						<!-- on a laptop: follow-ups on the left, leads, deals and items on the right -->
-						<div class="grid items-start gap-4 lg:grid-cols-2">
+						<div class="grid items-start gap-4 md:grid-cols-2">
 							<div class="flex min-w-0 flex-col gap-4">
 								<SectionCard
 									:ref="(el) => (sections.tasks_today = el)"
@@ -181,7 +193,7 @@
 
 								<section
 									v-if="allClear"
-									class="flex items-center gap-3 rounded-2xl bg-surface-green-1 px-4 py-3 text-base text-ink-gray-8"
+									class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-base text-ink-gray-8"
 								>
 									<LucideCircleCheck class="size-5 shrink-0 text-ink-green-7" />
 									No leads or deals are waiting on you. Nice work.
@@ -209,12 +221,14 @@
 </template>
 
 <script setup>
-import { Button, toast } from "frappe-ui";
+import { Button } from "frappe-ui";
+import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import DutyStrip from "@/components/DutyStrip.vue";
 import FollowUpList from "@/components/FollowUpList.vue";
+import HeroBand from "@/components/HeroBand.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
 import SectionCard from "@/components/SectionCard.vue";
@@ -246,28 +260,42 @@ const tiles = computed(() => {
 	const d = data.value;
 	return [
 		{
-			key: "tasks_today",
-			value: d.tasks_today.total,
-			label: "Today's tasks",
-			sub: "Due today",
-		},
-		{
 			key: "overdue",
 			value: d.overdue.total,
 			label: "Overdue",
-			sub: "Follow-ups",
-			alert: d.overdue.total > 0,
+			alert: true,
 		},
-		{ key: "new_leads", value: d.new_leads.total, label: "New leads", sub: "Waiting for you" },
+		{
+			key: "tasks_today",
+			value: d.tasks_today.total,
+			label: "Today's tasks",
+		},
+		{
+			key: "new_leads",
+			value: d.new_leads.total,
+			label: "New leads",
+		},
 		{
 			key:
 				["past_closing", "idle_leads", "idle_deals"].find((k) => d[k].total) ||
 				"tasks_today",
 			value: needsAction.value,
 			label: "Needs action",
-			sub: "Leads and deals",
 		},
 	];
+});
+
+// Under the greeting: what the day holds, in a few words ("7 overdue, 2 due today").
+const dayLine = computed(() => {
+	const d = data.value;
+	if (!d) return "";
+	const parts = [
+		d.overdue.total && `${d.overdue.total} overdue`,
+		d.tasks_today.total && `${d.tasks_today.total} due today`,
+		d.new_leads.total &&
+			`${d.new_leads.total} new ${d.new_leads.total === 1 ? "lead" : "leads"}`,
+	].filter(Boolean);
+	return parts.length ? `${parts.join(", ")}.` : "Nothing is due. A clear day.";
 });
 
 function moreText(section) {
@@ -282,8 +310,9 @@ async function load() {
 		data.value = await get("sales_one.api.today.get_today");
 		now.value = dayjs();
 	} catch (e) {
-		// a new day (the app stayed open overnight): start it first
-		if ((await refreshAttendance().catch(() => null))?.state === "not_started") {
+		// a new day (the app stayed open overnight), or the day ended on another phone
+		const state = (await refreshAttendance().catch(() => null))?.state;
+		if (state && state !== "on_duty") {
 			router.replace({ name: "CheckIn" });
 			return;
 		}

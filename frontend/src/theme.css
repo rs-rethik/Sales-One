@@ -1,12 +1,12 @@
-/* The app's look: cool slate neutrals, one bright blue for actions and selected states, a navy for
-   figures that lead a page, and the Inter font. Pranera Connect keeps its own sage and teal look, so
-   the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
+/* The app's look: Pranera blue. A deep blue top bar and hero band hold each main page's title and
+   figures, white cards rise over it on a cool canvas, a navy sidebar on laptops, and the Plus Jakarta
+   Sans font. Pranera Connect keeps its own sage and teal look, so the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
    component follows; dark mode is the same tokens under [data-theme="dark"].
 
    frappe-ui's solid buttons use surface-gray-10 (hover gray-9): here those two are the blue. */
 
 :root {
-	--app-canvas: oklch(97.4% 0.005 255);
+	--app-canvas: oklch(96.6% 0.012 258);
 
 	--surface-base: oklch(100% 0 0);
 	--surface-gray-1: oklch(98% 0.004 255);
@@ -17,8 +17,8 @@
 	--surface-gray-6: oklch(68% 0.02 257);
 	--surface-gray-7: oklch(57.8% 0.024 258);
 	--surface-gray-8: oklch(44% 0.03 259);
-	--surface-gray-9: oklch(52.5% 0.2 259);
-	--surface-gray-10: oklch(59.5% 0.2 255);
+	--surface-gray-9: oklch(51% 0.2 258); /* solid button, hover */
+	--surface-gray-10: oklch(56% 0.2 256); /* solid button: white text on it is 4.7:1 */
 	--surface-elevation-1: oklch(100% 0 0);
 	--surface-elevation-2: oklch(100% 0 0);
 	--surface-elevation-3: oklch(100% 0 0);
@@ -27,11 +27,17 @@
 	--ink-gray-2: oklch(90.6% 0.008 255);
 	--ink-gray-3: oklch(82.2% 0.012 256);
 	--ink-gray-4: oklch(67.6% 0.018 257);
-	--ink-gray-5: oklch(57.4% 0.022 258);
+	--ink-gray-5: oklch(53.5% 0.022 258); /* hints and small labels: 4.5:1 on the canvas and on gray-2 */
 	--ink-gray-6: oklch(48% 0.026 259);
 	--ink-gray-7: oklch(39% 0.03 260);
 	--ink-gray-8: oklch(29.5% 0.034 261);
 	--ink-gray-9: oklch(23% 0.038 262);
+
+	/* badge and avatar ink on its own soft tint: frappe-ui's amber, blue, cyan and green were under 4.5:1 */
+	--ink-amber-8: oklch(53% 0.13 62);
+	--ink-blue-8: oklch(51% 0.168 252);
+	--ink-cyan-8: oklch(50% 0.096 224);
+	--ink-green-8: oklch(50% 0.122 156);
 
 	--outline-gray-1: oklch(93.4% 0.006 255);
 	--outline-gray-2: oklch(90% 0.009 255);
@@ -46,11 +52,51 @@
 	--outline-elevation-2: oklch(93.4% 0.006 255);
 
 	/* Sales One's own: the blue, its soft tint for selected chips and tabs, and the navy hero card */
-	--brand: oklch(59.5% 0.2 255);
+	--brand: oklch(56% 0.2 256);
 	--brand-soft: oklch(95.2% 0.028 250);
 	--brand-ink: oklch(50% 0.19 258);
 	--brand-navy: oklch(31% 0.075 256);
 	--brand-navy-ink: oklch(97% 0.01 250);
+	/* the top bar and hero band (on-blue), and the laptop sidebar */
+	--chrome: oklch(46% 0.19 262);
+	--chrome-deep: oklch(33% 0.14 266);
+	--sidebar: oklch(25% 0.08 265);
+
+	/* Meaning, not hue: pages say success / warning / danger and never pick a green or red themselves */
+	--success: var(--ink-green-8);
+	--success-soft: var(--surface-green-2);
+	--warning: var(--ink-amber-8);
+	--warning-soft: var(--surface-amber-2);
+	--danger: var(--ink-red-8);
+	--danger-soft: var(--surface-red-2);
+
+	/* Shape. Three radii and a pill: a control sits inside a field or card and is rounder the larger it is */
+	--radius-control: 0.5rem; /* 8px: small buttons, menu rows, thumbnails */
+	--radius-field: 0.875rem; /* 14px: inputs, large buttons, tiles inside a card */
+	--radius-card: 1.5rem; /* 24px: cards, sheets, dialogs */
+	--radius-pill: 9999px; /* chips, tabs, avatars, badges */
+
+	/* Space, on Tailwind's 4px base. Named only where every page must agree */
+	--space-gutter: 1rem; /* a page's side padding */
+	--space-section: 1rem; /* between cards and sections */
+	--space-card: 1rem; /* inside a card */
+	--tap-min: 2.75rem; /* 44px: the smallest thing a finger is asked to hit */
+	--field-height: 2.5rem; /* 40px: a form field and a page's main button, medium size */
+
+	/* Elevation. Three levels: resting, raised over the page, floating over everything */
+	--shadow-card: 0 1px 2px oklch(30% 0.05 260 / 0.05), 0 10px 28px -14px oklch(30% 0.08 260 / 0.18);
+	--shadow-raised: 0 1px 2px oklch(25% 0.03 258 / 0.06), 0 6px 16px -6px oklch(25% 0.04 258 / 0.18);
+	--shadow-overlay: 0 2px 6px oklch(25% 0.03 258 / 0.06), 0 24px 48px -16px oklch(25% 0.04 258 / 0.3);
+
+	/* Motion. Short and decelerating: things arrive quickly and settle */
+	--duration-fast: 150ms; /* hover, press, colour */
+	--duration-base: 200ms; /* menus, tabs, page fade */
+	--duration-slow: 250ms; /* sheets and dialogs */
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+	/* Keyboard and field focus: one ring everywhere, in the brand colour */
+	--focus-ring: 0 0 0 3px color-mix(in oklch, var(--brand) 28%, transparent);
 }
 
 :root[data-theme="dark"] {
@@ -65,8 +111,8 @@
 	--surface-gray-6: oklch(57% 0.02 256);
 	--surface-gray-7: oklch(67% 0.018 255);
 	--surface-gray-8: oklch(75% 0.016 255);
-	--surface-gray-9: oklch(66% 0.17 252);
-	--surface-gray-10: oklch(62% 0.19 254);
+	--surface-gray-9: oklch(51% 0.19 256);
+	--surface-gray-10: oklch(56% 0.19 254); /* white text on it is 4.7:1 (was 3.6:1) */
 	--surface-elevation-1: oklch(22.4% 0.021 261);
 	--surface-elevation-2: oklch(25% 0.022 260);
 	--surface-elevation-3: oklch(31% 0.022 259);
@@ -94,30 +140,89 @@
 	--outline-elevation-1: oklch(27.6% 0.02 260);
 	--outline-elevation-2: oklch(32.6% 0.02 259);
 
-	--brand: oklch(64% 0.18 254);
+	--brand: oklch(56% 0.19 254);
 	--brand-soft: oklch(30% 0.07 258);
 	--brand-ink: oklch(80% 0.11 250);
 	--brand-navy: oklch(30% 0.07 258);
 	--brand-navy-ink: oklch(97% 0.01 250);
+	--chrome: oklch(29% 0.08 262);
+	--chrome-deep: oklch(20% 0.04 264);
+	--sidebar: oklch(19% 0.03 263);
+
+	/* frappe-ui's own dark tint inks pass, so the four light-mode replacements are put back */
+	--ink-amber-8: oklch(76.3% 0.137 69.783);
+	--ink-blue-8: oklch(77.7% 0.112 244.656);
+	--ink-cyan-8: oklch(78.9% 0.105 220.11);
+	--ink-green-8: oklch(76.6% 0.089 162.244);
+	--shadow-card: 0 18px 40px -26px oklch(0% 0 0 / 0.8);
+	--shadow-raised: 0 8px 24px -8px oklch(0% 0 0 / 0.7);
+	--shadow-overlay: 0 24px 56px -16px oklch(0% 0 0 / 0.85);
+	--focus-ring: 0 0 0 3px color-mix(in oklch, var(--brand-ink) 40%, transparent);
+}
+
+/* People who ask for less motion get none: everything that moves reads these tokens */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-fast: 0.01ms;
+		--duration-base: 0.01ms;
+		--duration-slow: 0.01ms;
+	}
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 html,
 body {
 	font-family:
-		"InterVar",
-		"Inter",
+		"Plus Jakarta Sans Variable",
 		ui-sans-serif,
 		system-ui,
 		-apple-system,
 		"Segoe UI",
 		sans-serif;
-	font-feature-settings: "cv11", "ss01";
 }
 
-/* The sidebar: plain white with a hairline, as the cards are. */
+/* On blue: the top bar, a page's hero band and the sidebar. The grey tokens turn into whites and
+   translucent whites here, so any component placed on blue (tabs, avatars, buttons) reads on it. */
+.on-blue {
+	--ink-gray-9: oklch(99% 0 0);
+	--ink-gray-8: oklch(96% 0.01 255);
+	--ink-gray-7: oklch(91% 0.03 255);
+	--ink-gray-6: oklch(87% 0.04 255);
+	--ink-gray-5: oklch(83% 0.05 255);
+	--ink-gray-4: oklch(74% 0.06 255);
+	--surface-base: oklch(100% 0 0 / 0.1);
+	--surface-gray-1: oklch(100% 0 0 / 0.06);
+	--surface-gray-2: oklch(100% 0 0 / 0.12);
+	--surface-gray-3: oklch(100% 0 0 / 0.18);
+	--outline-gray-1: oklch(100% 0 0 / 0.12);
+	--outline-gray-2: oklch(100% 0 0 / 0.2);
+	--outline-gray-3: oklch(100% 0 0 / 0.3);
+	/* a selected tab or link on blue: solid white with blue text */
+	--brand-soft: oklch(100% 0 0);
+	--brand-ink: var(--chrome);
+	--logo: oklch(100% 0 0);
+	--logo-ink: var(--chrome);
+	--hero-alert: oklch(85% 0.1 20);
+	color: var(--ink-gray-9);
+}
+/* a page's hero band: the top bar's blue, deepening downwards; the first card rises over its foot */
+.hero-band {
+	background:
+		radial-gradient(60rem 22rem at 85% -10%, oklch(62% 0.17 250 / 0.45), transparent 70%),
+		linear-gradient(180deg, var(--chrome), var(--chrome-deep));
+}
+
+/* The sidebar: navy, with the same on-blue tokens. */
 .side-panel {
 	--surface-sidebar: transparent;
-	background: var(--surface-base);
+	background: var(--sidebar);
 }
 
 /* Scrollbars: thin and rounded, no arrows, in the theme's colours. */
@@ -156,86 +261,50 @@ body {
 	display: none;
 }
 
-/* Pages: a title row without a rule, and content on rounded cards over the canvas. */
-.page-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 1.25rem 1.25rem 0.875rem;
-}
-.page-head h1 {
-	font-size: 22px;
-	line-height: 1.2;
-	letter-spacing: -0.01em;
-}
-.panel,
-.panel-frame {
-	border: 1px solid var(--outline-gray-1);
-	border-radius: 14px;
-	box-shadow: 0 1px 2px oklch(25% 0.03 258 / 0.04);
-}
+/* Cards: white, round and lifted by a soft shadow; a hairline only in dark mode. */
 .panel {
+	border: 1px solid transparent;
+	border-radius: var(--radius-card);
 	background-color: var(--surface-base);
-}
-.page-card {
-	margin: 0 1.25rem 1.25rem;
-}
-:root[data-theme="dark"] .panel,
-:root[data-theme="dark"] .panel-frame {
-	box-shadow: 0 18px 40px -26px oklch(0% 0 0 / 0.8);
+	box-shadow: var(--shadow-card);
 }
 
-/* The inbox: from a tablet up, the list, the chat and the CRM panel float as cards. */
-@media (min-width: 768px) {
-	.split {
-		gap: 0.75rem;
-		padding: 0.75rem;
+/* Every page sits in one frame, so its left edge is the same on every screen. Inside it a list page
+   takes the full width, and a record (page-col-md) or a form (page-col-sm) a narrower column:
+   centred on phones and tablets, at the frame's left edge beside the sidebar. */
+.page-frame {
+	width: 100%;
+	max-width: 72rem;
+	margin-inline: auto;
+	padding-inline: var(--space-gutter);
+}
+.page-col {
+	width: 100%;
+	margin-inline: auto;
+}
+.page-col-sm {
+	max-width: 36rem;
+}
+.page-col-md {
+	max-width: 48rem;
+}
+@media (min-width: 1024px) {
+	.page-frame {
+		padding-inline: 1.5rem;
 	}
-	.split > .pane {
-		border: 1px solid var(--outline-gray-1);
-		border-radius: 14px;
-		background-color: var(--surface-base);
-		box-shadow:
-			0 1px 2px oklch(25% 0.03 258 / 0.05),
-			0 14px 34px -24px oklch(25% 0.04 258 / 0.3);
-		overflow: hidden;
+	.page-col {
+		margin-inline: 0;
 	}
 }
 
 .app-canvas {
 	background: var(--app-canvas);
 }
-
-/* Inbox details */
-.search-pill input {
-	height: 2.25rem;
-	border-radius: 9999px;
-	padding-left: 2.25rem;
-}
-.chat-dots {
-	background-color: var(--surface-gray-1);
-	background-image: radial-gradient(oklch(57% 0.02 258 / 0.16) 1px, transparent 1.2px);
-	background-size: 16px 16px;
-}
-:root[data-theme="dark"] .chat-dots {
-	background-image: radial-gradient(oklch(80% 0.02 258 / 0.08) 1px, transparent 1.2px);
-}
-.kbd {
-	display: inline-grid;
-	place-items: center;
-	min-width: 1.35rem;
-	height: 1.35rem;
-	padding: 0 0.3rem;
-	border: 1px solid var(--outline-gray-2);
-	border-bottom-width: 2px;
-	border-radius: 6px;
-	background: var(--surface-base);
-	font-size: 0.75rem;
-	color: var(--ink-gray-7);
+:root[data-theme="dark"] .panel {
+	border-color: var(--outline-gray-1);
 }
 
-/* Dropdowns and popovers float above sticky table headers and cards (frappe-ui gives them no z-index). */
+/* Dropdowns and popovers float above sticky headers and cards (frappe-ui gives them no z-index). */
 [data-reka-popper-content-wrapper] {
 	z-index: 60 !important;
 }
@@ -245,57 +314,39 @@ body {
 	border-color: var(--outline-gray-4);
 }
 
-/* The CRM panel's chips and round action buttons */
-.cp-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3rem;
-	border-radius: 9999px;
-	padding: 0.15rem 0.55rem;
-	font-size: 0.75rem;
-	font-weight: 500;
-	white-space: nowrap;
-	transition: background-color 0.15s;
+/* frappe-ui's Button at the app's own sizes, set once here: a page's main action (btn-lg) is as tall
+   as a field and as round; btn-round only takes the field's corners. */
+.btn-lg {
+	height: var(--field-height) !important;
+	border-radius: var(--radius-pill) !important;
+	font-size: 0.875rem !important;
 }
-.cp-icon {
-	display: grid;
-	place-items: center;
-	width: 2rem;
-	height: 2rem;
-	border-radius: 9999px;
-	border: 1px solid var(--outline-gray-2);
-	background: var(--surface-base);
-	color: var(--ink-gray-7);
+.btn-round {
+	border-radius: var(--radius-field) !important;
+}
+
+/* A new page fades in; nothing waits for the old one to leave. */
+.page-enter-active {
 	transition:
-		background-color 0.15s,
-		color 0.15s;
+		opacity var(--duration-base) var(--ease-standard),
+		transform var(--duration-base) var(--ease-standard);
 }
-.cp-icon:hover {
-	background: var(--surface-gray-2);
-	color: var(--ink-gray-9);
+.page-enter-from {
+	opacity: 0;
+	transform: translateY(4px);
 }
-.cp-add {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.2rem;
-	border-radius: 9999px;
-	border: 1px solid var(--outline-gray-2);
-	background: var(--surface-base);
-	padding: 0.1rem 0.6rem 0.1rem 0.45rem;
-	font-size: 0.75rem;
-	font-weight: 500;
-	color: var(--ink-gray-7);
-	transition: background-color 0.15s;
+
+/* Loading: a block in the shape of what is coming (components/SkeletonRows.vue). */
+.skeleton {
+	border-radius: var(--radius-control);
+	background-color: var(--surface-gray-2);
+	animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
-.cp-add:hover {
-	background: var(--surface-gray-2);
-}
-.cp-empty {
-	border: 1px dashed var(--outline-gray-2);
-	border-radius: 12px;
-	padding: 0.6rem 0.75rem;
-	font-size: 0.8125rem;
-	color: var(--ink-gray-5);
+
+/* Keyboard focus: the same ring on every link and button the app draws itself. */
+:where(a, button, [role="tab"], [role="radio"]):focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
 }
 
 /* Phones. The page reaches under the notch and the home bar (viewport-fit=cover in index.html):
@@ -310,8 +361,8 @@ body {
 	padding-left: env(safe-area-inset-left);
 	padding-right: env(safe-area-inset-right);
 }
-@media (max-width: 767px) {
-	/* a small control keeps its look and takes a finger: at least 40 px to tap */
+@media (max-width: 1023px) {
+	/* a small control keeps its look and takes a finger: at least --tap-min to tap */
 	.tap {
 		position: relative;
 	}
@@ -320,61 +371,63 @@ body {
 		position: absolute;
 		left: 50%;
 		top: 50%;
-		width: max(100%, 40px);
-		height: max(100%, 40px);
+		width: max(100%, var(--tap-min));
+		height: max(100%, var(--tap-min));
 		transform: translate(-50%, -50%);
 	}
-	/* a row of tabs that scrolls sideways fades out where more follows */
-	.fade-right {
-		padding-right: 1.75rem;
-		mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
-	}
-	/* the buttons of a row shown as a card (pages/DataList.vue) */
-	.row-actions button {
-		height: 2.5rem;
-		margin-left: 0;
-		padding-inline: 1rem;
-	}
-	/* Settings fills the screen (components/settings/SettingsModal.vue) */
-	.dialog-scroll-container > div:has(.settings-sheet) {
-		padding: 0;
-	}
-	.dialog-content:has(.settings-sheet) {
-		margin: 0;
-		max-width: none;
-		border-radius: 0;
-	}
-}
-
-/* Sales One: small labels for the day's details (work mode, area) */
-.chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.375rem;
-	border-radius: 9999px;
-	border: 1px solid var(--outline-gray-2);
-	background: var(--surface-base);
-	padding: 0.25rem 0.75rem;
-	font-size: 0.875rem;
-	color: var(--ink-gray-8);
 }
 
 /* Form inputs on Sales One's own screens. */
 .field {
 	width: 100%;
-	min-height: 2.75rem;
+	min-height: var(--field-height);
 	border-radius: 0.75rem;
 	border: 1px solid var(--outline-gray-2);
 	background: var(--surface-base);
-	padding: 0.5rem 0.875rem;
+	padding: 0.375rem 0.75rem;
+	/* 16px on phones: a smaller field text makes an iPhone zoom in when the field is tapped */
 	font-size: 1rem;
 	color: var(--ink-gray-9);
+	transition:
+		border-color var(--duration-fast) var(--ease-standard),
+		box-shadow var(--duration-fast) var(--ease-standard);
+}
+/* a mouse and a laptop screen: a size smaller, as phones don't zoom here */
+@media (pointer: fine) {
+	.field {
+		font-size: 0.9375rem;
+	}
 }
 .field::placeholder {
 	color: var(--ink-gray-5);
 }
 .field:focus {
 	outline: none;
-	border-color: var(--outline-gray-4);
-	box-shadow: none;
+	border-color: var(--brand);
+	box-shadow: var(--focus-ring);
+}
+
+/* The pill (dynaura): the app's notifications and short messages, in the app's own type (:root, so it
+   wins over dynaura's own sheet, which loads later). */
+:root .dynaura-root {
+	--dynaura-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--dynaura-info: oklch(74% 0.14 252);
+}
+/* dynaura sizes the title row to its text and never wraps it, so a long deal or status name ran off
+   both sides of a phone. The row keeps to the pill's own width and a long title ends in "…". */
+.dynaura-row {
+	max-width: min(380px, 92vw);
+}
+.dynaura-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* A row that scrolls sideways (tabs) without a visible scrollbar. */
+.no-scrollbar {
+	scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
 }

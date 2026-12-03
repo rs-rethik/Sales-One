@@ -268,6 +268,11 @@
     "@floating-ui/dom" "^1.8.0"
     "@floating-ui/utils" "^0.2.12"
 
+"@fontsource-variable/plus-jakarta-sans@^5.3.0":
+  version "5.3.0"
+  resolved "https://registry.yarnpkg.com/@fontsource-variable/plus-jakarta-sans/-/plus-jakarta-sans-5.3.0.tgz#2a34ff48a1d15cee9f48d088c3bf406cbaa2e3d6"
+  integrity sha512-/l/4r0yyWK9JzAlmA0LiYgGgmJe/Gswt4jTJEzr5QhJfwMbvJZDmYWyW0M4X7yCK69BajMVlV/Lx8g7WDc1+sw==
+
 "@headlessui/vue@^1.7.14":
   version "1.7.23"
   resolved "https://registry.yarnpkg.com/@headlessui/vue/-/vue-1.7.23.tgz#7fe19dbeca35de9e6270c82c78c4864e6a6f7391"
@@ -1330,6 +1335,11 @@ dompurify@^3.4.0:
   integrity sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==
   optionalDependencies:
     "@types/trusted-types" "^2.0.7"
+
+dynaura@0.2.2:
+  version "0.2.2"
+  resolved "https://registry.yarnpkg.com/dynaura/-/dynaura-0.2.2.tgz#b61d82f47ce80c6d5351b1d11434d18dabdbe708"
+  integrity sha512-iYptiLGMNjsJiuDCqa9Vtx2ZnnF42zfE+rksYPFMozeIjglWbW8jl1cpr/3lMP8p6gb42sKScdTaD8aVC1TNYQ==
 
 echarts@^5.6.0:
   version "5.6.0"

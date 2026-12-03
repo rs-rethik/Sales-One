@@ -1,49 +1,53 @@
 <template>
-	<main class="min-h-0 flex-1 overflow-y-auto">
-		<div class="mx-auto flex w-full flex-col gap-4 px-4 pb-10 pt-2" :class="widths[width]">
-			<header v-if="title" class="flex items-end gap-3">
-				<div class="flex min-w-0 flex-1 flex-col gap-1">
-					<button
-						v-if="back"
-						type="button"
-						class="-ml-1 flex items-center gap-1 self-start rounded-lg px-1 py-0.5 text-sm text-ink-gray-6 hover:text-ink-gray-9"
-						@click="goBack"
-					>
-						<LucideChevronLeft class="size-4" /> {{ back }}
-					</button>
-					<p
-						v-if="overline"
-						class="text-xs font-semibold uppercase tracking-[0.08em] text-ink-gray-5"
-					>
-						{{ overline }}
-					</p>
-					<h1
-						class="text-[26px] font-semibold leading-tight tracking-tight text-ink-gray-9 [text-wrap:balance]"
-					>
-						{{ title }}
-					</h1>
-					<p v-if="subtitle" class="text-base text-ink-gray-6">{{ subtitle }}</p>
-				</div>
-				<div class="flex shrink-0 items-center gap-2">
-					<slot name="actions" />
-					<router-link
-						v-if="create"
-						:to="create.to"
-						:aria-label="create.label"
-						:title="create.label"
-						class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white transition-transform hover:bg-surface-gray-9 active:scale-95"
-					>
-						<LucidePlus class="size-5" />
-					</router-link>
-				</div>
-			</header>
-			<slot />
+	<main ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @scroll.passive="remember">
+		<HeroBand v-if="hero" :column="widths[width]">
+			<PageHeader
+				v-if="title"
+				:title="title"
+				:subtitle="subtitle"
+				:overline="overline"
+				:create="create"
+				:back="back"
+				:on-blue="true"
+				@back="goBack"
+			>
+				<template v-if="$slots.actions" #actions><slot name="actions" /></template>
+			</PageHeader>
+			<slot name="hero" />
+		</HeroBand>
+		<div class="page-frame" :class="hero && 'relative -mt-10'">
+			<div
+				ref="content"
+				class="page-col flex flex-col gap-4 pb-10"
+				:class="[widths[width], !hero && 'pt-2']"
+			>
+				<PageHeader
+					v-if="title && !hero"
+					:title="title"
+					:subtitle="subtitle"
+					:overline="overline"
+					:create="create"
+					:back="back"
+					:on-blue="false"
+					@back="goBack"
+				>
+					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
+				</PageHeader>
+				<slot />
+			</div>
 		</div>
 	</main>
 </template>
 
+<script>
+const positions = new Map();
+</script>
+
 <script setup>
-import { useRouter } from "vue-router";
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import HeroBand from "@/components/HeroBand.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 const props = defineProps({
 	title: { type: String, default: "" },
@@ -54,9 +58,36 @@ const props = defineProps({
 	back: { type: String, default: "" },
 	backTo: { type: Object, default: null },
 	width: { type: String, default: "md" },
+	// a main page: its title (and its #hero slot, e.g. figures) on the blue band
+	hero: { type: Boolean, default: false },
 });
-const widths = { sm: "max-w-lg", md: "max-w-3xl", lg: "max-w-6xl" };
+const widths = { sm: "page-col-sm", md: "page-col-md", lg: "" };
 const router = useRouter();
+const route = useRoute();
+
+// Back returns to where the list was: each page remembers how far it was scrolled (by its URL), and
+// goes back there once its rows have loaded and the page is tall enough again.
+const scroller = ref(null);
+const content = ref(null);
+const saved = positions.get(route.fullPath) || 0;
+let observer = null;
+
+function remember() {
+	positions.set(route.fullPath, scroller.value?.scrollTop || 0);
+}
+function restore() {
+	const box = scroller.value;
+	if (!box || box.scrollHeight - box.clientHeight < saved) return;
+	box.scrollTop = saved;
+	observer?.disconnect();
+}
+onMounted(() => {
+	if (!saved || !window.history.state?.forward) return;
+	observer = new ResizeObserver(restore);
+	observer.observe(content.value);
+	setTimeout(() => observer?.disconnect(), 3000);
+});
+onBeforeUnmount(() => observer?.disconnect());
 
 function goBack() {
 	if (window.history.state?.back) router.back();

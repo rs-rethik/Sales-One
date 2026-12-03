@@ -16,11 +16,11 @@
 					<label for="login-user" class="text-sm font-medium text-ink-gray-7"
 						>Email or username</label
 					>
-					<TextInput
+					<input
 						id="login-user"
 						v-model="user"
 						type="text"
-						size="lg"
+						class="field"
 						autocomplete="username"
 						autocapitalize="none"
 						spellcheck="false"
@@ -40,32 +40,31 @@
 							Forgot password?
 						</a>
 					</div>
-					<TextInput
-						id="login-password"
-						v-model="password"
-						:type="showPassword ? 'text' : 'password'"
-						size="lg"
-						autocomplete="current-password"
-						:disabled="busy"
-					>
-						<template #suffix>
-							<button
-								type="button"
-								class="tap text-ink-gray-5 hover:text-ink-gray-8"
-								:aria-label="showPassword ? 'Hide password' : 'Show password'"
-								@click="showPassword = !showPassword"
-							>
-								<LucideEyeOff v-if="showPassword" class="size-4" />
-								<LucideEye v-else class="size-4" />
-							</button>
-						</template>
-					</TextInput>
+					<div class="relative">
+						<input
+							id="login-password"
+							v-model="password"
+							:type="showPassword ? 'text' : 'password'"
+							class="field pr-11"
+							autocomplete="current-password"
+							:disabled="busy"
+						/>
+						<button
+							type="button"
+							class="absolute right-0 top-0 grid size-11 place-items-center text-ink-gray-5 hover:text-ink-gray-8"
+							:aria-label="showPassword ? 'Hide password' : 'Show password'"
+							@click="showPassword = !showPassword"
+						>
+							<LucideEyeOff v-if="showPassword" class="size-4" />
+							<LucideEye v-else class="size-4" />
+						</button>
+					</div>
 				</div>
 
 				<p
 					v-if="error"
 					role="alert"
-					class="flex items-start gap-2 rounded-lg bg-surface-red-1 px-3 py-2 text-sm text-ink-red-8"
+					class="flex items-start gap-2 rounded-control bg-surface-red-1 px-3 py-2 text-sm text-ink-red-8"
 				>
 					<LucideCircleAlert class="mt-0.5 size-4 shrink-0" />
 					{{ error }}
@@ -75,7 +74,7 @@
 					type="submit"
 					variant="solid"
 					size="lg"
-					class="w-full !h-11 !rounded-xl !text-base"
+					class="w-full btn-lg"
 					:loading="busy"
 					>Sign in</Button
 				>
@@ -85,10 +84,11 @@
 </template>
 
 <script setup>
-import { Button, TextInput } from "frappe-ui";
+import { Button } from "frappe-ui";
 import { ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
+import { takeNext } from "@/router";
 
 const user = ref("");
 const password = ref("");
@@ -107,11 +107,11 @@ async function signIn() {
 		const response = await post("login", { usr: user.value.trim(), pwd: password.value });
 		// Two-factor login and forced password resets have their own screens in Frappe.
 		if (response?.verification || response?.message === "Password Reset") {
-			window.location.href = "/login?redirect-to=/sales";
+			window.location.href = "/login?redirect-to=/sales/home";
 			return;
 		}
 		// A full load gets the signed-in boot data and a fresh CSRF token.
-		window.location.href = "/sales";
+		window.location.href = takeNext();
 	} catch (e) {
 		const wrong = "Wrong email, username or password. Check them and try again.";
 		error.value = /invalid login/i.test(errorText(e, "")) ? wrong : errorText(e, wrong);

@@ -1,82 +1,54 @@
 <template>
-	<PageBody title="Team" :subtitle="subtitle" width="lg">
-		<PillTabs v-model="period" :tabs="periods" />
+	<PageBody title="Team" :subtitle="subtitle" width="lg" hero>
+		<template #hero>
+			<PillTabs v-model="period" :tabs="periods" aria-label="Period" />
+			<StatTiles v-if="data" :tiles="tiles" :columns="3" :interactive="false" />
+			<div v-else-if="loading" class="grid grid-cols-3 gap-2" aria-busy="true">
+				<div
+					v-for="n in 3"
+					:key="n"
+					class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
+				/>
+			</div>
+		</template>
 
-		<div v-if="loading && !data" class="panel h-64 animate-pulse" aria-busy="true" />
+		<div
+			v-if="loading && !data"
+			class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+			aria-busy="true"
+			aria-label="Loading the team"
+		>
+			<div
+				v-for="n in 3"
+				:key="n"
+				class="h-64 animate-pulse rounded-card bg-surface-gray-2"
+			/>
+		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
 		</div>
 
 		<template v-else-if="data">
-			<p
-				v-if="!data.rows.length"
-				class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
-			>
-				No one has the Sales One User role yet.
+			<p v-if="!data.rows.length" class="panel px-5 py-4 text-base text-ink-gray-7">
+				{{ emptyText }}
 			</p>
-			<section v-else class="panel overflow-x-auto">
-				<table class="w-full min-w-[560px] text-left">
-					<thead>
-						<tr class="text-sm text-ink-gray-5">
-							<th class="px-4 py-2.5 font-medium">Person</th>
-							<th class="px-3 py-2.5 font-medium">Today</th>
-							<th class="px-3 py-2.5 text-right font-medium">Quotes</th>
-							<th class="px-3 py-2.5 text-right font-medium">Won</th>
-							<th class="px-4 py-2.5 text-right font-medium">Overdue</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="row in data.rows"
-							:key="row.user"
-							class="border-t border-outline-gray-1"
-						>
-							<td class="px-4 py-3">
-								<span class="flex items-center gap-3">
-									<span class="relative flex shrink-0">
-										<Avatar
-											:label="row.full_name"
-											:image="row.user_image"
-											size="lg"
-										/>
-										<span
-											class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-[color:var(--surface-base)]"
-											:class="dot(row)"
-										/>
-									</span>
-									<span class="truncate text-base text-ink-gray-9">{{
-										row.full_name
-									}}</span>
-								</span>
-							</td>
-							<td class="px-3 py-3 text-sm text-ink-gray-7">{{ todayText(row) }}</td>
-							<td
-								class="px-3 py-3 text-right text-base tabular-nums text-ink-gray-9"
-							>
-								{{ row.quotes }}
-							</td>
-							<td
-								class="px-3 py-3 text-right text-base tabular-nums text-ink-gray-9"
-							>
-								{{ row.won_value ? money(row.won_value) : row.won_count || 0 }}
-							</td>
-							<td
-								class="px-4 py-3 text-right text-base font-medium tabular-nums"
-								:class="row.overdue ? 'text-ink-red-7' : 'text-ink-gray-5'"
-							>
-								{{ row.overdue }}
-							</td>
-						</tr>
-					</tbody>
-				</table>
-			</section>
-			<p class="text-sm text-ink-gray-5">
-				Visits per person show here once visit check-in arrives.
+			<div v-else class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+				<TeamCard
+					v-for="(row, index) in data.rows"
+					:key="row.user"
+					:row="row"
+					:rank="data.rows.length > 1 ? index + 1 : 0"
+					:reach="data.reach"
+				/>
+			</div>
+			<p v-if="data.reach === 'me'" class="px-1 text-sm text-ink-gray-5">
+				Only your own numbers show here. Your manager sees the whole team.
 			</p>
 		</template>
 
 		<SectionCard
+			v-if="boot.is_manager"
 			id="approvals"
 			ref="approvals"
 			title="Approvals"
@@ -84,23 +56,25 @@
 		>
 			<div class="flex items-center gap-3 px-4 pb-4 pt-1 text-base text-ink-gray-6">
 				<LucideCircleCheck class="size-5 text-ink-green-7" />
-				No approvals yet. Discount and expense approvals arrive in the next step.
+				Nothing is waiting. Discount and expense approvals aren't in Sales One yet.
 			</div>
 		</SectionCard>
 	</PageBody>
 </template>
 
 <script setup>
-import { Avatar, Button } from "frappe-ui";
+import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import StatTiles from "@/components/StatTiles.vue";
+import TeamCard from "@/components/TeamCard.vue";
+import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
-import { money, timeOf } from "@/utils/format";
-import { statusOf } from "@/utils/status";
+import { money } from "@/utils/format";
 
 const route = useRoute();
 const period = ref("month");
@@ -114,21 +88,31 @@ const periods = [
 	{ value: "month", label: "This month" },
 	{ value: "quarter", label: "Quarter" },
 ];
+
 const subtitle = computed(() => {
-	if (!data.value) return "";
-	const onDuty = data.value.rows.filter((r) => r.state === "on_duty").length;
-	return `${onDuty} of ${data.value.rows.length} on duty · numbers since ${dayjs(
-		data.value.start
-	).format("D MMM")}`;
+	const reach = data.value?.reach || boot.team_reach;
+	const since = data.value ? ` · since ${dayjs(data.value.start).format("D MMM")}` : "";
+	if (reach === "all") return `Every salesperson${since}`;
+	if (reach === "team") return `You and your team${since}`;
+	return `Your numbers${since}`;
 });
 
-const dot = (row) => statusOf(row.state === "on_duty" ? row.work_mode : "").dot;
-function todayText(row) {
-	if (row.state === "on_duty")
-		return `${statusOf(row.work_mode).label} · since ${timeOf(row.since)}`;
-	if (row.state === "ended") return `Ended at ${timeOf(row.ended_at)}`;
-	return "Not started";
-}
+const emptyText = computed(() =>
+	data.value.reach === "me"
+		? "Your numbers show here once your user is enabled for Sales One."
+		: "No one has a Sales One role yet."
+);
+
+const tiles = computed(() => {
+	const { totals, rows, reach } = data.value;
+	const figures = [
+		{ label: "Won", value: totals.won_value ? money(totals.won_value) : totals.won_count },
+		{ label: "Open pipeline", value: totals.open_value ? money(totals.open_value) : 0 },
+	];
+	if (reach === "me") figures.push({ label: "Quotes", value: rows[0]?.quotes || 0 });
+	else figures.push({ label: "On duty", value: `${totals.on_duty}/${rows.length}` });
+	return figures;
+});
 
 async function load() {
 	loading.value = true;

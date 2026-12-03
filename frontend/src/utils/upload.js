@@ -13,18 +13,36 @@ export async function shrinkPhoto(file) {
 	return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
 }
 
-// Upload a private file (Frappe's upload_file); returns its file_url.
-export async function uploadPrivate(blob, fileName) {
+// Upload a private file (Frappe's upload_file); returns its file_url. onProgress gets the share sent
+// so far (0 to 1): XMLHttpRequest reports upload progress, fetch doesn't.
+export function uploadPrivate(blob, fileName, onProgress = null) {
 	const body = new FormData();
 	body.append("file", blob, fileName);
 	body.append("is_private", "1");
-	const response = await fetch("/api/method/upload_file", {
-		method: "POST",
-		body,
-		headers: { "X-Frappe-CSRF-Token": boot.csrf_token || window.csrf_token || "" },
+	return new Promise((resolve, reject) => {
+		const request = new XMLHttpRequest();
+		request.open("POST", "/api/method/upload_file");
+		request.setRequestHeader(
+			"X-Frappe-CSRF-Token",
+			boot.csrf_token || window.csrf_token || ""
+		);
+		request.setRequestHeader("Accept", "application/json");
+		if (onProgress)
+			request.upload.onprogress = (event) =>
+				event.lengthComputable && onProgress(event.loaded / event.total);
+		request.onload = () => {
+			let data = {};
+			try {
+				data = JSON.parse(request.responseText);
+			} catch {
+				// not JSON: an error page from the server or a proxy
+			}
+			if (request.status >= 200 && request.status < 300 && data.message?.file_url)
+				resolve(data.message.file_url);
+			else reject(new Error("The server didn't take the photo."));
+		};
+		request.onerror = () => reject(new Error("Connection lost."));
+		request.ontimeout = () => reject(new Error("Connection too slow."));
+		request.send(body);
 	});
-	const data = await response.json().catch(() => ({}));
-	if (!response.ok || !data.message?.file_url)
-		throw new Error("The photo couldn't be uploaded.");
-	return data.message.file_url;
 }

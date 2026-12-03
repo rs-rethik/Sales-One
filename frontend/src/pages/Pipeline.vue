@@ -1,5 +1,5 @@
 <template>
-	<PageBody title="Pipeline" :subtitle="subtitle" width="lg">
+	<PageBody title="Pipeline" :subtitle="subtitle" width="lg" hero>
 		<div class="flex flex-col gap-3">
 			<label class="relative flex items-center">
 				<span class="sr-only">Search deals and leads</span>
@@ -11,17 +11,60 @@
 					type="search"
 					placeholder="Search deals and leads"
 					autocomplete="off"
-					class="h-11 w-full rounded-xl border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
 				/>
 			</label>
 			<PillTabs v-model="view" :tabs="tabs" />
+			<!-- whose records: mine, my region or team, and the queues a regional manager clears -->
+			<div v-if="reaches.length > 1" class="flex items-center gap-2">
+				<LucideUsersRound class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+				<PillTabs v-model="reach" :tabs="reaches" aria-label="Whose records" />
+			</div>
+			<!-- on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
+			<div
+				v-if="reach === 'team' && (people.length || owner)"
+				class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5"
+				role="radiogroup"
+				aria-label="Whose records"
+			>
+				<button
+					type="button"
+					role="radio"
+					:aria-checked="!owner"
+					class="tap min-h-9 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+					:class="!owner ? selected : unselected"
+					@click="owner = ''"
+				>
+					Everyone
+				</button>
+				<button
+					v-for="person in shownPeople"
+					:key="person.name"
+					type="button"
+					role="radio"
+					:aria-checked="owner === person.name"
+					class="tap flex min-h-9 shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-sm font-medium transition-colors"
+					:class="owner === person.name ? selected : unselected"
+					@click="owner = person.name"
+				>
+					<InitialsAvatar :name="person.full_name" size="xs" />
+					{{ firstName(person.full_name) }}
+				</button>
+			</div>
+			<p
+				v-if="boot.has_sales_person === false && !boot.is_manager"
+				class="rounded-field bg-surface-amber-1 px-3 py-2 text-sm text-ink-gray-8"
+			>
+				You see only records given to you: your user isn't linked to a Sales Person yet.
+				Ask the office to link your Employee record to one.
+			</p>
 		</div>
 
 		<div v-if="loading && !loaded" class="flex gap-3 overflow-hidden" aria-busy="true">
 			<div
 				v-for="n in 3"
 				:key="n"
-				class="h-72 w-72 shrink-0 animate-pulse rounded-2xl bg-surface-gray-2"
+				class="h-72 w-72 shrink-0 animate-pulse rounded-card bg-surface-gray-2"
 			/>
 		</div>
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
@@ -31,38 +74,22 @@
 
 		<!-- open deals: one column per stage, swipe sideways on a phone -->
 		<template v-else-if="view === 'open' && deals">
-			<div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
-				<section
-					v-for="column in deals.columns"
-					:key="column.stage"
-					class="flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col gap-2 rounded-2xl bg-surface-gray-2 p-2.5 sm:w-72"
-				>
-					<header class="flex items-baseline gap-2 px-1.5 pt-0.5">
-						<h2 class="text-base font-semibold text-ink-gray-9">{{ column.stage }}</h2>
-						<span class="text-sm tabular-nums text-ink-gray-5">{{
-							column.count
-						}}</span>
-						<span
-							v-if="column.value"
-							class="ml-auto text-sm tabular-nums text-ink-gray-6"
-							>{{ money(column.value) }}</span
-						>
-					</header>
-					<DealCard
-						v-for="row in column.rows"
-						:key="row.name"
-						:row="row"
-						:badge="cardBadge(row, deals.days)"
-						@open="open(row)"
-					/>
-					<p v-if="!column.rows.length" class="px-1.5 pb-2 text-sm text-ink-gray-5">
-						No deals here.
-					</p>
-				</section>
-			</div>
-			<p class="text-sm text-ink-gray-5">
-				Moving a deal to another stage by dragging comes in the next step.
-			</p>
+			<!-- phones go straight to the board: its column headers carry the same counts and values -->
+			<StageBars
+				v-if="deals.value"
+				class="max-md:hidden"
+				:columns="deals.columns"
+				@select="(index) => dealBoard?.showColumn(index)"
+			/>
+			<PipelineBoard
+				ref="dealBoard"
+				:columns="deals.columns"
+				:days="deals.days"
+				:show-owner="reach !== 'mine'"
+				@open="open"
+				@move="move"
+			/>
+			<p class="text-sm text-ink-gray-5">{{ hint }}</p>
 		</template>
 
 		<!-- won or lost: the latest first -->
@@ -75,60 +102,86 @@
 					v-for="row in deals.columns.flatMap((c) => c.rows)"
 					:key="row.name"
 					:row="row"
-					:sub="`${row.status}${
-						row.deal_value ? ' · ' + money(row.deal_value, row.currency) : ''
-					}`"
+					:sub="
+						[
+							whose(row),
+							row.status,
+							row.deal_value && money(row.deal_value, row.currency),
+						]
+							.filter(Boolean)
+							.join(' · ')
+					"
 					@open="open(row)"
 				/>
 			</section>
 		</template>
 
-		<!-- leads, grouped by status -->
+		<!-- leads: one column per status, dragged like deals -->
 		<template v-else-if="view === 'leads' && leads">
 			<p
-				v-if="!leads.count"
-				class="rounded-2xl bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
+				v-if="!leads.count && text"
+				class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 			>
-				No open leads{{ text ? " match your search" : "" }}.
+				No open leads match your search.
 			</p>
-			<SectionCard
-				v-for="group in leads.groups"
-				:key="group.stage"
-				:title="group.stage"
-				:count="group.rows.length"
-			>
-				<RecordRow
-					v-for="row in group.rows"
-					:key="row.name"
-					:row="row"
-					:sub="
-						[row.organization !== row.title && row.organization, row.mobile_no]
-							.filter(Boolean)
-							.join(' · ') || 'Lead'
-					"
-					:badge="cardBadge(row, leads.days)"
-					@open="open(row)"
-				/>
-			</SectionCard>
+			<PipelineBoard
+				:columns="leads.columns"
+				:days="leads.days"
+				:show-owner="reach !== 'mine'"
+				noun="leads"
+				@open="open"
+				@move="move"
+			/>
+			<p class="text-sm text-ink-gray-5">{{ hint }}</p>
 		</template>
+		<RecordSheet v-model="shown" />
 	</PageBody>
 </template>
 
 <script setup>
 import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
-import { useRouter } from "vue-router";
-import DealCard from "@/components/DealCard.vue";
+import { useRoute, useRouter } from "vue-router";
+import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
+import PipelineBoard from "@/components/PipelineBoard.vue";
 import RecordRow from "@/components/RecordRow.vue";
-import SectionCard from "@/components/SectionCard.vue";
-import { errorText, get } from "@/utils/api";
-import { cardBadge, money } from "@/utils/format";
+import RecordSheet from "@/components/RecordSheet.vue";
+import StageBars from "@/components/StageBars.vue";
+import { toast } from "@/utils/toast";
+import { errorText, get, post } from "@/utils/api";
+import { firstName, money } from "@/utils/format";
+import { boot } from "@/boot";
 import { ui } from "@/ui";
 
 const router = useRouter();
+const route = useRoute();
 const view = ref("open");
+const reaches = boot.reaches || [];
+// Team's "Their deals" opens the team list narrowed to one person (the server keeps it in scope)
+const reach = ref(reaches.some((r) => r.value === route.query.reach) ? route.query.reach : "mine");
+const owner = ref(reach.value === route.query.reach ? route.query.owner || "" : "");
+// who the user may pick on a team list (nobody, unless a regional manager or above)
+const people = ref([]);
+get("sales_one.api.pipeline.get_assignees")
+	.then((rows) => (people.value = rows))
+	.catch(() => {});
+// a person picked from Team stays on the row even if they aren't on the list
+const shownPeople = computed(() =>
+	owner.value && !people.value.some((p) => p.name === owner.value)
+		? [{ name: owner.value, full_name: route.query.name || owner.value }, ...people.value]
+		: people.value
+);
+const selected = "border-transparent bg-brand-soft text-brand-ink";
+const unselected =
+	"border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3";
+const shown = ref(null);
+// On a list that isn't only mine, each row says who has it and where: "Kaviya · Erode".
+const whose = (row) =>
+	reach.value === "mine"
+		? ""
+		: [row.owner_name || "Unassigned", row.territory].filter(Boolean).join(" · ");
 const text = ref("");
 const deals = ref(null);
 const leads = ref(null);
@@ -138,8 +191,13 @@ const error = ref("");
 let timer = null;
 
 const tabs = computed(() => [
-	{ value: "open", label: "Deals", count: ui.counts.deals },
-	{ value: "leads", label: "Leads", count: ui.counts.leads },
+	// the counts are the user's own open records, so they show on Mine only
+	{ value: "open", label: "Deals", count: reach.value === "mine" ? ui.counts.deals : undefined },
+	{
+		value: "leads",
+		label: "Leads",
+		count: reach.value === "mine" ? ui.counts.leads : undefined,
+	},
 	{ value: "won", label: "Won" },
 	{ value: "lost", label: "Lost" },
 ]);
@@ -155,13 +213,17 @@ async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
-		const query = { text: text.value.trim() || undefined };
+		const query = { text: text.value.trim() || undefined, reach: reach.value };
 		if (view.value === "leads")
-			leads.value = await get("sales_one.api.pipeline.get_leads", query);
+			leads.value = await get("sales_one.api.pipeline.get_leads", {
+				...query,
+				owner: owner.value || undefined,
+			});
 		else
 			deals.value = await get("sales_one.api.pipeline.get_deals", {
 				...query,
 				view: view.value,
+				owner: owner.value || undefined,
 			});
 		loaded.value = true;
 	} catch (e) {
@@ -171,16 +233,64 @@ async function load() {
 	}
 }
 
+// a deal or lead opens its quick look first; the sheet has the way into the full record
 function open(row) {
-	router.push({
-		name: row.doctype === "CRM Lead" ? "Lead" : "Deal",
-		params: { name: row.name },
-	});
+	shown.value = { doctype: row.doctype, name: row.name };
 }
 
-watch(view, () => {
+// Moving a card to another status: it moves at once, then the move is saved; one that can't be moved
+// (no right to edit it) goes back, with the reason.
+const dealBoard = ref(null);
+// a mouse or trackpad drags straight away; a finger presses and holds first
+const finePointer = window.matchMedia("(pointer: fine)").matches;
+const hint = finePointer
+	? "Tap a card for a quick look. Drag it to another status, or focus it and press ← or →."
+	: "Tap a card for a quick look. To move it, press and hold, then drag it to another status.";
+
+async function move(row, to) {
+	const columns = (row.doctype === "CRM Lead" ? leads.value : deals.value).columns;
+	const from = columns.find((c) => c.rows.includes(row));
+	const target = columns.find((c) => c.stage === to);
+	if (!from || !target) return;
+	shift(row, from, target);
+	try {
+		await post("sales_one.api.pipeline.move_stage", {
+			doctype: row.doctype,
+			name: row.name,
+			status: to,
+		});
+		toast.success(`${row.title} → ${to}`);
+	} catch (e) {
+		shift(row, target, from);
+		toast.error(
+			`${row.title} wasn't moved`,
+			errorText(e, "Check your connection and try again.")
+		);
+	}
+}
+
+function shift(row, from, to) {
+	from.rows = from.rows.filter((r) => r !== row);
+	to.rows = [row, ...to.rows];
+	row.status = to.stage;
+	for (const column of [from, to]) {
+		column.count = column.rows.length;
+		if ("value" in column)
+			column.value = column.rows.reduce((sum, r) => sum + (r.deal_value || 0), 0);
+	}
+}
+
+// one person's records stay on team lists only
+watch(reach, (value) => {
+	if (value !== "team") owner.value = "";
+});
+watch(owner, (value) => {
+	if (!value) router.replace({ query: {} });
+});
+watch([view, reach, owner], () => {
 	loaded.value = false;
 	deals.value = null;
+	leads.value = null;
 	load();
 });
 watch(text, () => {
