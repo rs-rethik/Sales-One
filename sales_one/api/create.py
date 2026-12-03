@@ -33,6 +33,15 @@ def organization_for_gstin(gstin: str) -> dict:
 	return lead_gstin.organization_for(gstin)
 
 
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
+def check_customer_gstin(gstin: str) -> dict:
+	"""The convert wizard's GSTIN step: customers with the GSTIN, else the GST portal's details (Pranera
+	CRM's check, through Sales One's own lookup site when one is set)."""
+	attendance.require_started_day()
+	return lead_gstin.check(gstin)
+
+
 @frappe.whitelist(methods=["GET"])
 def search_organizations(text: str | None = None) -> list[dict]:
 	attendance.require_started_day()
