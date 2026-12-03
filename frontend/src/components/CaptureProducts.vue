@@ -82,24 +82,40 @@
 		<button
 			v-if="simple && items.length"
 			type="button"
-			class="panel flex flex-col text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
-			aria-label="Change the products or their quantities"
+			class="panel flex flex-col overflow-hidden text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+			aria-label="Change the products, their quantities or rates"
 			@click="browsing = true"
 		>
+			<!-- each product: quantity × rate and the amount, before tax -->
 			<span
 				v-for="line in items"
 				:key="line.item_code"
 				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 			>
 				<ItemThumb :image="line.image" />
-				<span class="min-w-0 flex-1 truncate text-base font-medium text-ink-gray-9">{{
-					line.item_name
-				}}</span>
+				<span class="flex min-w-0 flex-1 flex-col">
+					<span class="truncate text-base font-medium text-ink-gray-9">{{
+						line.item_name
+					}}</span>
+					<span class="truncate text-sm tabular-nums text-ink-gray-6">
+						{{ quantity(line.qty || 0, line.uom) }} ×
+						<span v-if="line.rate != null">{{ exactMoney(line.rate) }}</span>
+						<span v-else class="font-medium text-danger">rate needed</span>
+					</span>
+				</span>
 				<span
-					class="shrink-0 text-base tabular-nums"
-					:class="line.qty ? 'font-semibold text-ink-gray-9' : 'text-ink-gray-5'"
-					>{{ line.qty ? quantity(line.qty, line.uom) : "No quantity" }}</span
+					class="shrink-0 text-base font-semibold tabular-nums"
+					:class="line.rate != null ? 'text-ink-gray-9' : 'text-ink-gray-5'"
+					>{{ line.rate != null ? exactMoney(amountOf(line)) : "—" }}</span
 				>
+			</span>
+			<span
+				class="flex items-center gap-3 border-t border-outline-gray-1 bg-surface-gray-1 px-4 py-3"
+			>
+				<span class="min-w-0 flex-1 text-sm text-ink-gray-7">Total (excl. tax)</span>
+				<span class="shrink-0 text-base font-bold tabular-nums text-ink-gray-9">{{
+					exactMoney(total)
+				}}</span>
 			</span>
 		</button>
 
@@ -170,6 +186,7 @@
 			:lines="items"
 			@add="add"
 			@qty="setQty"
+			@rate="setRate"
 			@remove="removeCode"
 			@scan="scanning = true"
 		/>
@@ -180,14 +197,14 @@
 <script setup>
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import BarcodeScanner from "@/components/BarcodeScanner.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import FormField from "@/components/FormField.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import ProductCatalog from "@/components/ProductCatalog.vue";
 import { get } from "@/utils/api";
-import { quantity } from "@/utils/format";
+import { exactMoney, quantity } from "@/utils/format";
 
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
 // simple: only the item and a quantity (the lead form), without the want, colour and date.
@@ -233,6 +250,8 @@ function add(row) {
 			colour: "",
 			// the lead form's cart starts at one, like a shop's; Capture asks for it on the line
 			qty: props.simple ? 1 : null,
+			// the lead form asks the rate, before tax: the list rate to start with, when there is one
+			rate: props.simple && row.rate != null ? Number(row.rate) : null,
 			want: "Price",
 			required_date: "",
 		});
@@ -245,6 +264,14 @@ function setQty(code, qty) {
 	const line = items.value.find((row) => row.item_code === code);
 	if (line) line.qty = qty;
 }
+
+function setRate(code, rate) {
+	const line = items.value.find((row) => row.item_code === code);
+	if (line) line.rate = rate;
+}
+
+const amountOf = (line) => (Number(line.qty) || 0) * (Number(line.rate) || 0);
+const total = computed(() => items.value.reduce((sum, line) => sum + amountOf(line), 0));
 
 function removeCode(code) {
 	items.value = items.value.filter((line) => line.item_code !== code);

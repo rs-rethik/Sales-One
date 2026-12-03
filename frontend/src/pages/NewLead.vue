@@ -107,7 +107,9 @@
 		<FormFooter
 			label="Save lead"
 			:note="
-				boot.has_sales_person
+				ratesMissing
+					? 'Type the rate for every product.'
+					: boot.has_sales_person
 					? 'The lead is yours; it shows on your pipeline.'
 					: 'The lead goes to the Territory Manager of its city.'
 			"
@@ -171,8 +173,14 @@ let latest = 0;
 
 // enough digits for the country (10 for India): the number is looked up and can be saved
 const complete = computed(() => mobileComplete(form.mobile_no));
+// every product needs the rate the salesperson quotes (before tax)
+const ratesMissing = computed(() => items.value.some((line) => line.rate == null));
 const ready = computed(
-	() => complete.value && form.first_name.trim() && !emailProblem(form.email)
+	() =>
+		complete.value &&
+		form.first_name.trim() &&
+		!emailProblem(form.email) &&
+		!ratesMissing.value
 );
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));
@@ -278,6 +286,7 @@ async function save() {
 				items: items.value.map((line) => ({
 					item_code: line.item_code,
 					qty: line.qty || 0,
+					rate: line.rate,
 				})),
 			},
 		});

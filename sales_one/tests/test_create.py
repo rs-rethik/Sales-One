@@ -59,7 +59,7 @@ class TestCreate(FrappeTestCase):
 		self.assertEqual((again["existing"]["kind"], again["existing"]["name"]), ("lead", lead.name))
 		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 0)
 
-	def test_lead_keeps_the_products_at_the_list_rate(self):
+	def test_lead_keeps_the_products_at_the_rate_typed(self):
 		frappe.set_user("Administrator")
 		make_item(ITEM)
 		price_list = (
@@ -74,18 +74,27 @@ class TestCreate(FrappeTestCase):
 			{
 				"first_name": "Products Test",
 				"mobile_no": "98765 40031",
-				"items": [{"item_code": ITEM, "qty": 4}],
+				# the salesperson's rate wins over the list's 150; amounts are before tax
+				"items": [{"item_code": ITEM, "qty": 4, "rate": 140}],
 			}
 		)
 		lead = frappe.get_doc("CRM Lead", made["name"])
 		self.assertEqual(
-			[(p.product_name, p.qty, p.rate, p.amount) for p in lead.products], [(ITEM, 4, 150, 600)]
+			[(p.product_name, p.qty, p.rate, p.amount) for p in lead.products], [(ITEM, 4, 140, 560)]
 		)
-		self.assertEqual((lead.total, lead.net_total), (600, 600))
+		self.assertEqual((lead.total, lead.net_total), (560, 560))
 
+		with self.assertRaisesRegex(frappe.ValidationError, "type the rate"):
+			create_api.create_lead(
+				{"first_name": "X", "mobile_no": "98765 40033", "items": [{"item_code": ITEM, "qty": 1}]}
+			)
 		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found"):
 			create_api.create_lead(
-				{"first_name": "X", "mobile_no": "98765 40032", "items": [{"item_code": "NO-SUCH-ITEM"}]}
+				{
+					"first_name": "X",
+					"mobile_no": "98765 40032",
+					"items": [{"item_code": "NO-SUCH-ITEM", "rate": 10}],
+				}
 			)
 
 	def test_mobile_lookup_fills_from_the_customer_and_its_contact(self):
@@ -368,7 +377,11 @@ class TestProductsWithCrmItemSync(FrappeTestCase):
 	def test_a_lead_with_an_older_item_saves_and_links_its_product(self):
 		frappe.set_user(REP)
 		made = create_api.create_lead(
-			{"first_name": "Sync Test", "mobile_no": "98765 40091", "items": [{"item_code": ITEM, "qty": 2}]}
+			{
+				"first_name": "Sync Test",
+				"mobile_no": "98765 40091",
+				"items": [{"item_code": ITEM, "qty": 2, "rate": 100}],
+			}
 		)
 		lead = frappe.get_doc("CRM Lead", made["name"])
 		product = lead.products[0].product_code

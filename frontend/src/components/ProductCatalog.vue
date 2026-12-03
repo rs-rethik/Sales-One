@@ -147,6 +147,14 @@
 									@update:model-value="(qty) => $emit('qty', row.name, qty)"
 									@remove="$emit('remove', row.name)"
 								/>
+								<RateInput
+									v-if="chosen.has(row.name)"
+									class="mt-2"
+									:model-value="lineOf(row.name).rate"
+									:name="row.item_name || row.name"
+									:uom="row.stock_uom"
+									@update:model-value="(rate) => $emit('rate', row.name, rate)"
+								/>
 								<button
 									v-else
 									type="button"
@@ -239,6 +247,28 @@
 								@update:model-value="(qty) => $emit('qty', line.item_code, qty)"
 								@remove="$emit('remove', line.item_code)"
 							/>
+							<div class="flex items-center gap-3">
+								<RateInput
+									class="flex-1"
+									:model-value="line.rate"
+									:name="line.item_name"
+									:uom="line.uom"
+									@update:model-value="
+										(rate) => $emit('rate', line.item_code, rate)
+									"
+								/>
+								<span
+									class="w-28 shrink-0 text-right text-base font-semibold tabular-nums"
+									:class="
+										line.rate != null ? 'text-ink-gray-9' : 'text-ink-gray-5'
+									"
+									>{{
+										line.rate != null
+											? exactMoney((Number(line.qty) || 0) * line.rate)
+											: "—"
+									}}</span
+								>
+							</div>
 						</li>
 						<li
 							v-if="!lines.length"
@@ -276,13 +306,14 @@ import BottomSheet from "@/components/BottomSheet.vue";
 import CategoryPicker from "@/components/CategoryPicker.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import QtyStepper from "@/components/QtyStepper.vue";
+import RateInput from "@/components/RateInput.vue";
 import { errorText, get } from "@/utils/api";
 import { exactMoney, quantity } from "@/utils/format";
 
 const open = defineModel({ type: Boolean, default: false });
-// lines: the products on the lead ({ item_code, item_name, uom, available, image, qty })
+// lines: the products on the lead ({ item_code, item_name, uom, available, image, qty, rate })
 const props = defineProps({ lines: { type: Array, default: () => [] } });
-defineEmits(["add", "remove", "qty", "scan"]);
+defineEmits(["add", "remove", "qty", "rate", "scan"]);
 
 const text = ref("");
 const itemGroup = ref("");

@@ -288,7 +288,8 @@ def lead(values: dict) -> dict:
 
 
 def _products(rows) -> list[dict]:
-	"""The products the person is interested in: an item and a quantity, which may be left at 0."""
+	"""The products the person is interested in: an item, a quantity (0 when not known) and the rate
+	the salesperson quoted, before tax, which every product needs."""
 	if rows in (None, ""):
 		return []
 	if not isinstance(rows, list) or len(rows) > MAX_LINES:
@@ -301,7 +302,12 @@ def _products(rows) -> list[dict]:
 		qty = flt(row.get("qty"))
 		if qty < 0:
 			frappe.throw(_("Product {0} ({1}): the quantity can't be below zero.").format(index, code))
-		items.append({"item_code": code, "qty": qty})
+		if row.get("rate") in (None, ""):
+			frappe.throw(_("Product {0} ({1}): type the rate.").format(index, code))
+		rate = flt(row.get("rate"))
+		if rate < 0:
+			frappe.throw(_("Product {0} ({1}): the rate can't be below zero.").format(index, code))
+		items.append({"item_code": code, "qty": qty, "rate": rate})
 	return items
 
 
