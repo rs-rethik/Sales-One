@@ -6,8 +6,11 @@ shown (the user's choice). Two numbers per warehouse:
 - available: in stock minus what submitted Sales Orders still hold (Bin.reserved_qty), never below 0.
 """
 
+from bisect import bisect_right
+
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Count
 from frappe.utils import flt
 
 PAGE = 20
@@ -16,6 +19,15 @@ MAX_BATCHES = 50
 QTY_PRECISION = 3
 ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no"]
 ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
+# the lead form's catalogue: only what is sold (the Stock page still finds every stock item)
+CATALOGUE_FILTERS = {**ITEM_FILTERS, "is_sales_item": 1}
+ITEM_GROUP = "Item Group"
+# a search lists the groups with the most items; the tree's own level lists all of its groups
+MAX_GROUPS = 40
+MAX_GROUP_NODES = 1000
+# the categories' item counts: a new item shows in them within this time
+GROUP_COUNT_KEY = "sales_one_catalogue_group_counts"
+GROUP_COUNT_TTL = 600
 
 
 def search(text: str, start: int = 0) -> dict:
@@ -37,10 +49,11 @@ def search(text: str, start: int = 0) -> dict:
 
 
 def catalogue(text: str | None = None, item_group: str | None = None, start: int = 0) -> dict:
-	"""The product catalogue the lead form shows like a shop: every stock item, or those matching the
-	text, in one item group or all, with stock totals and the list rate. The first page also brings
-	the item groups that have items (with how many), for the group chips."""
-	filters = {**ITEM_FILTERS, **({"item_group": item_group} if item_group else {})}
+	"""The product catalogue the lead form shows like a shop: every sales item, or those matching the
+	text, in one item group (with the groups under it) or all, with stock totals and the list rate."""
+	filters = {**CATALOGUE_FILTERS}
+	if item_group:
+		filters["item_group"] = ["descendants of (inclusive)", item_group]
 	pattern = _like_pattern(text or "")
 	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
 	rows = frappe.get_list(
@@ -52,16 +65,102 @@ def catalogue(text: str | None = None, item_group: str | None = None, start: int
 		start=start,
 		limit_page_length=PAGE + 1,
 	)
-	result = {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
-	if not start:
-		result["groups"] = frappe.get_list(
-			"Item",
-			filters=ITEM_FILTERS,
-			fields=["item_group as name", "count(name) as count"],
-			group_by="item_group",
-			order_by="count desc",
-		)
-	return result
+	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
+
+
+def item_groups(parent: str | None = None, text: str | None = None) -> dict:
+	"""The catalogue's categories, from the Item Group tree (thousands of groups, so never all at once):
+	- no text: the groups right under ``parent`` (the top of the tree when none), with the trail of
+	  groups from the top down to ``parent``;
+	- text: any group whose name has it, the ones with the most items first (MAX_GROUPS of them).
+	Each row has how many catalogue items it holds, its sub-groups' included; empty groups are left out.
+	"""
+	group = frappe.qb.DocType(ITEM_GROUP)
+	pattern = _like_pattern(text or "")
+	if pattern:
+		where, parent = group.name.like(pattern), None
+	else:
+		parent = parent or _top_group()
+		where = group.parent_item_group == parent
+	nodes = (
+		frappe.qb.from_(group)
+		.select(group.name, group.is_group, group.lft, group.rgt)
+		.where(where)
+		.orderby(group.name)
+		.limit(MAX_GROUP_NODES)
+	).run(as_dict=True)
+	counts = _item_counts([node.name for node in nodes])
+	rows = [
+		{"name": node.name, "is_group": node.is_group, "count": counts[node.name]}
+		for node in nodes
+		if counts.get(node.name)
+	]
+	rows.sort(key=lambda row: -row["count"])
+	return {
+		"parent": parent,
+		"trail": _trail(parent),
+		"rows": rows[:MAX_GROUPS] if pattern else rows,
+	}
+
+
+def _top_group() -> str | None:
+	return frappe.db.get_value(ITEM_GROUP, {"parent_item_group": ["in", ["", None]]}, "name")
+
+
+def _trail(name: str | None) -> list[str]:
+	"""The groups from just under the top of the tree down to ``name``, for the sheet's breadcrumb."""
+	if not name:
+		return []
+	bounds = frappe.db.get_value(ITEM_GROUP, name, ["lft", "rgt"])
+	if not bounds:
+		return []
+	group = frappe.qb.DocType(ITEM_GROUP)
+	chain = (
+		frappe.qb.from_(group)
+		.select(group.name)
+		.where((group.lft <= bounds[0]) & (group.rgt >= bounds[1]))
+		.where(group.parent_item_group.isnotnull() & (group.parent_item_group != ""))
+		.orderby(group.lft)
+	).run(pluck=True)
+	return chain
+
+
+def _item_counts(names: list[str]) -> dict:
+	"""{group: catalogue items in it and in every group under it} for these groups."""
+	totals = _group_totals()
+	return {name: totals.get(name, 0) for name in names}
+
+
+def _group_totals() -> dict:
+	"""{group: catalogue items in it and under it} for the whole Item Group tree, kept for
+	GROUP_COUNT_TTL. Two small queries (items per group, the tree's lft and rgt) and one pass: in lft
+	order a group and everything under it are one run, so its total is a difference of running sums.
+	Read for the system: only counts, and the API checks Item read first (api/stock.py)."""
+	cached = frappe.cache.get_value(GROUP_COUNT_KEY, expires=True)
+	if cached is not None:
+		return cached
+	item = frappe.qb.DocType("Item")
+	direct = dict(
+		(
+			frappe.qb.from_(item)
+			.select(item.item_group, Count(item.name))
+			.where((item.disabled == 0) & (item.is_stock_item == 1) & (item.has_variants == 0))
+			.where(item.is_sales_item == 1)
+			.groupby(item.item_group)
+		).run()
+	)
+	group = frappe.qb.DocType(ITEM_GROUP)
+	nodes = frappe.qb.from_(group).select(group.name, group.lft, group.rgt).orderby(group.lft).run()
+	lfts = [lft for _name, lft, _rgt in nodes]
+	running = [0]
+	for name, _lft, _rgt in nodes:
+		running.append(running[-1] + direct.get(name, 0))
+	totals = {}
+	for index, (name, _lft, rgt) in enumerate(nodes):
+		last = bisect_right(lfts, rgt)  # the groups whose lft is within this group's range
+		totals[name] = running[last] - running[index]
+	frappe.cache.set_value(GROUP_COUNT_KEY, totals, expires_in_sec=GROUP_COUNT_TTL)
+	return totals
 
 
 def lines_for(item_codes: list[str]) -> list[frappe._dict]:

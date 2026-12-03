@@ -45,37 +45,8 @@
 							aria-label="Search products"
 						/>
 					</div>
-					<!-- item groups, like a shop's departments -->
-					<div
-						v-if="groups.length > 1"
-						class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
-						role="radiogroup"
-						aria-label="Item group"
-					>
-						<button
-							v-for="group in [{ name: '', count: total }, ...groups]"
-							:key="group.name"
-							type="button"
-							role="radio"
-							:aria-checked="itemGroup === group.name"
-							class="flex h-8 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-sm font-medium transition-colors"
-							:class="
-								itemGroup === group.name
-									? 'border-transparent bg-brand text-white'
-									: 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
-							"
-							@click="itemGroup = group.name"
-						>
-							{{ group.name || "All" }}
-							<span
-								class="tabular-nums"
-								:class="
-									itemGroup === group.name ? 'text-white/80' : 'text-ink-gray-5'
-								"
-								>{{ group.count }}</span
-							>
-						</button>
-					</div>
+					<!-- the Item Group tree, thousands of groups: one button, a sheet to browse or search -->
+					<CategoryPicker v-model="itemGroup" />
 				</header>
 
 				<main class="min-h-0 flex-1 overflow-y-auto">
@@ -135,7 +106,7 @@
 							</div>
 							<div class="flex flex-1 flex-col gap-1 p-3">
 								<span
-									class="line-clamp-2 text-sm font-semibold leading-snug text-ink-gray-9"
+									class="line-clamp-2 min-h-[2.75em] text-sm font-semibold leading-snug text-ink-gray-9"
 									>{{ row.item_name || row.name }}</span
 								>
 								<span class="truncate text-xs text-ink-gray-5">{{
@@ -152,10 +123,17 @@
 										>Price on request</span
 									>
 								</span>
+								<!-- always there, so prices and buttons line up across a row -->
 								<span
-									v-if="row.available > 0"
-									class="truncate text-xs tabular-nums text-ink-gray-6"
-									>{{ quantity(row.available, row.stock_uom) }} free</span
+									class="truncate text-xs tabular-nums"
+									:class="
+										row.available > 0 ? 'text-ink-gray-6' : 'text-ink-gray-5'
+									"
+									>{{
+										row.available > 0
+											? `${quantity(row.available, row.stock_uom)} free`
+											: "None free"
+									}}</span
 								>
 							</div>
 							<div class="px-3 pb-3">
@@ -295,6 +273,7 @@
 import { Button } from "frappe-ui";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import CategoryPicker from "@/components/CategoryPicker.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import QtyStepper from "@/components/QtyStepper.vue";
 import { errorText, get } from "@/utils/api";
@@ -308,7 +287,6 @@ defineEmits(["add", "remove", "qty", "scan"]);
 const text = ref("");
 const itemGroup = ref("");
 const rows = ref([]);
-const groups = ref([]);
 const more = ref(false);
 const loading = ref(false);
 const error = ref("");
@@ -331,7 +309,6 @@ function finish() {
 	cartOpen.value = false;
 	open.value = false;
 }
-const total = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0));
 
 async function load(start = 0) {
 	const mine = ++ticket;
@@ -347,8 +324,6 @@ async function load(start = 0) {
 		if (mine !== ticket) return;
 		rows.value = start ? [...rows.value, ...result.rows] : result.rows;
 		more.value = result.more;
-		// the groups come with the first page of all items; a search keeps the chips as they were
-		if (result.groups && !text.value.trim() && !itemGroup.value) groups.value = result.groups;
 	} catch (e) {
 		if (mine === ticket)
 			error.value = errorText(e, "The products couldn't be loaded. Try again.");

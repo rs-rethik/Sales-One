@@ -19,6 +19,13 @@ def get_catalogue(text: str | None = None, item_group: str | None = None, start:
 
 
 @frappe.whitelist(methods=["GET"])
+def get_item_groups(parent: str | None = None, text: str | None = None) -> dict:
+	"""The catalogue's categories: one level of the Item Group tree, or the groups a search finds."""
+	_require_stock_access()
+	return stock.item_groups(parent, text)
+
+
+@frappe.whitelist(methods=["GET"])
 def get_item_stock(item_code: str) -> dict:
 	_require_stock_access()
 	return stock.item_stock(item_code)

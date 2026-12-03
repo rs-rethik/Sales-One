@@ -15,34 +15,20 @@
 				>{{ row.deal_value ? money(row.deal_value, row.currency) : "—" }}</span
 			>
 		</span>
-		<span class="truncate text-sm text-ink-gray-6">{{ second }}</span>
-		<span class="flex items-center gap-2 pt-2">
-			<span v-if="showOwner" class="flex min-w-0 items-center gap-1.5">
+		<span class="min-h-5 truncate text-sm text-ink-gray-6">{{ second || "\u00a0" }}</span>
+		<!-- the same lines on every card, so cards line up: owner and badge, then phone or closing
+		     date (a list of one's own has no owner: the phone takes its place) -->
+		<span class="flex min-h-6 items-center gap-2 pt-2">
+			<span v-if="showOwner" class="flex min-w-0 flex-1 items-center gap-1.5">
 				<InitialsAvatar :name="row.owner_name || '?'" size="xs" />
 				<span class="truncate text-sm text-ink-gray-7">{{
 					firstName(row.owner_name) || "Unassigned"
 				}}</span>
 			</span>
-			<StatusBadge v-if="badge" :badge="badge" />
-			<span
-				v-if="isDeal"
-				class="ml-auto flex shrink-0 items-center gap-1 text-sm"
-				:class="closingLate ? 'text-danger' : 'text-ink-gray-6'"
-				:title="
-					row.expected_closure_date ? 'Expected closing date' : 'No closing date yet'
-				"
-			>
-				<LucideCalendarClock class="size-3.5" aria-hidden="true" />
-				{{ closingText }}
-			</span>
-			<span
-				v-else-if="row.mobile_no"
-				class="ml-auto flex shrink-0 items-center gap-1 text-sm text-ink-gray-6"
-			>
-				<LucidePhone class="size-3.5" aria-hidden="true" />
-				{{ row.mobile_no }}
-			</span>
+			<span v-else class="flex min-w-0 flex-1"><ContactLine /></span>
+			<StatusBadge v-if="badge" :badge="badge" class="shrink-0" />
 		</span>
+		<span v-if="showOwner" class="flex min-h-5 min-w-0"><ContactLine /></span>
 	</button>
 </template>
 
@@ -51,7 +37,9 @@
 // list), how it's doing and when it should close. A lead: name, company, owner and phone.
 // The board (PipelineBoard) handles tapping and dragging it.
 import dayjs from "dayjs";
-import { computed } from "vue";
+import { computed, h } from "vue";
+import LucideCalendarClock from "~icons/lucide/calendar-clock";
+import LucidePhone from "~icons/lucide/phone";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { firstName, money } from "@/utils/format";
@@ -85,6 +73,34 @@ const closingText = computed(() =>
 		? dayjs(props.row.expected_closure_date).format("D MMM")
 		: "No date"
 );
+
+// the card's last line: a deal's closing date, a lead's phone; "No phone" when it has none, so every
+// card keeps the same lines
+function ContactLine() {
+	const deal = isDeal.value;
+	const text = deal ? closingText.value : props.row.mobile_no || "No phone";
+	const tone = deal
+		? closingLate.value
+			? "text-danger"
+			: "text-ink-gray-6"
+		: props.row.mobile_no
+		? "text-ink-gray-6"
+		: "text-ink-gray-5";
+	return h(
+		"span",
+		{
+			class: ["flex min-w-0 items-center gap-1 text-sm tabular-nums", tone],
+			title: deal && !props.row.expected_closure_date ? "No closing date yet" : undefined,
+		},
+		[
+			h(deal ? LucideCalendarClock : LucidePhone, {
+				class: "size-3.5 shrink-0",
+				"aria-hidden": "true",
+			}),
+			h("span", { class: "truncate" }, text),
+		]
+	);
+}
 </script>
 
 <style scoped>
