@@ -50,12 +50,19 @@ class TestCreate(FrappeTestCase):
 
 	def test_lead_is_mine_and_a_known_number_makes_nothing(self):
 		made = create_api.create_lead(
-			{"first_name": "Ravi Test", "mobile_no": "98765 40001", "organization": "Ravi Knits Test"}
+			{
+				"lead_temperature": "Warm",
+				"first_name": "Ravi Test",
+				"mobile_no": "98765 40001",
+				"organization": "Ravi Knits Test",
+			}
 		)
 		lead = frappe.get_doc("CRM Lead", made["name"])
 		self.assertEqual((lead.lead_owner, lead.first_name), (REP, "Ravi Test"))
 
-		again = create_api.create_lead({"first_name": "Someone Else", "mobile_no": "+91 9876540001"})
+		again = create_api.create_lead(
+			{"lead_temperature": "Warm", "first_name": "Someone Else", "mobile_no": "+91 9876540001"}
+		)
 		self.assertEqual((again["existing"]["kind"], again["existing"]["name"]), ("lead", lead.name))
 		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 0)
 
@@ -72,6 +79,7 @@ class TestCreate(FrappeTestCase):
 
 		made = create_api.create_lead(
 			{
+				"lead_temperature": "Warm",
 				"first_name": "Products Test",
 				"mobile_no": "98765 40031",
 				# the salesperson's rate wins over the list's 150; amounts are before tax
@@ -86,11 +94,17 @@ class TestCreate(FrappeTestCase):
 
 		with self.assertRaisesRegex(frappe.ValidationError, "type the rate"):
 			create_api.create_lead(
-				{"first_name": "X", "mobile_no": "98765 40033", "items": [{"item_code": ITEM, "qty": 1}]}
+				{
+					"lead_temperature": "Warm",
+					"first_name": "X",
+					"mobile_no": "98765 40033",
+					"items": [{"item_code": ITEM, "qty": 1}],
+				}
 			)
 		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found"):
 			create_api.create_lead(
 				{
+					"lead_temperature": "Warm",
 					"first_name": "X",
 					"mobile_no": "98765 40032",
 					"items": [{"item_code": "NO-SUCH-ITEM", "rate": 10}],
@@ -140,11 +154,34 @@ class TestCreate(FrappeTestCase):
 		)
 		self.assertEqual(create_api.lookup_mobile("98765 40099"), {"existing": None, "customers": []})
 
+	def test_lead_needs_a_temperature_and_keeps_the_job_title(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "lead temperature"):
+			create_api.create_lead({"first_name": "Temp Test", "mobile_no": "98765 40101"})
+		made = create_api.create_lead(
+			{
+				"first_name": "Temp Test",
+				"mobile_no": "98765 40102",
+				"lead_temperature": "Hot",
+				"job_title": "Purchase Manager",
+			}
+		)
+		self.assertEqual(
+			frappe.db.get_value("CRM Lead", made["name"], ["lead_temperature", "job_title"]),
+			("Hot", "Purchase Manager"),
+		)
+		# no job title typed: saved as N/A
+		blank = create_api.create_lead(
+			{"first_name": "Temp Test", "mobile_no": "98765 40103", "lead_temperature": "Cold"}
+		)
+		self.assertEqual(frappe.db.get_value("CRM Lead", blank["name"], "job_title"), "N/A")
+
 	def test_lead_needs_a_mobile_and_a_name(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "10-digit mobile"):
-			create_api.create_lead({"first_name": "Ravi Test", "mobile_no": "12345"})
+			create_api.create_lead(
+				{"lead_temperature": "Warm", "first_name": "Ravi Test", "mobile_no": "12345"}
+			)
 		with self.assertRaisesRegex(frappe.ValidationError, "person's name"):
-			create_api.create_lead({"mobile_no": "98765 40002"})
+			create_api.create_lead({"lead_temperature": "Warm", "mobile_no": "98765 40002"})
 
 	def test_deal_with_a_new_organisation_starts_at_the_first_stage(self):
 		made = create_api.create_deal(
@@ -344,7 +381,9 @@ class TestCreate(FrappeTestCase):
 	def test_forms_wait_for_the_check_in(self):
 		frappe.set_user(LATE)
 		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
-			create_api.create_lead({"first_name": "X", "mobile_no": "98765 40009"})
+			create_api.create_lead(
+				{"lead_temperature": "Warm", "first_name": "X", "mobile_no": "98765 40009"}
+			)
 
 
 class TestProductsWithCrmItemSync(FrappeTestCase):
@@ -378,6 +417,7 @@ class TestProductsWithCrmItemSync(FrappeTestCase):
 		frappe.set_user(REP)
 		made = create_api.create_lead(
 			{
+				"lead_temperature": "Warm",
 				"first_name": "Sync Test",
 				"mobile_no": "98765 40091",
 				"items": [{"item_code": ITEM, "qty": 2, "rate": 100}],

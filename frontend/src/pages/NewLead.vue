@@ -56,6 +56,15 @@
 					placeholder="Senthil Kumar"
 				/>
 			</FormField>
+			<FormField v-slot="{ id }" label="Job title · optional">
+				<input
+					:id="id"
+					v-model="form.job_title"
+					type="text"
+					class="field"
+					placeholder="Purchase Manager"
+				/>
+			</FormField>
 			<!-- the GST name replaces what was typed: the lead carries the registered name -->
 			<GstinField v-model="form.gstin" @found="onGstFound" />
 			<FormField v-slot="{ id }" label="Company">
@@ -102,12 +111,23 @@
 					allow-empty
 				/>
 			</FormField>
+			<!-- CRM Lead's own Lead Temperature, required on every lead -->
+			<FormField v-slot="{ id }" label="Lead temperature">
+				<ChoicePills
+					:id="id"
+					v-model="form.lead_temperature"
+					:options="['Hot', 'Warm', 'Cold']"
+					aria-label="Lead temperature"
+				/>
+			</FormField>
 			<CaptureProducts v-model="items" simple />
 		</PageBody>
 		<FormFooter
 			label="Save lead"
 			:note="
-				ratesMissing
+				!form.lead_temperature
+					? 'Pick the lead temperature: Hot, Warm or Cold.'
+					: ratesMissing
 					? 'Type the rate for every product.'
 					: boot.has_sales_person
 					? 'The lead is yours; it shows on your pipeline.'
@@ -125,6 +145,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CaptureProducts from "@/components/CaptureProducts.vue";
+import ChoicePills from "@/components/ChoicePills.vue";
 import CompanyInput from "@/components/CompanyInput.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import EmailInput from "@/components/EmailInput.vue";
@@ -148,6 +169,8 @@ const router = useRouter();
 const form = reactive({
 	mobile_no: "",
 	first_name: "",
+	job_title: "",
+	lead_temperature: "",
 	organization: "",
 	gstin: "",
 	state: "",
@@ -180,7 +203,8 @@ const ready = computed(
 		complete.value &&
 		form.first_name.trim() &&
 		!emailProblem(form.email) &&
-		!ratesMissing.value
+		!ratesMissing.value &&
+		Boolean(form.lead_temperature)
 );
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));

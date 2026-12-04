@@ -15,7 +15,9 @@ from sales_one import gstin as lead_gstin
 from sales_one import places, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
+	NO_JOB_TITLE,
 	TASK_TIME,
+	TEMPERATURES,
 	add_products,
 	attach_own_file,
 	clean_mobile,
@@ -249,13 +251,28 @@ def _cities(addresses: list[str | None]) -> dict:
 
 def lead(values: dict) -> dict:
 	data = _fields(
-		values, ("first_name", "organization", "mobile_no", "email", "state", "city", "source", "gstin")
+		values,
+		(
+			"first_name",
+			"job_title",
+			"organization",
+			"mobile_no",
+			"email",
+			"state",
+			"city",
+			"source",
+			"gstin",
+			"lead_temperature",
+		),
 	)
 	data.mobile_no = clean_mobile(data.mobile_no)
 	data.gstin = lead_gstin.clean(data.gstin)
 	data.email = check_email(data.email)
 	if not data.first_name:
 		frappe.throw(_("Type the person's name."))
+	# how warm the lead is: CRM Lead's own Lead Temperature, which Sales One asks for every lead
+	if data.lead_temperature not in TEMPERATURES:
+		frappe.throw(_("Pick the lead temperature: Hot, Warm or Cold."))
 	items = _products(values.get("items"))
 	existing = _existing(data.mobile_no)
 	if existing:
@@ -268,10 +285,12 @@ def lead(values: dict) -> dict:
 	doc.update(
 		{
 			"first_name": data.first_name,
+			"job_title": data.job_title or NO_JOB_TITLE,
 			"organization": data.organization,
 			"mobile_no": data.mobile_no,
 			"email": data.email,
 			"source": _source(data.source),
+			"lead_temperature": data.lead_temperature,
 		}
 	)
 	places.place_new_lead(doc, data.state, data.city)

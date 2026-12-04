@@ -26,7 +26,13 @@ class TestNewLeadOwner(FrappeTestCase):
 		start_day(user)
 		frappe.set_user(user)
 		return create_api.create_lead(
-			{"first_name": "Owner Test", "mobile_no": mobile, "state": "", "city": "SO North City"}
+			{
+				"lead_temperature": "Warm",
+				"first_name": "Owner Test",
+				"mobile_no": mobile,
+				"state": "",
+				"city": "SO North City",
+			}
 		)
 
 	def test_a_sales_person_gets_the_lead_they_make(self):

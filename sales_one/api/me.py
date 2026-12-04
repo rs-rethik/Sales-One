@@ -19,3 +19,11 @@ def get_team(period: str = "month") -> dict:
 	if period not in team.PERIODS:
 		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(team.PERIODS), period))
 	return team.overview(frappe.session.user, period)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_team_day(user: str) -> dict:
+	"""A teammate's day so far (check-ins with where they were, status changes, check-out), for
+	someone who may see them on Team: a manager, their regional manager, or themselves."""
+	attendance.require_started_day()
+	return team.day(frappe.session.user, user)

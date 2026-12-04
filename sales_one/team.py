@@ -67,6 +67,8 @@ def overview(user: str, period: str = "month") -> dict:
 			"open_value": sum(r["open_value"] for r in rows),
 			"open_count": sum(r["open_count"] for r in rows),
 			"on_duty": sum(1 for r in rows if r["state"] == "on_duty"),
+			"ended": sum(1 for r in rows if r["state"] == "ended"),
+			"not_started": sum(1 for r in rows if r["state"] == "not_started"),
 		},
 	}
 
@@ -123,17 +125,13 @@ def _period_start(period: str):
 
 
 def _status_today(users: list[str]) -> dict:
-	"""{user: on duty / ended, since, current status} from today's check-ins and status changes."""
+	"""{user: on duty / ended, since, current status, where they checked in and out} from today's
+	check-ins and status changes. ``first_in``: the day's first check-in (a day started again after
+	an End day by mistake keeps it); ``check_in`` / ``check_out``: the latest one's place."""
 	if not users:
 		return {}
 	today = getdate(nowdate())
-	check_in = frappe.qb.DocType("Sales Check In")
-	logs = (
-		frappe.qb.from_(check_in)
-		.select(check_in.user, check_in.log_type, check_in.time, check_in.work_mode)
-		.where(check_in.user.isin(users) & (check_in.time >= today))
-		.orderby(check_in.time)
-	).run(as_dict=True)
+	logs = _check_ins_today(users)
 	change = frappe.qb.DocType("Sales Status Change")
 	changes = (
 		frappe.qb.from_(change)
@@ -142,15 +140,89 @@ def _status_today(users: list[str]) -> dict:
 		.orderby(change.time)
 	).run(as_dict=True)
 	state = {}
+	first_in = {}
 	for log in logs:
 		if log.log_type == "In":
-			state[log.user] = {"state": "on_duty", "since": str(log.time), "work_mode": log.work_mode}
+			first_in.setdefault(log.user, str(log.time))
+			state[log.user] = {
+				"state": "on_duty",
+				"since": str(log.time),
+				"work_mode": log.work_mode,
+				"check_in": _place(log),
+			}
 		else:
-			state[log.user] = {"state": "ended", "ended_at": str(log.time)}
+			state[log.user] = {
+				**state.get(log.user, {}),
+				"state": "ended",
+				"ended_at": str(log.time),
+				"check_out": _place(log),
+			}
+	for user, time in first_in.items():
+		state[user]["first_in"] = time
 	for row in changes:
 		if state.get(row.user, {}).get("state") == "on_duty":
 			state[row.user]["work_mode"] = row.status
 	return state
+
+
+def day(user: str, person: str) -> dict:
+	"""``person``'s day so far, for ``user`` who may see them (members): check-ins and check-outs with
+	where they were, and the status changes between them, oldest first."""
+	if person not in members(user):
+		frappe.throw(frappe._("{0} isn't in your team.").format(person), frappe.PermissionError)
+	today = getdate(nowdate())
+	events = [
+		{
+			"kind": "in" if log.log_type == "In" else "out",
+			"time": str(log.time),
+			"work_mode": log.work_mode,
+			"note": log.note,
+			"place": _place(log),
+		}
+		for log in _check_ins_today([person])
+	]
+	change = frappe.qb.DocType("Sales Status Change")
+	events += [
+		{"kind": "status", "time": str(row.time), "work_mode": row.status}
+		for row in (
+			frappe.qb.from_(change)
+			.select(change.status, change.time)
+			.where((change.user == person) & (change.time >= today))
+		).run(as_dict=True)
+	]
+	events.sort(key=lambda event: event["time"])
+	return {
+		"user": person,
+		"full_name": frappe.utils.get_fullname(person),
+		"date": str(today),
+		"events": events,
+	}
+
+
+def _check_ins_today(users: list[str]) -> list:
+	check_in = frappe.qb.DocType("Sales Check In")
+	return (
+		frappe.qb.from_(check_in)
+		.select(
+			check_in.user,
+			check_in.log_type,
+			check_in.time,
+			check_in.work_mode,
+			check_in.note,
+			check_in.latitude,
+			check_in.longitude,
+			check_in.accuracy,
+		)
+		.where(check_in.user.isin(users) & (check_in.time >= getdate(nowdate())))
+		.orderby(check_in.time)
+	).run(as_dict=True)
+
+
+def _place(log) -> dict | None:
+	"""Where a check-in or check-out was made: its GPS point and how sure the phone was (metres)."""
+	if log.latitude is None or log.longitude is None:
+		return None
+	return {"latitude": log.latitude, "longitude": log.longitude, "accuracy": log.accuracy}
 
 
 def _overdue_filter(task):

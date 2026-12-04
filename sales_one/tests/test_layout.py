@@ -219,6 +219,33 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertEqual(rows[LATE]["state"], "not_started")
 		self.assertNotIn(MANAGER, rows)
 
+	def test_team_shows_where_and_when_they_checked_in_and_their_day(self):
+		frappe.set_user(MANAGER)
+		team = me_api.get_team("today")
+		rows = {r["user"]: r for r in team["rows"]}
+		self.assertEqual(
+			(rows[REP]["check_in"]["latitude"], rows[REP]["check_in"]["longitude"]), (11.1, 77.3)
+		)
+		self.assertTrue(rows[REP]["first_in"])
+		self.assertEqual(
+			team["totals"]["not_started"], sum(1 for r in team["rows"] if r["state"] == "not_started")
+		)
+
+		# the day's log: the check-in with its place, then a status change
+		frappe.set_user(REP)
+		attendance_api.set_status("Field")
+		frappe.set_user(MANAGER)
+		day = me_api.get_team_day(REP)
+		self.assertEqual([e["kind"] for e in day["events"]], ["in", "status"])
+		self.assertEqual(day["events"][0]["place"]["latitude"], 11.1)
+		self.assertEqual(day["events"][1]["work_mode"], "Field")
+
+		# a rep sees only their own day
+		frappe.set_user(REP)
+		self.assertEqual(me_api.get_team_day(REP)["user"], REP)
+		with self.assertRaises(frappe.PermissionError):
+			me_api.get_team_day(OTHER_REP)
+
 	def test_managers_can_start_their_day(self):
 		frappe.set_user(MANAGER)
 		self.assertEqual(attendance_api.get_status()["state"], "on_duty")

@@ -48,6 +48,44 @@
 			>
 		</p>
 
+		<!-- when and where they checked in (and out), and the day's log -->
+		<div
+			v-if="row.state !== 'not_started'"
+			class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+		>
+			<!-- the line above says "since …" while they work: the in-time shows once the day has
+			     ended, or when it was started again (the first check-in of the day) -->
+			<span v-if="showTimes" class="tabular-nums text-ink-gray-6">
+				In {{ timeOf(row.first_in || row.since) }}
+				<template v-if="row.state === 'ended'"> · Out {{ timeOf(row.ended_at) }}</template>
+			</span>
+			<a
+				v-if="place"
+				:href="mapUrl(place)"
+				target="_blank"
+				rel="noopener"
+				class="flex items-center gap-1 font-medium text-brand-ink hover:underline"
+				:aria-label="`Where ${row.full_name} ${
+					row.state === 'ended' ? 'ended the day' : 'checked in'
+				}, on a map`"
+			>
+				<LucideMapPin class="size-3.5 shrink-0" aria-hidden="true" />
+				Map
+				<span v-if="accuracyText(place)" class="font-normal text-ink-gray-5">{{
+					accuracyText(place)
+				}}</span>
+			</a>
+			<span v-else class="text-ink-gray-5">No location shared</span>
+			<button
+				type="button"
+				class="ml-auto flex items-center gap-1 font-medium text-brand-ink hover:underline"
+				@click="dayOpen = true"
+			>
+				Today's log <LucideChevronRight class="size-3.5" aria-hidden="true" />
+			</button>
+		</div>
+		<TeamDay v-model="dayOpen" :user="row.user" :name="row.full_name" />
+
 		<div class="flex items-center gap-4">
 			<!-- win rate: deals won out of deals closed (won or lost) in the period -->
 			<div class="relative grid size-16 shrink-0 place-items-center sm:size-[76px]">
@@ -109,8 +147,10 @@
 <script setup>
 // One person on the Team screen: today's status, the period's numbers, and a link to their deals.
 import { Avatar } from "frappe-ui";
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import TeamDay from "@/components/TeamDay.vue";
 import { money, timeOf } from "@/utils/format";
+import { accuracyText, mapUrl } from "@/utils/place";
 import { statusOf } from "@/utils/status";
 
 const props = defineProps({
@@ -119,6 +159,17 @@ const props = defineProps({
 	rank: { type: Number, default: 0 },
 	reach: { type: String, default: "me" },
 });
+
+const dayOpen = ref(false);
+const showTimes = computed(
+	() =>
+		props.row.state === "ended" ||
+		(props.row.first_in && props.row.first_in !== props.row.since)
+);
+// where they are reported from: the check-out once the day has ended, else the latest check-in
+const place = computed(() =>
+	props.row.state === "ended" ? props.row.check_out : props.row.check_in
+);
 
 const dot = computed(() => statusOf(props.row.state === "on_duty" ? props.row.work_mode : "").dot);
 

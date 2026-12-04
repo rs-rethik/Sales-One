@@ -26,6 +26,8 @@ MAX_ITEMS = 30
 TASK_TIME = "10:00:00"
 # Walk-ins and event stalls have CRM lead sources already; visits and meetings come from Settings.
 SOURCES = {"Walk-in": "Walk In", "Event": "Exhibition"}
+# a lead's Job Title when none was typed, so the field is never left blank
+NO_JOB_TITLE = "N/A"
 # CRM Product's link to its ERPNext Item, where CRM's ERPNext Item sync is installed
 ERPNEXT_ITEM_FIELD = "erpnext_item_code"
 
@@ -357,7 +359,9 @@ def _new_lead(data):
 			"organization": data.company_name,
 			"mobile_no": data.mobile_no,
 			"email": data.email,
-			"job_title": data.designation,
+			"job_title": data.designation or NO_JOB_TITLE,
+			# the Hot, Warm or Cold asked on Capture, on the lead too
+			"lead_temperature": data.temperature,
 			"source": _source(data.place_type),
 		}
 	)

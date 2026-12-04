@@ -64,6 +64,7 @@ class TestLeadGstin(FrappeTestCase):
 		frappe.set_user(REP)
 		made = create_api.create_lead(
 			{
+				"lead_temperature": "Warm",
 				"first_name": "Gstin Test",
 				"mobile_no": "98765 40071",
 				"organization": "Velan Fabrics Private Limited",
@@ -78,8 +79,17 @@ class TestLeadGstin(FrappeTestCase):
 	def test_a_wrong_gstin_stops_the_lead_and_none_is_fine(self):
 		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't valid"):
-			create_api.create_lead({"first_name": "Gstin Test", "mobile_no": "98765 40072", "gstin": "33ABC"})
-		made = create_api.create_lead({"first_name": "No Gstin Test", "mobile_no": "98765 40073"})
+			create_api.create_lead(
+				{
+					"lead_temperature": "Warm",
+					"first_name": "Gstin Test",
+					"mobile_no": "98765 40072",
+					"gstin": "33ABC",
+				}
+			)
+		made = create_api.create_lead(
+			{"lead_temperature": "Warm", "first_name": "No Gstin Test", "mobile_no": "98765 40073"}
+		)
 		self.assertFalse(frappe.db.get_value("CRM Lead", made["name"], "custom_gstin"))
 
 
