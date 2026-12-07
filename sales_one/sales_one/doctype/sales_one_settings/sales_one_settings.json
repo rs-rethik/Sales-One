@@ -15,6 +15,13 @@
   "visit_source",
   "meeting_source",
   "requirement_status",
+  "email_section",
+  "mailboxes",
+  "ai_section",
+  "ai_api_key",
+  "ai_model",
+  "column_break_ai",
+  "ai_business_context",
   "push_section",
   "vapid_public_key",
   "vapid_private_key"
@@ -81,6 +88,47 @@
    "description": "A lead moves to this status when a bulk enquiry is captured. Empty: the status stays."
   },
   {
+   "fieldname": "email_section",
+   "fieldtype": "Section Break",
+   "label": "Email in Chat",
+   "description": "Mail from these Email Accounts shows in Sales One's Chat tab, under the Gmail chip and in All. Each row lets one user read an account's received mail and reply from it. Logins and fetching stay in the Email Account."
+  },
+  {
+   "fieldname": "mailboxes",
+   "fieldtype": "Table",
+   "label": "Mailboxes",
+   "options": "Sales One Mailbox Access"
+  },
+  {
+   "fieldname": "ai_section",
+   "fieldtype": "Section Break",
+   "label": "AI in Chat",
+   "description": "Sales One's own AI for reply suggestions and the Fix button (spelling and grammar) in WhatsApp chats and email. It doesn't use Pranera Connect's AI key or budget. Without a key, both are hidden."
+  },
+  {
+   "fieldname": "ai_api_key",
+   "fieldtype": "Password",
+   "label": "Anthropic API Key",
+   "length": 255
+  },
+  {
+   "default": "claude-haiku-5-5",
+   "fieldname": "ai_model",
+   "fieldtype": "Data",
+   "label": "AI Model",
+   "description": "An Anthropic model name, such as claude-haiku-5-5."
+  },
+  {
+   "fieldname": "column_break_ai",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ai_business_context",
+   "fieldtype": "Small Text",
+   "label": "About the Company",
+   "description": "A few lines the AI reads before it suggests replies: what the company sells and how it talks to customers."
+  },
+  {
    "fieldname": "push_section",
    "fieldtype": "Section Break",
    "label": "Phone notifications",
@@ -102,7 +150,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-29 10:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",

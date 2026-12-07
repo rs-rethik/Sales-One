@@ -11,6 +11,8 @@ dependencies = [
     # "frappe~=15.0.0" # Installed and managed by bench.
     # Web Push to the phones of Sales One users (sales_one/push.py)
     "pywebpush>=2.0,<3",
+    # Sales One's AI: reply suggestions and the Fix button in Chat (sales_one/ai.py)
+    "anthropic>=1.0",
 ]
 
 [build-system]

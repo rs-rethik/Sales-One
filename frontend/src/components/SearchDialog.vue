@@ -19,11 +19,34 @@
 						v-model="text"
 						type="search"
 						class="search-input h-14 min-w-0 flex-1 border-0 bg-transparent px-1 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:outline-none focus:ring-0"
-						aria-label="Search deals, leads, customers and items"
-						placeholder="Names, phone numbers, GSTIN, items"
+						:aria-label="label"
+						:placeholder="
+							listening ? 'Listening… say a name, number or item' : placeholder
+						"
 						autocomplete="off"
 						enterkeyhint="search"
 					/>
+					<!-- search by voice: tap, speak, and the words fill the box -->
+					<button
+						v-if="canListen"
+						type="button"
+						class="tap relative grid size-10 shrink-0 place-items-center rounded-full"
+						:class="
+							listening
+								? 'bg-surface-red-2 text-ink-red-6'
+								: 'text-ink-gray-6 hover:bg-surface-gray-2'
+						"
+						:aria-label="listening ? 'Stop listening' : 'Search by voice'"
+						:aria-pressed="listening"
+						@click="toggleVoice"
+					>
+						<span
+							v-if="listening"
+							class="voice-ring absolute inset-0 rounded-full"
+							aria-hidden="true"
+						/>
+						<LucideMic class="relative size-5" />
+					</button>
 					<button
 						type="button"
 						class="tap rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
@@ -33,6 +56,14 @@
 					</button>
 				</div>
 				<div class="min-h-0 flex-1 overflow-y-auto p-2">
+					<p
+						v-if="voiceError"
+						role="alert"
+						class="mx-1 mb-1 flex items-center gap-2 rounded-field bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-8"
+					>
+						<LucideMicOff class="size-4 shrink-0 text-ink-gray-6" />
+						{{ voiceError }}
+					</p>
 					<section v-if="!text.trim()" class="pb-2">
 						<h3
 							class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-ink-gray-5"
@@ -78,23 +109,36 @@
 							>
 								{{ group.label }}
 							</h3>
-							<button
-								v-for="row in group.rows"
-								:key="row.name"
-								type="button"
-								class="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3"
-								@click="open(group.key, row)"
-							>
-								<InitialsAvatar :name="row.title" />
-								<span class="flex min-w-0 flex-1 flex-col">
-									<span class="truncate text-base text-ink-gray-9">{{
-										row.title
-									}}</span>
-									<span class="truncate text-sm text-ink-gray-6">{{
-										row.sub
-									}}</span>
-								</span>
-							</button>
+							<!-- chats and email keep their own rows, with the WhatsApp or Gmail badge -->
+							<ul v-if="group.message" class="-mx-2">
+								<li
+									v-for="row in group.rows"
+									:key="row.name || row.thread"
+									@click="close"
+								>
+									<ChatRow v-if="group.key === 'chats'" :row="row" />
+									<MailRow v-else :row="row" />
+								</li>
+							</ul>
+							<template v-else>
+								<button
+									v-for="row in group.rows"
+									:key="row.name"
+									type="button"
+									class="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3"
+									@click="open(group.key, row)"
+								>
+									<InitialsAvatar :name="row.title" />
+									<span class="flex min-w-0 flex-1 flex-col">
+										<span class="truncate text-base text-ink-gray-9">{{
+											row.title
+										}}</span>
+										<span class="truncate text-sm text-ink-gray-6">{{
+											row.sub
+										}}</span>
+									</span>
+								</button>
+							</template>
 						</section>
 					</template>
 				</div>
@@ -105,12 +149,17 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import ChatRow from "@/components/ChatRow.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import MailRow from "@/components/MailRow.vue";
+import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
+import { canListen, useVoice } from "@/utils/voice";
 import { ui } from "@/ui";
 
 const router = useRouter();
+const route = useRoute();
 const input = ref(null);
 const text = ref("");
 const result = ref(null);
@@ -118,10 +167,33 @@ const loading = ref(false);
 const error = ref("");
 let timer = null;
 let latest = 0;
+const {
+	listening,
+	error: voiceError,
+	stop: stopVoice,
+	toggle,
+} = useVoice((words) => {
+	text.value = words;
+});
+
+const MESSAGE_PAGES = ["Chat", "ChatThread", "ChatInfo", "Mail", "MailThread"];
+const hasMessages = Boolean(boot.has_inbox || boot.has_mail);
+const label = hasMessages
+	? "Search deals, leads, customers, items, chats and email"
+	: "Search deals, leads, customers and items";
+const placeholder = hasMessages
+	? "Names, phone numbers, items, messages"
+	: "Names, phone numbers, GSTIN, items";
 
 const groups = computed(() => {
 	const r = result.value || {};
-	return [
+	const messages = [
+		{ key: "chats", label: "WhatsApp chats", message: true, rows: r.chats || [] },
+		{ key: "mails", label: "Email", message: true, rows: r.mails || [] },
+	];
+	// from the Chat screen, messages come first; elsewhere, after the records
+	const fromChat = MESSAGE_PAGES.includes(route.name);
+	const records = [
 		{
 			key: "deals",
 			label: "Deals",
@@ -158,7 +230,9 @@ const groups = computed(() => {
 				sub: `${i.name} · ${i.item_group}`,
 			})),
 		},
-	].filter((g) => g.rows.length);
+	];
+	const all = fromChat ? [...messages, ...records] : [...records, ...messages];
+	return all.filter((g) => g.rows.length);
 });
 const hasResults = computed(() => groups.value.length > 0);
 
@@ -219,12 +293,39 @@ function go(name) {
 	router.push({ name });
 }
 
+function toggleVoice() {
+	if (!listening.value) text.value = "";
+	toggle();
+}
+
 function close() {
+	stopVoice();
 	ui.searchOpen = false;
 }
 </script>
 
 <style scoped>
+/* the mic pulses while it listens */
+.voice-ring {
+	background: currentColor;
+	opacity: 0.18;
+	animation: voice-ring 1.2s ease-out infinite;
+}
+@keyframes voice-ring {
+	from {
+		transform: scale(0.8);
+		opacity: 0.3;
+	}
+	to {
+		transform: scale(1.35);
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.voice-ring {
+		animation: none;
+	}
+}
 .search-input::-webkit-search-cancel-button {
 	display: none;
 }

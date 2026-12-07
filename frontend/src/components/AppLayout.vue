@@ -2,11 +2,9 @@
 	<div class="flex min-h-0 flex-1">
 		<!-- phones: the tab bar; tablets: an icon rail; laptops: the full sidebar -->
 		<SideBar class="hidden md:flex" />
-		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
-			<!-- an open chat and its info have their own header on a phone, as in WhatsApp -->
-			<AppHeader
-				:class="['ChatThread', 'ChatInfo'].includes(route.name) && 'max-lg:hidden'"
-			/>
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col" :class="!route.meta.form && 'has-fab'">
+			<!-- the Chat screens have their own headers on a phone, as in WhatsApp -->
+			<AppHeader :class="route.meta.inbox && 'max-lg:hidden'" />
 			<slot />
 			<!-- forms keep their own footer button instead of the tab bar -->
 			<BottomBar v-if="!route.meta.form" class="md:hidden" />

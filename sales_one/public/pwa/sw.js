@@ -78,8 +78,9 @@ self.addEventListener("fetch", (event) => {
 
 // ---- phone notifications ----
 
-// the app's first page, inside the installed app's area (the server redirects /sales/ to /sales)
-const HOME = "/sales/home";
+// the app's first page, inside the installed app's area (the server redirects /sales/ to /sales);
+// a user without chats or email goes on from it to Today (router.js)
+const HOME = "/sales/chat";
 const ICON = "/assets/sales_one/pwa/icon-192.png";
 const BADGE = "/assets/sales_one/pwa/badge-96.png";
 // kept by the page (notifications.js) so "Mark as read" can call the server

@@ -27,7 +27,9 @@
 	--ink-gray-2: oklch(90.6% 0.008 255);
 	--ink-gray-3: oklch(82.2% 0.012 256);
 	--ink-gray-4: oklch(67.6% 0.018 257);
-	--ink-gray-5: oklch(53.5% 0.022 258); /* hints and small labels: 4.5:1 on the canvas and on gray-2 */
+	--ink-gray-5: oklch(
+		53.5% 0.022 258
+	); /* hints and small labels: 4.5:1 on the canvas and on gray-2 */
 	--ink-gray-6: oklch(48% 0.026 259);
 	--ink-gray-7: oklch(39% 0.03 260);
 	--ink-gray-8: oklch(29.5% 0.034 261);
@@ -84,9 +86,12 @@
 	--field-height: 2.5rem; /* 40px: a form field and a page's main button, medium size */
 
 	/* Elevation. Three levels: resting, raised over the page, floating over everything */
-	--shadow-card: 0 1px 2px oklch(30% 0.05 260 / 0.05), 0 10px 28px -14px oklch(30% 0.08 260 / 0.18);
-	--shadow-raised: 0 1px 2px oklch(25% 0.03 258 / 0.06), 0 6px 16px -6px oklch(25% 0.04 258 / 0.18);
-	--shadow-overlay: 0 2px 6px oklch(25% 0.03 258 / 0.06), 0 24px 48px -16px oklch(25% 0.04 258 / 0.3);
+	--shadow-card:
+		0 1px 2px oklch(30% 0.05 260 / 0.05), 0 10px 28px -14px oklch(30% 0.08 260 / 0.18);
+	--shadow-raised:
+		0 1px 2px oklch(25% 0.03 258 / 0.06), 0 6px 16px -6px oklch(25% 0.04 258 / 0.18);
+	--shadow-overlay:
+		0 2px 6px oklch(25% 0.03 258 / 0.06), 0 24px 48px -16px oklch(25% 0.04 258 / 0.3);
 
 	/* Motion. Short and decelerating: things arrive quickly and settle */
 	--duration-fast: 150ms; /* hover, press, colour */
@@ -410,7 +415,9 @@ body {
 /* The pill (dynaura): the app's notifications and short messages, in the app's own type (:root, so it
    wins over dynaura's own sheet, which loads later). */
 :root .dynaura-root {
-	--dynaura-font: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--dynaura-font:
+		"Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+		sans-serif;
 	--dynaura-info: oklch(74% 0.14 252);
 }
 /* dynaura sizes the title row to its text and never wraps it, so a long deal or status name ran off
@@ -430,6 +437,37 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
 	display: none;
+}
+
+/* The email screens in the Chat tab look like Gmail, Pranera's mail service: blue on white, a grey
+   search bar, no green. Only the email screens use these tokens. */
+:root {
+	--gm-blue: #0b57d0;
+	--gm-blue-soft: #d3e3fd;
+	--gm-blue-ink: #041e49;
+	--gm-text: #1f1f1f;
+	--gm-muted: #444746;
+	--gm-faint: #747775;
+	--gm-surface: #ffffff;
+	--gm-canvas: #f6f8fc;
+	--gm-search: #e9eef6;
+	--gm-hover: #f2f6fc;
+	--gm-divider: #e1e3e1;
+	--gm-red: #c5221f;
+}
+:root[data-theme="dark"] {
+	--gm-blue: #a8c7fa;
+	--gm-blue-soft: #0842a0;
+	--gm-blue-ink: #d3e3fd;
+	--gm-text: #e3e3e3;
+	--gm-muted: #c4c7c5;
+	--gm-faint: #8e918f;
+	--gm-surface: #1f1f1f;
+	--gm-canvas: #131314;
+	--gm-search: #2d2f31;
+	--gm-hover: #2a2b2d;
+	--gm-divider: #444746;
+	--gm-red: #f2b8b5;
 }
 
 /* The Chat screens and the bottom bar look like a WhatsApp client: green on white, light-green
@@ -487,4 +525,34 @@ body {
 	background-color: var(--wa-doodle);
 	-webkit-mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
 	mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
+}
+
+/* On a phone an opened conversation slides in over the inbox, as in WhatsApp. A laptop shows it
+   beside the list, so nothing moves there. */
+@media (max-width: 1023px) {
+	.thread-enter {
+		animation: thread-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+}
+@keyframes thread-in {
+	from {
+		opacity: 0;
+		transform: translateX(24px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.thread-enter {
+		animation: none;
+	}
+}
+
+/* On a phone the floating ＋ sits over the end of a page (BottomBar.vue): every scrolling page gets
+   room after its last row, so that row can be pulled clear of the button. */
+@media (max-width: 767px) {
+	.has-fab main.overflow-y-auto::after,
+	.has-fab .fab-room::after {
+		content: "";
+		display: block;
+		height: 5.5rem;
+	}
 }

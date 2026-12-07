@@ -8,7 +8,9 @@ app_license = "mit"
 # Territory, Employee and Sales Person come from ERPNext.
 required_apps = ["erpnext"]
 
-after_install = "sales_one.role_permissions.apply"
+after_install = ["sales_one.role_permissions.apply", "sales_one.mail_threads.ensure_thread_field"]
+# email in Chat: the thread field on Communication and its indexes (sales_one/mail_threads.py)
+after_migrate = ["sales_one.mail_threads.ensure_thread_field"]
 
 add_to_apps_screen = [
 	{
@@ -50,6 +52,8 @@ doc_events = {
 	"CRM Deal": {"on_update": "sales_one.notify.on_record_update"},
 	"ToDo": {"after_insert": "sales_one.notify.on_todo"},
 	"Periskope Message": {"after_insert": "sales_one.notify.on_message"},
+	# a new email gets its thread, and the mailbox's users a live update (sales_one/mail_threads.py)
+	"Communication": {"after_insert": "sales_one.mail_threads.on_communication_insert"},
 }
 
 scheduler_events = {"daily": ["sales_one.notify.delete_old"]}

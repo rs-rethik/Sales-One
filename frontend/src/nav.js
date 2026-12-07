@@ -37,12 +37,12 @@ export function useNavLinks() {
 				to: { name: "Visits" },
 				match: ["Visits", "VisitCheckIn"],
 			},
-			boot.has_inbox && {
+			(boot.has_inbox || boot.has_mail) && {
 				label: "Chat",
 				icon: "message",
-				to: { name: "Chat" },
-				count: ui.counts.unread,
-				match: ["Chat", "ChatThread", "ChatInfo"],
+				to: { name: boot.has_inbox ? "Chat" : "Mail" },
+				count: ui.counts.unread + ui.counts.mail,
+				match: ["Chat", "ChatThread", "ChatInfo", "Mail", "MailThread"],
 			},
 			{
 				label: "Catalogue and stock",

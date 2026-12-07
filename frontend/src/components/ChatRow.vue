@@ -9,15 +9,14 @@
 			<span
 				class="grid size-[3.125rem] place-items-center rounded-full bg-wa-chip text-base font-semibold text-wa-icon"
 				aria-hidden="true"
-				>{{ initials(row.title) }}</span
 			>
+				<LucideUsers v-if="row.is_group" class="size-6" />
+				<template v-else>{{ initials(row.title) }}</template>
+			</span>
 			<span
-				class="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full text-white ring-2 ring-[color:var(--wa-panel)]"
-				:class="channel.badge"
-				:title="channel.label"
+				class="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-wa-panel"
 			>
-				<LucideUsers v-if="row.is_group" class="size-2.5" />
-				<LucideMessageCircle v-else class="size-2.5" />
+				<AppLogo app="whatsapp" class="size-[1.125rem]" />
 			</span>
 		</span>
 		<span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -58,7 +57,8 @@
 // One chat in the Chat list, laid out like a WhatsApp chat row: who, the last message, the time and
 // the unread count; under them the AI's tag and the number it came in on.
 import { computed } from "vue";
-import { CHANNELS, chatTime, previewText, tagLabel } from "@/utils/chat";
+import AppLogo from "@/components/AppLogo.vue";
+import { chatTime, previewText, tagLabel } from "@/utils/chat";
 import { initials } from "@/utils/format";
 
 const props = defineProps({
@@ -66,7 +66,6 @@ const props = defineProps({
 	active: { type: Boolean, default: false },
 });
 
-const channel = CHANNELS.whatsapp;
 const tag = computed(() => tagLabel(props.row.ai_tag));
 const unreadText = computed(() => {
 	const count = props.row.unread_count || 1;

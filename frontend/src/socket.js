@@ -4,10 +4,11 @@ import { boot } from "@/boot";
 // Frappe's socket.io. Pranera Connect sends "periskope_inbox" with a chat's name when the chat
 // changes (a message in or out, read, assigned). Listeners reload what they show.
 const listeners = new Set();
+const mailListeners = new Set();
 let socket = null;
 
 export function startSocket() {
-	if (socket || !boot.has_inbox) return;
+	if (socket || !(boot.has_inbox || boot.has_mail)) return;
 	// On a port (bench start) the socket server has its own port; behind nginx it is on the site's address.
 	const { protocol, hostname, port } = window.location;
 	const socketPort = port ? `:${boot.socketio_port || 9000}` : "";
@@ -19,13 +20,23 @@ export function startSocket() {
 	socket.on("disconnect", () => (dropped = true));
 	// updates sent while the socket was down were missed: reload everything shown
 	socket.on("connect", () => {
-		if (dropped) listeners.forEach((fn) => fn({ chat: null }));
+		if (dropped) {
+			listeners.forEach((fn) => fn({ chat: null }));
+			mailListeners.forEach((fn) => fn({ thread: null }));
+		}
 		dropped = false;
 	});
 	socket.on("periskope_inbox", (data) => listeners.forEach((fn) => fn(data || {})));
+	// Sales One's own event for email: a thread of one of the user's mailboxes changed
+	socket.on("sales_one_mail", (data) => mailListeners.forEach((fn) => fn(data || {})));
 }
 
 export function onChatUpdate(fn) {
 	listeners.add(fn);
 	return () => listeners.delete(fn);
+}
+
+export function onMailUpdate(fn) {
+	mailListeners.add(fn);
+	return () => mailListeners.delete(fn);
 }

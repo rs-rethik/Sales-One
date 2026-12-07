@@ -1,5 +1,6 @@
 import { reactive } from "vue";
 import { boot } from "@/boot";
+import { mail, setMailFilter } from "@/mail";
 import { onChatUpdate, startSocket } from "@/socket";
 import { ui } from "@/ui";
 import { get, post } from "@/utils/api";
@@ -12,6 +13,9 @@ export const chats = reactive({
 	counts: { all: 0, unread: 0, tags: {} },
 	inboxes: [],
 	filter: { number: "", tag: "", unread: false },
+	// the channel chip picked on the Chat screen: "all" mixes chats and email, "whatsapp" or "email"
+	// shows one of them
+	channel: firstChannel(),
 	loading: false,
 	loaded: false,
 	error: "",
@@ -68,6 +72,25 @@ export async function loadCounts() {
 	}).catch(() => null);
 	if (counts) chats.counts = counts;
 	if (counts && !chats.filter.number) ui.counts.unread = counts.unread;
+}
+
+function firstChannel() {
+	if (boot.has_inbox && boot.has_mail) return "all";
+	return boot.has_inbox ? "whatsapp" : "email";
+}
+
+export function setChannel(channel) {
+	chats.channel = channel;
+	if (!boot.has_mail) return;
+	// email follows the Unread chip on every channel
+	if (mail.filter.unread !== chats.filter.unread) setMailFilter({ unread: chats.filter.unread });
+}
+
+// The Unread chip filters the chats and the email together, whichever channel is picked.
+export function setUnread(unread) {
+	if (boot.has_inbox) setFilter({ unread });
+	else chats.filter.unread = unread;
+	if (boot.has_mail) setMailFilter({ unread });
 }
 
 export function setFilter(values) {
