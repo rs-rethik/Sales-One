@@ -187,6 +187,7 @@ import ChatTemplateSheet from "@/components/ChatTemplateSheet.vue";
 import ReplySuggestions from "@/components/ReplySuggestions.vue";
 import { boot } from "@/boot";
 import { errorText, post } from "@/utils/api";
+import { useBackClose } from "@/utils/back";
 import { useFix } from "@/utils/fix";
 import { uploadPrivateFile } from "@/utils/upload";
 
@@ -214,6 +215,9 @@ const locationOpen = ref(false);
 const contactOpen = ref(false);
 const box = ref(null);
 const { fix, undo, fixing, error: fixError, canUndo } = useFix(text, "whatsapp");
+// the phone's Back closes the emoji keyboard and the attach menu before it leaves the chat
+useBackClose(emojiOpen, () => (emojiOpen.value = false));
+useBackClose(attachOpen, () => (attachOpen.value = false));
 
 const locked = computed(() => props.chat.source === "Meta" && !props.chat.window?.open);
 const canSend = computed(() => {

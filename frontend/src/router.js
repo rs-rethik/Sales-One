@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { boot, isGuest } from "@/boot";
+import { rememberStart, settleOverlays } from "@/utils/back";
 
 const page = (name, path, file, meta = {}) => ({
 	path,
@@ -83,7 +84,9 @@ export function takeNext() {
 
 const router = createRouter({ history: createWebHistory("/sales/"), routes });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+	// a sheet or search still open closes first, so the new page comes after it in the history
+	await settleOverlays();
 	if (isGuest()) {
 		if (to.name === "Login") return true;
 		// a notification opened while signed out: the login goes on to the record
@@ -113,5 +116,7 @@ function opensOnOldHome(to) {
 	const [entry] = performance.getEntriesByType("navigation");
 	return installed && entry?.type === "navigate" && !document.referrer;
 }
+
+router.afterEach(() => rememberStart(window.history.state?.position));
 
 export default router;

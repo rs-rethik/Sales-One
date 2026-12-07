@@ -48,6 +48,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import HeroBand from "@/components/HeroBand.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { goBack as goBackTo } from "@/utils/back";
 
 const props = defineProps({
 	title: { type: String, default: "" },
@@ -90,7 +91,6 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect());
 
 function goBack() {
-	if (window.history.state?.back) router.back();
-	else router.push(props.backTo || { name: "Today" });
+	goBackTo(router, props.backTo || { name: "Today" });
 }
 </script>

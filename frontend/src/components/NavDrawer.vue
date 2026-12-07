@@ -97,12 +97,13 @@
 // The phone's menu: the pages the bottom bar has no room for, in a drawer from the left (on a tablet or
 // laptop the sidebar shows every page). It closes on a tap outside, Esc, the close button, or on going to a page.
 import { Avatar, useTheme } from "frappe-ui";
-import { nextTick, ref, watch } from "vue";
+import { nextTick, ref, toRef, watch } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import SideLink from "@/components/SideLink.vue";
 import { boot } from "@/boot";
 import { useNavLinks } from "@/nav";
 import { ui } from "@/ui";
+import { useBackClose } from "@/utils/back";
 import { logOut } from "@/utils/session";
 
 // only what the bottom bar (Today, Pipeline, Connect, Me) and the top bar (search, bell) don't have
@@ -113,6 +114,8 @@ const panel = ref(null);
 function close() {
 	ui.menuOpen = false;
 }
+// the phone's Back closes the menu
+useBackClose(toRef(ui, "menuOpen"), close);
 
 watch(
 	() => route.fullPath,

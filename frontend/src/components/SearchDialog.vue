@@ -148,13 +148,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, toRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ChatRow from "@/components/ChatRow.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MailRow from "@/components/MailRow.vue";
 import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
+import { useBackClose } from "@/utils/back";
 import { canListen, useVoice } from "@/utils/voice";
 import { ui } from "@/ui";
 
@@ -167,6 +168,8 @@ const loading = ref(false);
 const error = ref("");
 let timer = null;
 let latest = 0;
+// the phone's Back closes the search
+useBackClose(toRef(ui, "searchOpen"), close);
 const {
 	listening,
 	error: voiceError,

@@ -8,13 +8,14 @@
 		<header
 			class="safe-top box-content flex h-16 shrink-0 items-center gap-2 border-b border-gm-divider bg-gm-surface px-2 lg:px-4"
 		>
-			<RouterLink
-				:to="{ name: boot.has_inbox ? 'Chat' : 'Mail' }"
+			<a
+				:href="router.resolve(inbox).href"
+				@click.prevent="goBack(router, inbox)"
 				class="tap grid size-10 shrink-0 place-items-center rounded-full text-gm-text hover:bg-gm-hover lg:hidden"
 				aria-label="Back to the inbox"
 			>
 				<LucideArrowLeft class="size-5" />
-			</RouterLink>
+			</a>
 			<MailAvatar :name="who" badge class="ml-0.5" />
 			<span class="flex min-w-0 flex-1 flex-col pl-1">
 				<span class="truncate text-[17px] font-medium text-gm-text">{{ who }}</span>
@@ -118,11 +119,14 @@ import MailBubble from "@/components/MailBubble.vue";
 import MailComposer from "@/components/MailComposer.vue";
 import { loadMailThread, mail, mailThreads, markThreadSeen, reloadMail } from "@/mail";
 import { errorText, post } from "@/utils/api";
+import { goBack } from "@/utils/back";
 import { dayLabel } from "@/utils/chat";
 import { addressesIn, personName, replyAddresses } from "@/utils/mail";
 
 const props = defineProps({ thread: { type: String, required: true } });
 const router = useRouter();
+// the list the back arrow returns to
+const inbox = { name: boot.has_inbox ? "Chat" : "Mail" };
 
 const scroller = ref(null);
 const content = ref(null);

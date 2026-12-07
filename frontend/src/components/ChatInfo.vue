@@ -6,14 +6,15 @@
 		<header
 			class="safe-top box-content flex h-16 shrink-0 items-center gap-2 bg-wa-panel px-2 lg:px-4"
 		>
-			<router-link
-				:to="{ name: 'ChatThread', params: { name } }"
+			<a
+				:href="router.resolve({ name: 'ChatThread', params: { name } }).href"
+				@click.prevent="goBack(router, { name: 'ChatThread', params: { name } })"
 				class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip"
 				aria-label="Back to the chat"
 			>
 				<LucideArrowLeft class="size-5 lg:hidden" />
 				<LucideX class="hidden size-5 lg:block" />
-			</router-link>
+			</a>
 			<h2 class="text-[17px] font-medium text-wa-text">
 				{{ isGroup ? "Group info" : "Contact info" }}
 			</h2>
@@ -268,10 +269,14 @@
 // AI's tags, the latest photos and documents, a group's members and the contact's other chats.
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { errorText, get } from "@/utils/api";
+import { goBack } from "@/utils/back";
 import { callHref, chatTime, contactNumber, phoneText, tagLabel } from "@/utils/chat";
 import { openConnect } from "@/utils/connect";
 import { initials, money } from "@/utils/format";
+
+const router = useRouter();
 
 const props = defineProps({ name: { type: String, required: true } });
 

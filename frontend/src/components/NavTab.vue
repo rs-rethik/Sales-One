@@ -1,11 +1,13 @@
 <template>
 	<!-- a WhatsApp tab: the selected one has its icon on a light green pill and a bold label -->
-	<router-link
+	<!-- a tab replaces the page instead of adding one, so the phone's Back leaves the app -->
+	<a
 		v-if="!disabled"
-		:to="{ name: to }"
+		:href="router.resolve({ name: to }).href"
 		class="relative flex flex-col items-center gap-1 pb-1.5 pt-1 text-[13px] transition-colors"
 		:class="active ? 'font-semibold text-wa-text' : 'font-medium text-wa-icon'"
 		:aria-current="active ? 'page' : undefined"
+		@click.prevent="openTab(router, to)"
 	>
 		<span
 			class="relative grid h-8 w-16 place-items-center rounded-full transition-colors"
@@ -19,7 +21,7 @@
 			>
 		</span>
 		{{ label }}
-	</router-link>
+	</a>
 	<span v-else class="flex flex-col items-center gap-1 pb-1.5 pt-1 text-[13px] text-wa-muted">
 		<slot />
 		{{ label }}
@@ -27,6 +29,10 @@
 </template>
 
 <script setup>
+import { useRouter } from "vue-router";
+import { openTab } from "@/utils/back";
+
+const router = useRouter();
 defineProps({
 	to: { type: String, required: true },
 	label: { type: String, required: true },
