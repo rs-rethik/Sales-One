@@ -45,8 +45,9 @@
 					v-if="message.quoted"
 					class="mb-1 flex flex-col rounded-md border-l-4 border-wa-green bg-[color-mix(in_srgb,currentColor_7%,transparent)] px-2 py-1 text-[13px] leading-[1.35]"
 				>
-					<span class="font-medium text-wa-green-deep">{{
-						message.quoted.direction === "Outgoing" ? "You" : contact
+					<!-- in a group the quoted message's writer is not known here: no name then -->
+					<span v-if="quotedName" class="font-medium text-wa-green-deep">{{
+						quotedName
 					}}</span>
 					<span class="line-clamp-2 break-words text-wa-muted">{{
 						message.quoted.body || quotedKind
@@ -179,6 +180,9 @@ const mediaUrl = computed(
 		)}`
 );
 const kindText = computed(() => KINDS[props.message.message_type] || "Message");
+const quotedName = computed(() =>
+	props.message.quoted?.direction === "Outgoing" ? "You" : props.contact
+);
 const quotedKind = computed(() => KINDS[props.message.quoted?.message_type] || "Message");
 // a deleted message, or one still on its way to WhatsApp, has no actions
 const hasMenu = computed(

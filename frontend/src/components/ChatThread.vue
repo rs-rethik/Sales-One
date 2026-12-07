@@ -95,7 +95,7 @@
 						<ChatBubble
 							:message="message"
 							:show-sender="showSender(message)"
-							:contact="title"
+							:contact="chat?.is_group ? '' : title"
 							:active="menu?.message.name === message.name"
 							@menu="menu = { message, anchor: $event }"
 						/>
@@ -234,12 +234,13 @@ async function scrollToEnd() {
 	if (el) el.scrollTop = el.scrollHeight;
 }
 
-// a new message arrives through the socket (chats.js reloads the thread): follow it when at the end
+// The thread reloads through the socket (chats.js) with a new message, or with a message that
+// grew (a quoted reply, who sent it): stay at the end when the user is there.
 watch(
-	() => thread.value?.messages.length,
+	() => thread.value?.messages,
 	(now, before) => {
 		const el = scroller.value;
-		if (!el || !before || now <= before) return;
+		if (!el || !before || !now) return;
 		if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) scrollToEnd();
 	}
 );
