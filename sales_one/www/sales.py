@@ -7,8 +7,7 @@ the app starts with; every API call checks access again.
 import frappe
 from frappe import _
 
-from sales_one import access, attendance, create, customer_setup, me, scope, team
-from sales_one.sales_one.doctype.sales_check_in.sales_check_in import location_required
+from sales_one import access, create, customer_setup, me, scope, team
 
 no_cache = 1
 
@@ -37,12 +36,12 @@ def get_boot() -> dict:
 			"user_image": frappe.db.get_value("User", user, "user_image"),
 			"can_use": access.can_use(user),
 			"is_manager": access.is_manager(user),
-			"location_required": location_required(),
 		}
 	)
 	if boot["can_use"]:
-		boot["attendance"] = attendance.status(user)
 		boot["has_inbox"] = _has_inbox()
+		# the Chat screen's live updates come through Frappe's socket server
+		boot["socketio_port"] = frappe.conf.socketio_port
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
 		# Frappe HR's own app (/hrms) works only for a user with an active Employee record
 		boot["has_hr_app"] = bool(me.employee_of(user))

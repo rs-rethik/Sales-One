@@ -4,7 +4,7 @@ import { boot } from "@/boot";
 import { ui } from "@/ui";
 
 // The pages the phone's bottom bar already has (BottomBar.vue), so its menu drawer leaves them out.
-const TAB_BAR = ["Today", "Pipeline", "Pranera Connect", "Me"];
+const TAB_BAR = ["Today", "Pipeline", "Chat", "Catalogue and stock"];
 
 // The app's pages, for the laptop sidebar (all of them) and the phone's menu drawer (the rest).
 export function useNavLinks() {
@@ -37,13 +37,12 @@ export function useNavLinks() {
 				to: { name: "Visits" },
 				match: ["Visits", "VisitCheckIn"],
 			},
-			// Pranera Connect, the WhatsApp app, opens on its own
 			boot.has_inbox && {
-				label: "Pranera Connect",
+				label: "Chat",
 				icon: "message",
-				href: "/whatsapp/today",
+				to: { name: "Chat" },
 				count: ui.counts.unread,
-				connect: true,
+				match: ["Chat", "ChatThread", "ChatInfo"],
 			},
 			{
 				label: "Catalogue and stock",

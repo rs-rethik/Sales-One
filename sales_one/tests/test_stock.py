@@ -4,12 +4,10 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one.api import stock as api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
-from sales_one.tests.test_today import start_day
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.rep@example.com"
 NO_STOCK = "sales.one.nocrm@example.com"
-LATE_REP = "sales.one.other@example.com"
 STORES = "Stores - _TC"
 FINISHED = "Finished Goods - _TC"
 # India Compliance wants an HSN code on every sales item; 6006 is knitted fabric.
@@ -46,9 +44,6 @@ class TestStock(FrappeTestCase):
 			frappe.get_doc({"doctype": "GST HSN Code", "hsn_code": HSN}).insert(ignore_permissions=True)
 		make_user(REP, "Sales One User", "Sales User")
 		make_user(NO_STOCK, "Sales One User")
-		make_user(LATE_REP, "Sales One User", "Sales User")
-		for user in (REP, NO_STOCK):
-			start_day(user)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -108,11 +103,6 @@ class TestStock(FrappeTestCase):
 	def test_stock_needs_a_sales_role(self):
 		frappe.set_user(NO_STOCK)
 		with self.assertRaises(frappe.PermissionError):
-			api.search_items("navy")
-
-	def test_stock_waits_for_the_check_in(self):
-		frappe.set_user(LATE_REP)
-		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
 			api.search_items("navy")
 
 	def test_search_shows_the_selling_rate_to_people_who_quote(self):

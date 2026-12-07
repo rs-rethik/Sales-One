@@ -26,8 +26,6 @@
 			</div>
 		</template>
 
-		<DutyStrip :now="now" />
-
 		<div v-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
@@ -130,9 +128,8 @@
 <script setup>
 import { Avatar, Button } from "frappe-ui";
 import dayjs from "dayjs";
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import DutyStrip from "@/components/DutyStrip.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
@@ -142,9 +139,6 @@ import { errorText, get } from "@/utils/api";
 import { rupees } from "@/utils/format";
 
 const router = useRouter();
-const now = ref(dayjs());
-const timer = setInterval(() => (now.value = dayjs()), 30000);
-onBeforeUnmount(() => clearInterval(timer));
 
 const data = ref(null);
 const loading = ref(false);

@@ -1,4 +1,4 @@
-"""The Team screen: each sales person's status today and their numbers for a period.
+"""The Team screen: each sales person's numbers for a period.
 
 Who is on it follows sales_one/scope.py, the same rule as the Pipeline:
 - Sales One Manager (and System Manager): every Sales One User and Regional Manager.
@@ -23,7 +23,6 @@ def overview(user: str, period: str = "month") -> dict:
 	start = _period_start(period)
 	people = _people(members(user))
 	names = [p.name for p in people]
-	status = _status_today(names)
 	overdue = _count_by("CRM Task", "assigned_to", names, _overdue_filter)
 	done = _count_by("CRM Task", "assigned_to", names, lambda t: (t.status == "Done") & (t.modified >= start))
 	quotes = _count_by("Quotation", "owner", names, lambda t: (t.creation >= start) & (t.docstatus < 2))
@@ -43,7 +42,6 @@ def overview(user: str, period: str = "month") -> dict:
 				"user_image": person.user_image,
 				"designation": person.designation,
 				"is_me": person.name == user,
-				**status.get(person.name, {"state": "not_started"}),
 				"overdue": overdue.get(person.name, 0),
 				"tasks_done": done.get(person.name, 0),
 				"quotes": quotes.get(person.name, 0),
@@ -66,7 +64,6 @@ def overview(user: str, period: str = "month") -> dict:
 			"won_count": sum(r["won_count"] for r in rows),
 			"open_value": sum(r["open_value"] for r in rows),
 			"open_count": sum(r["open_count"] for r in rows),
-			"on_duty": sum(1 for r in rows if r["state"] == "on_duty"),
 		},
 	}
 
@@ -120,37 +117,6 @@ def _period_start(period: str):
 	if period == "quarter":
 		return getdate(get_quarter_start(today))
 	return getdate(get_first_day(today))
-
-
-def _status_today(users: list[str]) -> dict:
-	"""{user: on duty / ended, since, current status} from today's check-ins and status changes."""
-	if not users:
-		return {}
-	today = getdate(nowdate())
-	check_in = frappe.qb.DocType("Sales Check In")
-	logs = (
-		frappe.qb.from_(check_in)
-		.select(check_in.user, check_in.log_type, check_in.time, check_in.work_mode)
-		.where(check_in.user.isin(users) & (check_in.time >= today))
-		.orderby(check_in.time)
-	).run(as_dict=True)
-	change = frappe.qb.DocType("Sales Status Change")
-	changes = (
-		frappe.qb.from_(change)
-		.select(change.user, change.status, change.time)
-		.where(change.user.isin(users) & (change.time >= today))
-		.orderby(change.time)
-	).run(as_dict=True)
-	state = {}
-	for log in logs:
-		if log.log_type == "In":
-			state[log.user] = {"state": "on_duty", "since": str(log.time), "work_mode": log.work_mode}
-		else:
-			state[log.user] = {"state": "ended", "ended_at": str(log.time)}
-	for row in changes:
-		if state.get(row.user, {}).get("state") == "on_duty":
-			state[row.user]["work_mode"] = row.status
-	return state
 
 
 def _overdue_filter(task):

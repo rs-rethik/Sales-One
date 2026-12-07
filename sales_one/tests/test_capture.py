@@ -7,15 +7,14 @@ from frappe.utils import add_days, nowdate
 
 from sales_one import card_reader
 from sales_one.api import capture as api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
 from sales_one.tests.test_scope import make_sales_person
 from sales_one.tests.test_stock import make_stock_item
-from sales_one.tests.test_today import make_deal, make_lead, start_day
+from sales_one.tests.test_today import make_deal, make_lead
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.rep@example.com"
 OTHER_REP = "sales.one.other@example.com"
 NO_CRM = "sales.one.nocrm@example.com"
-LATE = "sales.one.late@example.com"
 MOBILE = "+91 98430 55501"
 
 
@@ -48,9 +47,6 @@ class TestCapture(FrappeTestCase):
 		make_user(REP, "Sales One User", "Sales User")
 		make_user(OTHER_REP, "Sales One User", "Sales User")
 		make_user(NO_CRM, "Sales One User")
-		make_user(LATE, "Sales One User", "Sales User")
-		for user in (REP, OTHER_REP, NO_CRM):
-			start_day(user)
 		self.item = make_stock_item("SO-TEST-CAP", "SOTEST PC MATTE NAVY")
 
 	def tearDown(self):
@@ -138,15 +134,12 @@ class TestCapture(FrappeTestCase):
 		self.assertEqual(first["capture"], second["capture"])
 		self.assertEqual(frappe.db.count("CRM Lead", {"mobile_no": MOBILE}), 1)
 
-	def test_capture_needs_the_role_and_the_check_in(self):
+	def test_capture_needs_the_role(self):
 		frappe.set_user("Administrator")
 		frappe.get_doc("User", NO_CRM).remove_roles("Sales One User")
 		frappe.set_user(NO_CRM)
 		with self.assertRaises(frappe.PermissionError):
 			api.save_capture(form(), "cap-nocrm")
-		frappe.set_user(LATE)
-		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
-			api.save_capture(form(), "cap-late")
 
 	def test_lookup_names_my_lead_and_only_says_who_has_someone_elses(self):
 		theirs = make_lead(OTHER_REP, "Karthik Test")
@@ -170,7 +163,6 @@ class TestCardReader(FrappeTestCase):
 		frappe.db.savepoint("card_test")
 		make_user(REP, "Sales One User", "Sales User")
 		make_user(OTHER_REP, "Sales One User", "Sales User")
-		start_day(REP)
 		frappe.set_user(REP)
 		self.photo = frappe.get_doc(
 			{"doctype": "File", "file_name": "card.png", "content": b"\x89PNG fake", "is_private": 1}
@@ -200,7 +192,6 @@ class TestCardReader(FrappeTestCase):
 
 	def test_someone_elses_photo_is_refused(self):
 		frappe.set_user(OTHER_REP)
-		start_day(OTHER_REP)
 		frappe.set_user(OTHER_REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found among your uploads"):
 			api.read_card(self.photo.file_url)

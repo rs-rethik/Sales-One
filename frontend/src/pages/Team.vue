@@ -82,7 +82,6 @@ const data = ref(null);
 const loading = ref(false);
 const error = ref("");
 const approvals = ref(null);
-
 const periods = [
 	{ value: "today", label: "Today" },
 	{ value: "month", label: "This month" },
@@ -104,14 +103,12 @@ const emptyText = computed(() =>
 );
 
 const tiles = computed(() => {
-	const { totals, rows, reach } = data.value;
-	const figures = [
+	const { totals, rows } = data.value;
+	return [
 		{ label: "Won", value: totals.won_value ? money(totals.won_value) : totals.won_count },
 		{ label: "Open pipeline", value: totals.open_value ? money(totals.open_value) : 0 },
+		{ label: "Quotes", value: rows.reduce((sum, row) => sum + row.quotes, 0) },
 	];
-	if (reach === "me") figures.push({ label: "Quotes", value: rows[0]?.quotes || 0 });
-	else figures.push({ label: "On duty", value: `${totals.on_duty}/${rows.length}` });
-	return figures;
 });
 
 async function load() {

@@ -9,6 +9,7 @@ customer with the portal's address (CustomerWizard.vue, Pranera CRM's API).
 """
 
 import re
+from contextlib import contextmanager
 
 import frappe
 from frappe import _
@@ -16,6 +17,9 @@ from frappe import _
 from sales_one import places
 
 FIELD = "custom_gstin"
+# site_config.json: a site whose GST lookup Sales One uses ({url, api_key, api_secret}), on a site
+# without GST API credentials of its own. Only Sales One reads it; CRM's own forms keep the site's.
+OWN_LOOKUP_SITE = "sales_one_gstin_lookup_site"
 GSTIN_FORMAT = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 
 
@@ -48,9 +52,7 @@ def organization_for(gstin: str) -> dict:
 	if "pranera_crm" not in frappe.get_installed_apps():
 		frappe.throw(_("GSTIN lookup needs the Pranera CRM app. Type the company name instead."))
 	# Pranera CRM's check: customers with the GSTIN first; only a new GSTIN goes to the GST portal
-	from pranera_crm.erpnext_customer import check_gstin
-
-	result = check_gstin(gstin)
+	result = check(gstin)
 	existing = result.get("existing") or []
 	if existing:
 		customer = existing[0]
@@ -77,6 +79,35 @@ def organization_for(gstin: str) -> dict:
 		# the GST portal has no people
 		"contact": None,
 	}
+
+
+def check(gstin: str) -> dict:
+	"""Pranera CRM's GSTIN check (customers with it, else the GST portal), through Sales One's own
+	lookup site when one is set. Used by the lead form and by Sales One's convert wizard."""
+	from pranera_crm.erpnext_customer import check_gstin
+
+	with _own_lookup_site():
+		return check_gstin(gstin)
+
+
+@contextmanager
+def _own_lookup_site():
+	"""Point Pranera CRM's lookup (it reads gstin_lookup_site) at Sales One's own site for this call.
+	frappe.local.conf is this request's own copy of the site config, so no other request sees it."""
+	own = frappe.conf.get(OWN_LOOKUP_SITE)
+	if not own:
+		yield
+		return
+	missing = object()
+	before = frappe.local.conf.get("gstin_lookup_site", missing)
+	frappe.local.conf["gstin_lookup_site"] = own
+	try:
+		yield
+	finally:
+		if before is missing:
+			frappe.local.conf.pop("gstin_lookup_site", None)
+		else:
+			frappe.local.conf["gstin_lookup_site"] = before
 
 
 def _contact(contacts: list[dict]) -> dict | None:

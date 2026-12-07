@@ -2,7 +2,7 @@
 
 import frappe
 
-from sales_one import attendance, stock
+from sales_one import access, stock
 
 
 @frappe.whitelist(methods=["GET"])
@@ -16,6 +16,13 @@ def get_catalogue(text: str | None = None, item_group: str | None = None, start:
 	"""The lead form's product catalogue: items to browse, by group or by search."""
 	_require_stock_access()
 	return stock.catalogue(text, item_group, max(int(start), 0))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_item_groups(parent: str | None = None, text: str | None = None) -> dict:
+	"""The catalogue's categories: one level of the Item Group tree, or the groups a search finds."""
+	_require_stock_access()
+	return stock.item_groups(parent, text)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -33,6 +40,6 @@ def get_batches(item_code: str, warehouse: str) -> dict:
 
 def _require_stock_access():
 	"""Items and stock levels: ERPNext gives both to Sales User and Sales Manager."""
-	attendance.require_started_day()
+	access.require_user()
 	for doctype in ("Item", "Bin"):
 		frappe.has_permission(doctype, "read", throw=True)

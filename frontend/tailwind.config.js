@@ -27,6 +27,24 @@ export default {
 				danger: { DEFAULT: "var(--danger)", soft: "var(--danger-soft)" },
 				canvas: "var(--app-canvas)",
 				chrome: "var(--chrome)",
+				// the WhatsApp look of the Chat screens and the bottom bar (theme.css)
+				wa: {
+					green: "var(--wa-green)",
+					"green-deep": "var(--wa-green-deep)",
+					pill: "var(--wa-pill)",
+					"pill-ink": "var(--wa-pill-ink)",
+					text: "var(--wa-text)",
+					muted: "var(--wa-muted)",
+					icon: "var(--wa-icon)",
+					panel: "var(--wa-panel)",
+					chip: "var(--wa-chip)",
+					divider: "var(--wa-divider)",
+					"chat-bg": "var(--wa-chat-bg)",
+					in: "var(--wa-in)",
+					out: "var(--wa-out)",
+					"tick-read": "var(--wa-tick-read)",
+					day: "var(--wa-day)",
+				},
 			},
 			// frappe-ui's sizes stay for text (xs 12, sm 13, base 14, lg 16); these two name the headings
 			fontSize: {

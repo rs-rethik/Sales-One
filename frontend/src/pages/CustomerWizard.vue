@@ -881,7 +881,7 @@ async function checkGstin() {
 	checking.value = true;
 	checkError.value = "";
 	try {
-		const result = await post("pranera_crm.erpnext_customer.check_gstin", {
+		const result = await post("sales_one.api.create.check_customer_gstin", {
 			gstin: normGstin(gstin.value),
 		});
 		Object.assign(gstin, {

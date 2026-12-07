@@ -1,24 +1,5 @@
 import dayjs from "dayjs";
 
-export function timeOf(value) {
-	return value ? dayjs(value).format("h:mm A") : "";
-}
-
-export function greeting(now = dayjs()) {
-	const hour = now.hour();
-	if (hour < 12) return "Good morning";
-	if (hour < 17) return "Good afternoon";
-	return "Good evening";
-}
-
-// "3 h 20 min" since a time, for the on-duty card.
-export function durationSince(value, now = dayjs()) {
-	const minutes = Math.max(0, now.diff(dayjs(value), "minute"));
-	const hours = Math.floor(minutes / 60);
-	if (minutes < 1) return "Just started";
-	return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
-
 export function firstName(fullName) {
 	return (fullName || "").trim().split(/\s+/)[0] || "";
 }

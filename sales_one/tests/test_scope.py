@@ -16,7 +16,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one import role_permissions, scope
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
+from sales_one.tests.utils import make_user
 
 HEAD = "so.scope.head@example.com"
 NORTH_HEAD = "so.scope.north.head@example.com"
@@ -287,7 +287,6 @@ class TestScope(FrappeTestCase):
 
 	def test_a_teammates_deal_opens_in_the_quick_look_with_its_name(self):
 		from sales_one.api import today as today_api
-		from sales_one.tests.test_today import start_day
 
 		organization = "SO Quick Look Mills Test"
 		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert(
@@ -297,7 +296,6 @@ class TestScope(FrappeTestCase):
 		deal = frappe.get_doc(
 			{"doctype": DEAL, "organization": organization, "deal_owner": NORTH_ONE, "status": won}
 		).insert(ignore_permissions=True)
-		start_day(NORTH_HEAD)
 		frappe.set_user(NORTH_HEAD)
 		try:
 			record = today_api.get_record(DEAL, deal.name)
@@ -358,12 +356,8 @@ class TestScopedScreens(FrappeTestCase):
 	"""The scope through Sales One's own endpoints: lists, a record, a move, a reassignment."""
 
 	def setUp(self):
-		from sales_one.tests.test_today import start_day
-
 		frappe.db.savepoint("scoped_screens_test")
 		make_hierarchy()
-		for user in (HEAD, NORTH_HEAD, NORTH_ONE, NORTH_TWO, SOUTH_ONE):
-			start_day(user)
 		self.north = make_lead("North One Lead", NORTH_ONE, "SO North City")
 		self.south = make_lead("South One Lead", SOUTH_ONE, "SO South")
 		self.unowned = make_lead("North Unowned", None, "SO North City")

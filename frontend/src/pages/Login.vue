@@ -107,7 +107,7 @@ async function signIn() {
 		const response = await post("login", { usr: user.value.trim(), pwd: password.value });
 		// Two-factor login and forced password resets have their own screens in Frappe.
 		if (response?.verification || response?.message === "Password Reset") {
-			window.location.href = "/login?redirect-to=/sales/home";
+			window.location.href = "/login?redirect-to=/sales/chat";
 			return;
 		}
 		// A full load gets the signed-in boot data and a fresh CSRF token.

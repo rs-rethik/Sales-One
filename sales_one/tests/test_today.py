@@ -2,9 +2,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, get_datetime, getdate, now_datetime, nowdate
 
-from sales_one.api import attendance as attendance_api
 from sales_one.api import today as api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.rep@example.com"
 OTHER_REP = "sales.one.other@example.com"
@@ -43,12 +42,6 @@ def make_task(assigned_to: str, title: str, due, deal: str | None = None, status
 		}
 	).insert(ignore_permissions=True)
 	return task.name  # CRM Task names are numbers
-
-
-def start_day(user: str):
-	frappe.set_user(user)
-	attendance_api.check_in(location={"latitude": 11.1, "longitude": 77.3}, client_id=f"start-{user}")
-	frappe.set_user("Administrator")
 
 
 def age(doctype: str, name: str, days: int):
@@ -105,8 +98,6 @@ class TestToday(FrappeTestCase):
 		make_user(REP, "Sales One User", "Sales User")
 		make_user(OTHER_REP, "Sales One User", "Sales User")
 		make_user(NO_CRM, "Sales One User")
-		for user in (REP, NO_CRM):
-			start_day(user)
 		self.today_noon = get_datetime(f"{nowdate()} 12:00:00")
 
 	def tearDown(self):
@@ -237,14 +228,9 @@ class TestToday(FrappeTestCase):
 		self.assertEqual((record["title"], record["status"]), ("Velan Fabrics Test", "Qualification"))
 		self.assertEqual([t.title for t in record["tasks"]], ["Send revised quote"])
 
-	def test_today_waits_for_the_check_in(self):
+	def test_today_opens_without_a_check_in(self):
 		frappe.set_user(OTHER_REP)
-		for call in (api.get_today, lambda: api.get_record("CRM Deal", "x"), lambda: api.complete_task(1)):
-			with (
-				self.subTest(call=call),
-				self.assertRaisesRegex(frappe.ValidationError, "Start your day first"),
-			):
-				call()
+		self.assertIn("tasks_today", api.get_today())
 
 	def test_quick_view_refuses_other_doctypes(self):
 		frappe.set_user(REP)

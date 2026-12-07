@@ -431,3 +431,60 @@ body {
 .no-scrollbar::-webkit-scrollbar {
 	display: none;
 }
+
+/* The Chat screens and the bottom bar look like a WhatsApp client: green on white, light-green
+   bubbles on a warm grey, a flat tab bar with a green pill. Only those parts use these tokens; the
+   rest of Sales One stays blue. */
+:root {
+	--wa-green: #1daa61;
+	--wa-green-deep: #008069;
+	--wa-pill: #d8fdd2;
+	--wa-pill-ink: #0a3b1f;
+	--wa-text: #111b21;
+	--wa-muted: #667781;
+	--wa-icon: #54656f;
+	--wa-panel: #ffffff;
+	--wa-chip: #f0f2f5;
+	--wa-divider: #e9edef;
+	--wa-chat-bg: #efeae2;
+	--wa-in: #ffffff;
+	--wa-out: #d9fdd3;
+	--wa-tick-read: #53bdeb;
+	--wa-day: #ffffff;
+	--wa-doodle: rgb(74 55 40 / 0.1);
+}
+:root[data-theme="dark"] {
+	--wa-green: #21c063;
+	--wa-green-deep: #21c063;
+	--wa-pill: #103529;
+	--wa-pill-ink: #d8fdd2;
+	--wa-text: #e9edef;
+	--wa-muted: #8696a0;
+	--wa-icon: #aebac1;
+	--wa-panel: #111b21;
+	--wa-chip: #202c33;
+	--wa-divider: #222d34;
+	--wa-chat-bg: #0b141a;
+	--wa-in: #202c33;
+	--wa-out: #005c4b;
+	--wa-tick-read: #53bdeb;
+	--wa-day: #182229;
+	--wa-doodle: rgb(255 255 255 / 0.05);
+}
+
+/* The chat wallpaper: Pranera's world as faint line doodles (thread, cotton, knit stitches, shirts,
+   parcels, trucks, invoices, the Sales One mark), drawn in --wa-doodle so it follows the theme. */
+.chat-wallpaper {
+	position: relative;
+	isolation: isolate;
+}
+.chat-wallpaper::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background-color: var(--wa-doodle);
+	-webkit-mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
+	mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
+}

@@ -2,9 +2,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one.api import create as create_api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
 from sales_one.tests.test_layout import make_customer
-from sales_one.tests.test_today import start_day
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.gstin@example.com"
 KNOWN = "33AAACG1234K1Z5"
@@ -20,7 +19,6 @@ class TestLeadGstin(FrappeTestCase):
 			self.skipTest("the GSTIN lookup is Pranera CRM's")
 		frappe.db.savepoint("gstin_test")
 		make_user(REP, "Sales One User", "Sales User")
-		start_day(REP)
 		frappe.cache.set_value(
 			PORTAL_CACHE + NEW,
 			{
@@ -64,6 +62,7 @@ class TestLeadGstin(FrappeTestCase):
 		frappe.set_user(REP)
 		made = create_api.create_lead(
 			{
+				"lead_temperature": "Warm",
 				"first_name": "Gstin Test",
 				"mobile_no": "98765 40071",
 				"organization": "Velan Fabrics Private Limited",
@@ -78,6 +77,39 @@ class TestLeadGstin(FrappeTestCase):
 	def test_a_wrong_gstin_stops_the_lead_and_none_is_fine(self):
 		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't valid"):
-			create_api.create_lead({"first_name": "Gstin Test", "mobile_no": "98765 40072", "gstin": "33ABC"})
-		made = create_api.create_lead({"first_name": "No Gstin Test", "mobile_no": "98765 40073"})
+			create_api.create_lead(
+				{
+					"lead_temperature": "Warm",
+					"first_name": "Gstin Test",
+					"mobile_no": "98765 40072",
+					"gstin": "33ABC",
+				}
+			)
+		made = create_api.create_lead(
+			{"lead_temperature": "Warm", "first_name": "No Gstin Test", "mobile_no": "98765 40073"}
+		)
 		self.assertFalse(frappe.db.get_value("CRM Lead", made["name"], "custom_gstin"))
+
+
+class TestOwnLookupSite(FrappeTestCase):
+	"""Sales One's own GST lookup site (sales_one_gstin_lookup_site) applies only inside its lookups."""
+
+	def tearDown(self):
+		frappe.local.conf.pop("sales_one_gstin_lookup_site", None)
+
+	def test_it_is_used_inside_and_put_back_after(self):
+		from sales_one.gstin import _own_lookup_site
+
+		before = frappe.local.conf.get("gstin_lookup_site")
+		own = {"url": "https://lookup.example", "api_key": "k", "api_secret": "s"}
+		frappe.local.conf["sales_one_gstin_lookup_site"] = own
+		with _own_lookup_site():
+			self.assertEqual(frappe.conf.get("gstin_lookup_site"), own)
+		self.assertEqual(frappe.local.conf.get("gstin_lookup_site"), before)
+
+	def test_without_it_the_sites_own_setting_stays(self):
+		from sales_one.gstin import _own_lookup_site
+
+		before = frappe.local.conf.get("gstin_lookup_site")
+		with _own_lookup_site():
+			self.assertEqual(frappe.conf.get("gstin_lookup_site"), before)

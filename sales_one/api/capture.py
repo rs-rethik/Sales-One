@@ -4,7 +4,7 @@ sales_one/card_reader.py."""
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import attendance, capture, card_reader
+from sales_one import access, capture, card_reader
 
 # looking a number up tells whether someone has it: enough for typing, too few for trying numbers
 LOOKUPS_A_MINUTE = 40
@@ -39,6 +39,6 @@ def save_capture(values: dict, client_id: str) -> dict:
 
 def _require_capture_rights():
 	"""A capture creates or updates leads and deals and opens tasks: the CRM must allow all three."""
-	attendance.require_started_day()
+	access.require_user()
 	for doctype in ("CRM Lead", "CRM Deal", "CRM Task"):
 		frappe.has_permission(doctype, "create", throw=True)

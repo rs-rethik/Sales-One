@@ -1,5 +1,4 @@
 import { reactive } from "vue";
-import { boot } from "@/boot";
 import { get } from "@/utils/api";
 
 // App-wide UI state: the ＋ sheet, search, the phone's menu, and the menu badges.
@@ -20,11 +19,7 @@ export function openNew(context = null) {
 	ui.newOpen = true;
 }
 
+// The unread chats badge comes from the chat list (chats.js), which keeps it live.
 export async function refreshCounts() {
-	const [pipeline, inbox] = await Promise.allSettled([
-		get("sales_one.api.pipeline.get_counts"),
-		boot.has_inbox ? get("periskope_connector.api.inbox.counts") : Promise.resolve(null),
-	]);
-	if (pipeline.status === "fulfilled") Object.assign(ui.counts, pipeline.value);
-	if (inbox.status === "fulfilled" && inbox.value) ui.counts.unread = inbox.value.unread || 0;
+	Object.assign(ui.counts, await get("sales_one.api.pipeline.get_counts"));
 }

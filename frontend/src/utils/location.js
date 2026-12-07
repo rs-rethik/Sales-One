@@ -1,6 +1,4 @@
-import dayjs from "dayjs";
-
-// Accuracy worse than this (metres) is shown as a warning; the check-in still goes through.
+// Accuracy worse than this (metres) is shown as a warning; the visit still goes through.
 export const LOW_ACCURACY_METRES = 200;
 
 // The phone's position once, fresh (no cached fix). Rejects with { kind } so the screen can explain.
@@ -24,11 +22,6 @@ export function locate({ timeout = 20000 } = {}) {
 			{ enableHighAccuracy: true, timeout, maximumAge: 0 }
 		);
 	});
-}
-
-// What the server stores next to its own time: the phone's clock, in the phone's local time.
-export function deviceTime() {
-	return dayjs().format("YYYY-MM-DD HH:mm:ss");
 }
 
 // One id per tap, so a retry after a dropped connection is saved only once.
