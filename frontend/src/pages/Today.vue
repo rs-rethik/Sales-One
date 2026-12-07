@@ -63,8 +63,6 @@
 				</section>
 
 				<template v-else>
-					<DutyStrip :now="now" />
-
 					<div
 						v-if="!data && loading"
 						class="flex flex-col gap-4"
@@ -225,8 +223,6 @@ import { Button } from "frappe-ui";
 import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
-import DutyStrip from "@/components/DutyStrip.vue";
 import FollowUpList from "@/components/FollowUpList.vue";
 import HeroBand from "@/components/HeroBand.vue";
 import RecordList from "@/components/RecordList.vue";
@@ -236,11 +232,9 @@ import StatTiles from "@/components/StatTiles.vue";
 import StockSheet from "@/components/StockSheet.vue";
 import TopItems from "@/components/TopItems.vue";
 import { boot } from "@/boot";
-import { refresh as refreshAttendance } from "@/attendance";
 import { errorText, get, post } from "@/utils/api";
 import { firstName, greeting } from "@/utils/format";
 
-const router = useRouter();
 const now = ref(dayjs());
 const data = ref(null);
 const loading = ref(false);
@@ -310,12 +304,6 @@ async function load() {
 		data.value = await get("sales_one.api.today.get_today");
 		now.value = dayjs();
 	} catch (e) {
-		// a new day (the app stayed open overnight), or the day ended on another phone
-		const state = (await refreshAttendance().catch(() => null))?.state;
-		if (state && state !== "on_duty") {
-			router.replace({ name: "CheckIn" });
-			return;
-		}
 		error.value = errorText(
 			e,
 			"Your day couldn't be loaded. Check your connection and try again."

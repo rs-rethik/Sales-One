@@ -1,9 +1,9 @@
-"""The Me screen: the sales person's day, this month's expenses and leave balance (HRMS)."""
+"""The Me screen: the sales person's numbers for today, this month's expenses and leave balance (HRMS)."""
 
 import frappe
 from frappe.utils import flt, get_first_day, nowdate
 
-from sales_one import access, attendance
+from sales_one import access
 
 EXPENSE_LIMIT = 5
 
@@ -13,7 +13,6 @@ def summary(user: str) -> dict:
 	return {
 		"full_name": frappe.utils.get_fullname(user),
 		"designation": frappe.db.get_value("Employee", employee, "designation") if employee else None,
-		"attendance": attendance.status(user),
 		"today": _today_numbers(user),
 		"has_hrms": has_hrms(),
 		"employee": employee,

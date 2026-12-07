@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-from sales_one import access, assignment, attendance, pipeline, scope, today
+from sales_one import access, assignment, pipeline, scope, today
 from sales_one.attention import SPEC
 
 RECORD_FIELDS = {
@@ -41,7 +41,7 @@ RECORD_FIELDS = {
 
 @frappe.whitelist(methods=["GET"])
 def get_today() -> dict:
-	attendance.require_started_day()
+	access.require_user()
 	return today.get(frappe.session.user)
 
 
@@ -71,7 +71,7 @@ def move_task(task: str | int, due_date: str) -> dict:
 @frappe.whitelist(methods=["GET"])
 def get_record(doctype: str, name: str) -> dict:
 	"""The quick view of a deal or lead: its details, its stages, who works on it and open follow-ups."""
-	attendance.require_started_day()
+	access.require_user()
 	if doctype not in RECORD_FIELDS:
 		frappe.throw(_("Sales One can show only deals and leads here, not {0}.").format(doctype))
 	doc = scope.doc(doctype, name)
@@ -104,7 +104,7 @@ def _steps(doctype: str, status: str) -> tuple[list[str], int]:
 
 def _own_task(task: str | int):
 	"""A task the user may change from Today: their own, or any task for a manager."""
-	attendance.require_started_day()
+	access.require_user()
 	doc = frappe.get_doc("CRM Task", task)
 	doc.check_permission("write")
 	if doc.assigned_to != frappe.session.user and not access.is_manager():

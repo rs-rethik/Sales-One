@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { boot, isGuest } from "@/boot";
-import { attendance } from "@/attendance";
 
 const page = (name, path, file, meta = {}) => ({
 	path,
@@ -12,7 +11,6 @@ const page = (name, path, file, meta = {}) => ({
 
 const routes = [
 	{ path: "/login", name: "Login", component: () => import("@/pages/Login.vue") },
-	{ path: "/check-in", name: "CheckIn", component: () => import("@/pages/CheckIn.vue") },
 	// Today lives at /home, not at /: the server redirects /sales/ to /sales, which an installed app
 	// counts as outside itself, and the phone then shows the browser's bar over the app.
 	page("Today", "/home", "Today"),
@@ -67,11 +65,6 @@ router.beforeEach((to) => {
 	if (to.name === "Login") return { name: "Today" };
 	// Today explains what to do when the user has no Sales One role.
 	if (!boot.can_use) return to.name === "Today" ? true : { name: "Today" };
-	// Sales One is open while the user is on duty: before the day starts and after it ends, the
-	// check-in screen is the only screen (it offers Pranera Connect once the day has ended).
-	const onDuty = attendance.state === "on_duty";
-	if (to.name === "CheckIn") return onDuty ? { name: "Today" } : true;
-	if (!onDuty) return { name: "CheckIn" };
 	if (to.meta.manager && !boot.is_manager) return { name: "Today" };
 	return true;
 });

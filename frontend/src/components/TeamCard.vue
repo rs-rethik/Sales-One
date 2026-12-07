@@ -14,13 +14,7 @@
 				<LucideTrophy v-if="rank === 1 && row.won_value" class="size-3.5" />
 				<template v-else>{{ rank }}</template>
 			</span>
-			<span class="relative flex shrink-0">
-				<Avatar :label="row.full_name" :image="row.user_image" size="2xl" />
-				<span
-					class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-[color:var(--surface-base)]"
-					:class="dot"
-				/>
-			</span>
+			<Avatar :label="row.full_name" :image="row.user_image" size="2xl" class="shrink-0" />
 			<span class="flex min-w-0 flex-1 flex-col">
 				<span class="flex items-center gap-2">
 					<span class="truncate text-lg font-semibold text-ink-gray-9">{{
@@ -36,55 +30,12 @@
 					row.designation || "Sales"
 				}}</span>
 			</span>
-		</header>
-
-		<p class="flex items-center gap-2 text-sm text-ink-gray-7">
-			<span class="size-2 shrink-0 rounded-full" :class="dot" aria-hidden="true" />
-			{{ todayText }}
 			<span
 				v-if="row.overdue"
-				class="ml-auto shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger"
+				class="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger"
 				>{{ row.overdue }} overdue</span
 			>
-		</p>
-
-		<!-- when and where they checked in (and out), and the day's log -->
-		<div
-			v-if="row.state !== 'not_started'"
-			class="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-		>
-			<!-- the line above says "since …" while they work: the in-time shows once the day has
-			     ended, or when it was started again (the first check-in of the day) -->
-			<span v-if="showTimes" class="tabular-nums text-ink-gray-6">
-				In {{ timeOf(row.first_in || row.since) }}
-				<template v-if="row.state === 'ended'"> · Out {{ timeOf(row.ended_at) }}</template>
-			</span>
-			<a
-				v-if="place"
-				:href="mapUrl(place)"
-				target="_blank"
-				rel="noopener"
-				class="flex items-center gap-1 font-medium text-brand-ink hover:underline"
-				:aria-label="`Where ${row.full_name} ${
-					row.state === 'ended' ? 'ended the day' : 'checked in'
-				}, on a map`"
-			>
-				<LucideMapPin class="size-3.5 shrink-0" aria-hidden="true" />
-				Map
-				<span v-if="accuracyText(place)" class="font-normal text-ink-gray-5">{{
-					accuracyText(place)
-				}}</span>
-			</a>
-			<span v-else class="text-ink-gray-5">No location shared</span>
-			<button
-				type="button"
-				class="ml-auto flex items-center gap-1 font-medium text-brand-ink hover:underline"
-				@click="dayOpen = true"
-			>
-				Today's log <LucideChevronRight class="size-3.5" aria-hidden="true" />
-			</button>
-		</div>
-		<TeamDay v-model="dayOpen" :user="row.user" :name="row.full_name" />
+		</header>
 
 		<div class="flex items-center gap-4">
 			<!-- win rate: deals won out of deals closed (won or lost) in the period -->
@@ -145,40 +96,16 @@
 </template>
 
 <script setup>
-// One person on the Team screen: today's status, the period's numbers, and a link to their deals.
+// One person on the Team screen: the period's numbers and a link to their deals.
 import { Avatar } from "frappe-ui";
-import { computed, ref } from "vue";
-import TeamDay from "@/components/TeamDay.vue";
-import { money, timeOf } from "@/utils/format";
-import { accuracyText, mapUrl } from "@/utils/place";
-import { statusOf } from "@/utils/status";
+import { computed } from "vue";
+import { money } from "@/utils/format";
 
 const props = defineProps({
 	row: { type: Object, required: true },
 	// their place by value won (0 when only one person shows)
 	rank: { type: Number, default: 0 },
 	reach: { type: String, default: "me" },
-});
-
-const dayOpen = ref(false);
-const showTimes = computed(
-	() =>
-		props.row.state === "ended" ||
-		(props.row.first_in && props.row.first_in !== props.row.since)
-);
-// where they are reported from: the check-out once the day has ended, else the latest check-in
-const place = computed(() =>
-	props.row.state === "ended" ? props.row.check_out : props.row.check_in
-);
-
-const dot = computed(() => statusOf(props.row.state === "on_duty" ? props.row.work_mode : "").dot);
-
-const todayText = computed(() => {
-	const row = props.row;
-	if (row.state === "on_duty")
-		return `${statusOf(row.work_mode).label} · since ${timeOf(row.since)}`;
-	if (row.state === "ended") return `Day ended at ${timeOf(row.ended_at)}`;
-	return "Hasn't started the day";
 });
 
 const deals = (count) => `${count} ${count === 1 ? "deal" : "deals"}`;

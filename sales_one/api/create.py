@@ -3,14 +3,14 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import attendance, create, customer_setup, documents
+from sales_one import access, create, customer_setup, documents
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
 
 @frappe.whitelist(methods=["GET"])
 def get_options() -> dict:
-	attendance.require_started_day()
+	access.require_user()
 	return create.options()
 
 
@@ -18,7 +18,7 @@ def get_options() -> dict:
 @rate_limit(limit=LOOKUPS_A_MINUTE, seconds=60)
 def lookup_mobile(mobile: str) -> dict:
 	"""Open records and ERPNext customers with this number, for filling the lead form."""
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission("CRM Lead", "create", throw=True)
 	return create.lookup(mobile)
 
@@ -28,7 +28,7 @@ def lookup_mobile(mobile: str) -> dict:
 def organization_for_gstin(gstin: str) -> dict:
 	"""The Organization name for a GSTIN typed on the lead form (an existing customer's, else the GST
 	portal's legal name). POST: a new GSTIN is a paid call to the GST portal."""
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission("CRM Lead", "create", throw=True)
 	return lead_gstin.organization_for(gstin)
 
@@ -38,20 +38,20 @@ def organization_for_gstin(gstin: str) -> dict:
 def check_customer_gstin(gstin: str) -> dict:
 	"""The convert wizard's GSTIN step: customers with the GSTIN, else the GST portal's details (Pranera
 	CRM's check, through Sales One's own lookup site when one is set)."""
-	attendance.require_started_day()
+	access.require_user()
 	return lead_gstin.check(gstin)
 
 
 @frappe.whitelist(methods=["GET"])
 def search_organizations(text: str | None = None) -> list[dict]:
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission("CRM Organization", "read", throw=True)
 	return create.organizations(text)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_deal_options() -> dict:
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission("CRM Deal", "create", throw=True)
 	return create.deal_options()
 
@@ -59,13 +59,13 @@ def get_deal_options() -> dict:
 @frappe.whitelist(methods=["GET"])
 def get_organization(name: str) -> dict:
 	"""An organisation's details and people, for the deal form (create checks read access)."""
-	attendance.require_started_day()
+	access.require_user()
 	return create.organization_details(name)
 
 
 @frappe.whitelist(methods=["GET"])
 def search_contacts(text: str | None = None, organization: str | None = None) -> list[dict]:
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission("Contact", "read", throw=True)
 	return create.contacts(text, organization)
 
@@ -97,28 +97,28 @@ def create_sales_order(values: dict) -> dict:
 @frappe.whitelist(methods=["GET"])
 def get_document(doctype: str, name: str) -> dict:
 	"""One quotation or sales order with its links (documents.document checks read access)."""
-	attendance.require_started_day()
+	access.require_user()
 	return documents.document(doctype, name)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_record_lines(doctype: str, name: str) -> list[dict]:
 	"""A deal's or lead's products as quote or order lines (create.record_lines checks read access)."""
-	attendance.require_started_day()
+	access.require_user()
 	return create.record_lines(doctype, name)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_deal_customer_setup(deal: str) -> dict:
 	"""The customer wizard for a deal made without a customer (customer_setup checks write access)."""
-	attendance.require_started_day()
+	access.require_user()
 	return customer_setup.deal_context(deal)
 
 
 @frappe.whitelist(methods=["POST"])
 def link_deal_customer(deal: str, customer: str) -> dict:
 	"""Use an existing customer, found by its GSTIN, for the deal (customer_setup checks access)."""
-	attendance.require_started_day()
+	access.require_user()
 	return customer_setup.link_customer(deal, customer)
 
 
@@ -135,7 +135,7 @@ def create_expense(values: dict) -> dict:
 
 
 def _require(doctype: str, right: str = "create"):
-	attendance.require_started_day()
+	access.require_user()
 	frappe.has_permission(doctype, "create", throw=True)
 	if right != "create":
 		frappe.has_permission(doctype, right, throw=True)

@@ -70,9 +70,9 @@ import { Button } from "frappe-ui";
 import { computed, onMounted, ref } from "vue";
 import { locate, LOW_ACCURACY_METRES, mapsLink } from "@/utils/location";
 
-// The phone's position for a check-in. v-model holds { latitude, longitude, accuracy } once found.
+// The phone's position for a visit. v-model holds { latitude, longitude, accuracy } once found.
 const model = defineModel({ type: Object, default: null });
-// On a test site the check-in may go ahead without a location (site config sales_one_location_optional).
+// optional: the form may be saved without a location.
 defineProps({ optional: { type: Boolean, default: false } });
 
 const status = ref("locating"); // locating | found | denied | error

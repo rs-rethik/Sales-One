@@ -4,12 +4,11 @@ from frappe.utils import add_days, nowdate
 
 from sales_one import documents
 from sales_one.api import create as create_api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
 from sales_one.tests.test_layout import make_customer
-from sales_one.tests.test_today import make_deal, start_day
+from sales_one.tests.test_today import make_deal
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.create@example.com"
-LATE = "sales.one.create.late@example.com"
 ITEM = "SO-CREATE-TEST-ITEM"
 
 
@@ -40,8 +39,6 @@ class TestCreate(FrappeTestCase):
 	def setUp(self):
 		frappe.db.savepoint("create_test")
 		make_user(REP, "Sales One User", "Sales User", "Employee")
-		make_user(LATE, "Sales One User", "Sales User")
-		start_day(REP)
 		frappe.set_user(REP)
 
 	def tearDown(self):
@@ -378,13 +375,6 @@ class TestCreate(FrappeTestCase):
 				{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}
 			)
 
-	def test_forms_wait_for_the_check_in(self):
-		frappe.set_user(LATE)
-		with self.assertRaisesRegex(frappe.ValidationError, "Start your day first"):
-			create_api.create_lead(
-				{"lead_temperature": "Warm", "first_name": "X", "mobile_no": "98765 40009"}
-			)
-
 
 class TestProductsWithCrmItemSync(FrappeTestCase):
 	"""CRM's ERPNext link with product sync on refuses a CRM Product made directly; an item made
@@ -400,7 +390,6 @@ class TestProductsWithCrmItemSync(FrappeTestCase):
 			self.skipTest("this CRM has no ERPNext Item sync")
 		frappe.db.savepoint("crm_sync_test")
 		make_user(REP, "Sales One User", "Sales User", "Employee")
-		start_day(REP)
 		# the item first, with the link off: like an item older than the link, it has no CRM Product
 		make_item(ITEM)
 		frappe.db.delete("CRM Product", {"product_code": ITEM})

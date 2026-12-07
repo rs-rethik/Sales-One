@@ -2,16 +2,16 @@
 
 import frappe
 
-from sales_one import attendance, search
+from sales_one import access, search
 
 
 @frappe.whitelist(methods=["GET"])
 def search_everything(text: str) -> dict:
-	attendance.require_started_day()
+	access.require_user()
 	return search.everything(text)
 
 
 @frappe.whitelist(methods=["GET"])
 def find_by_mobile(mobile: str) -> list[dict]:
-	attendance.require_started_day()
+	access.require_user()
 	return search.by_mobile(mobile)

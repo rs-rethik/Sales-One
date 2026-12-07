@@ -8,7 +8,6 @@ from frappe.tests.utils import FrappeTestCase
 from sales_one import places
 from sales_one.api import create as create_api
 from sales_one.tests.test_scope import LOOSE, NORTH_HEAD, NORTH_ONE, make_hierarchy
-from sales_one.tests.test_today import start_day
 
 SALES_PERSON = "custom_sales_person"
 
@@ -23,7 +22,6 @@ class TestNewLeadOwner(FrappeTestCase):
 		frappe.db.rollback(save_point="places_test")
 
 	def _lead(self, user: str, mobile: str) -> dict:
-		start_day(user)
 		frappe.set_user(user)
 		return create_api.create_lead(
 			{

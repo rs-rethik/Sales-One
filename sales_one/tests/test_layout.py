@@ -2,18 +2,17 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
-from sales_one.api import attendance as attendance_api
 from sales_one.api import customers as customers_api
 from sales_one.api import me as me_api
 from sales_one.api import pipeline as pipeline_api
 from sales_one.api import search as search_api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
-from sales_one.tests.test_today import make_deal, make_lead, make_task, start_day
+from sales_one.tests.test_today import make_deal, make_lead, make_task
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.rep@example.com"
 OTHER_REP = "sales.one.other@example.com"
 MANAGER = "sales.one.manager@example.com"
-LATE = "sales.one.late@example.com"
+NEW_REP = "sales.one.late@example.com"
 
 
 def make_customer(name: str) -> str:
@@ -53,9 +52,7 @@ class TestLayoutScreens(FrappeTestCase):
 		make_user(REP, "Sales One User", "Sales User")
 		make_user(OTHER_REP, "Sales One User", "Sales User")
 		make_user(MANAGER, "Sales One Manager", "Sales Manager", "Sales User")
-		make_user(LATE, "Sales One User", "Sales User")
-		for user in (REP, OTHER_REP, MANAGER):
-			start_day(user)
+		make_user(NEW_REP, "Sales One User", "Sales User")
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -204,72 +201,23 @@ class TestLayoutScreens(FrappeTestCase):
 	def test_me_has_today_numbers(self):
 		frappe.set_user(REP)
 		me = me_api.get_me()
-		self.assertEqual(me["attendance"]["state"], "on_duty")
+		self.assertNotIn("attendance", me)
 		self.assertEqual(me["today"]["visits"], 0)
 
-	def test_team_shows_status_and_a_rep_sees_only_themselves(self):
+	def test_team_shows_numbers_and_a_rep_sees_only_themselves(self):
 		make_task(REP, "Late task", add_days(nowdate(), -3))
 		frappe.set_user(REP)
 		self.assertEqual([r["user"] for r in me_api.get_team()["rows"]], [REP])
 		frappe.set_user(MANAGER)
 		rows = {r["user"]: r for r in me_api.get_team("today")["rows"]}
-		self.assertEqual(
-			(rows[REP]["state"], rows[REP]["work_mode"], rows[REP]["overdue"]), ("on_duty", "Office", 1)
-		)
-		self.assertEqual(rows[LATE]["state"], "not_started")
+		self.assertEqual(rows[REP]["overdue"], 1)
+		self.assertIn(NEW_REP, rows)
+		for gone in ("state", "work_mode", "check_in", "first_in"):
+			self.assertNotIn(gone, rows[REP])
 		self.assertNotIn(MANAGER, rows)
 
-	def test_team_shows_where_and_when_they_checked_in_and_their_day(self):
-		frappe.set_user(MANAGER)
-		team = me_api.get_team("today")
-		rows = {r["user"]: r for r in team["rows"]}
-		self.assertEqual(
-			(rows[REP]["check_in"]["latitude"], rows[REP]["check_in"]["longitude"]), (11.1, 77.3)
-		)
-		self.assertTrue(rows[REP]["first_in"])
-		self.assertEqual(
-			team["totals"]["not_started"], sum(1 for r in team["rows"] if r["state"] == "not_started")
-		)
-
-		# the day's log: the check-in with its place, then a status change
-		frappe.set_user(REP)
-		attendance_api.set_status("Field")
-		frappe.set_user(MANAGER)
-		day = me_api.get_team_day(REP)
-		self.assertEqual([e["kind"] for e in day["events"]], ["in", "status"])
-		self.assertEqual(day["events"][0]["place"]["latitude"], 11.1)
-		self.assertEqual(day["events"][1]["work_mode"], "Field")
-
-		# a rep sees only their own day
-		frappe.set_user(REP)
-		self.assertEqual(me_api.get_team_day(REP)["user"], REP)
-		with self.assertRaises(frappe.PermissionError):
-			me_api.get_team_day(OTHER_REP)
-
-	def test_managers_can_start_their_day(self):
-		frappe.set_user(MANAGER)
-		self.assertEqual(attendance_api.get_status()["state"], "on_duty")
-
-	def test_screens_wait_for_the_check_in(self):
-		frappe.set_user(LATE)
-		for call in (pipeline_api.get_deals, me_api.get_me, lambda: search_api.search_everything("x")):
-			with (
-				self.subTest(call=call),
-				self.assertRaisesRegex(frappe.ValidationError, "Start your day first"),
-			):
-				call()
-
-	def test_screens_close_when_the_day_ends_and_reopen_on_a_new_start(self):
-		here = {"latitude": 11.1, "longitude": 77.3}
-		frappe.set_user(REP)
-		attendance_api.check_out(location=here, client_id="end-closes")
-		for call in (pipeline_api.get_deals, me_api.get_me, lambda: attendance_api.set_status("Field")):
-			with (
-				self.subTest(call=call),
-				self.assertRaisesRegex(frappe.ValidationError, "ended|Start your day"),
-			):
-				call()
-		# ended by mistake: starting again opens the app
-		attendance_api.check_in(location=here, client_id="start-again")
-		self.assertEqual(attendance_api.get_status()["state"], "on_duty")
-		self.assertEqual(me_api.get_me()["attendance"]["state"], "on_duty")
+	def test_screens_open_without_a_check_in(self):
+		frappe.set_user(NEW_REP)
+		self.assertIn("columns", pipeline_api.get_deals())
+		self.assertIn("today", me_api.get_me())
+		search_api.search_everything("x")

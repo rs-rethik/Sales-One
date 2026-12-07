@@ -2,9 +2,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one.api import create as create_api
-from sales_one.sales_one.doctype.sales_check_in.test_sales_check_in import make_user
 from sales_one.tests.test_layout import make_customer
-from sales_one.tests.test_today import start_day
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.gstin@example.com"
 KNOWN = "33AAACG1234K1Z5"
@@ -20,7 +19,6 @@ class TestLeadGstin(FrappeTestCase):
 			self.skipTest("the GSTIN lookup is Pranera CRM's")
 		frappe.db.savepoint("gstin_test")
 		make_user(REP, "Sales One User", "Sales User")
-		start_day(REP)
 		frappe.cache.set_value(
 			PORTAL_CACHE + NEW,
 			{

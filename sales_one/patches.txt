@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 sales_one.patches.add_walk_in_locations
 sales_one.patches.add_role_permissions
+sales_one.patches.remove_check_in

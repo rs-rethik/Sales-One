@@ -72,20 +72,11 @@
 					<footer
 						class="flex shrink-0 items-center gap-3 border-t border-outline-gray-1 p-3"
 					>
-						<span class="relative flex">
-							<Avatar :label="boot.full_name" :image="boot.user_image" size="xl" />
-							<span
-								v-if="attendance.state !== 'not_started'"
-								class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-[color:var(--sidebar)]"
-								:class="statusOf(onDuty ? attendance.work_mode : '').dot"
-							/>
-						</span>
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base font-semibold text-ink-gray-9">{{
-								boot.full_name
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6">{{ dutyText }}</span>
-						</span>
+						<Avatar :label="boot.full_name" :image="boot.user_image" size="xl" />
+						<span
+							class="min-w-0 flex-1 truncate text-base font-semibold text-ink-gray-9"
+							>{{ boot.full_name }}</span
+						>
 						<button
 							type="button"
 							class="tap grid size-10 shrink-0 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
@@ -106,29 +97,18 @@
 // The phone's menu: the pages the bottom bar has no room for, in a drawer from the left (on a tablet or
 // laptop the sidebar shows every page). It closes on a tap outside, Esc, the close button, or on going to a page.
 import { Avatar, useTheme } from "frappe-ui";
-import { computed, nextTick, ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import SideLink from "@/components/SideLink.vue";
-import { attendance } from "@/attendance";
 import { boot } from "@/boot";
 import { useNavLinks } from "@/nav";
 import { ui } from "@/ui";
-import { timeOf } from "@/utils/format";
 import { logOut } from "@/utils/session";
-import { statusOf } from "@/utils/status";
 
 // only what the bottom bar (Today, Pipeline, Connect, Me) and the top bar (search, bell) don't have
 const { drawerLinks, managerLinks, route } = useNavLinks();
 const { currentTheme, toggleTheme } = useTheme();
 const panel = ref(null);
-
-const onDuty = computed(() => attendance.state === "on_duty");
-const dutyText = computed(() => {
-	if (onDuty.value)
-		return `${statusOf(attendance.work_mode).label} · since ${timeOf(attendance.since)}`;
-	if (attendance.state === "ended") return "Day ended";
-	return "Not on duty";
-});
 
 function close() {
 	ui.menuOpen = false;

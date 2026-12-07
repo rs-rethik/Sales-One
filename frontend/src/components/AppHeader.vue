@@ -52,25 +52,12 @@
 					>{{ notes.unread > 99 ? "99+" : notes.unread }}</span
 				>
 			</router-link>
-			<StatusPicker />
 			<Dropdown :options="menu" placement="right">
 				<button
 					class="tap flex items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm text-ink-gray-8 hover:bg-surface-gray-2 active:bg-surface-gray-3 sm:pr-3"
 					aria-label="Your account"
 				>
-					<span class="relative flex">
-						<Avatar :label="boot.full_name" :image="boot.user_image" size="lg" />
-						<!-- the status dot on the avatar, as in Teams -->
-						<span
-							v-if="attendance.state !== 'not_started'"
-							class="absolute -bottom-1 -right-1 size-2.5 rounded-full ring-2 ring-[color:var(--chrome)]"
-							:class="
-								statusOf(
-									attendance.state === 'on_duty' ? attendance.work_mode : ''
-								).dot
-							"
-						/>
-					</span>
+					<Avatar :label="boot.full_name" :image="boot.user_image" size="lg" />
 					<span class="hidden sm:inline">{{ boot.full_name }}</span>
 				</button>
 			</Dropdown>
@@ -82,15 +69,12 @@
 import { Avatar, Dropdown, useTheme } from "frappe-ui";
 import { computed } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
-import StatusPicker from "@/components/StatusPicker.vue";
-import { attendance } from "@/attendance";
-import { statusOf } from "@/utils/status";
 import { boot } from "@/boot";
 import { notes } from "@/notifications";
 import { logOut } from "@/utils/session";
 import { ui } from "@/ui";
 
-// Outside the app's layout (check-in, no access) there is no search and no sidebar.
+// Outside the app's layout (no access) there is no search and no sidebar.
 defineProps({ showSearch: { type: Boolean, default: true } });
 
 const { currentTheme, toggleTheme } = useTheme();

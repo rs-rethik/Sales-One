@@ -2,7 +2,7 @@
 
 import frappe
 
-from sales_one import attendance, stock
+from sales_one import access, stock
 
 
 @frappe.whitelist(methods=["GET"])
@@ -40,6 +40,6 @@ def get_batches(item_code: str, warehouse: str) -> dict:
 
 def _require_stock_access():
 	"""Items and stock levels: ERPNext gives both to Sales User and Sales Manager."""
-	attendance.require_started_day()
+	access.require_user()
 	for doctype in ("Item", "Bin"):
 		frappe.has_permission(doctype, "read", throw=True)
