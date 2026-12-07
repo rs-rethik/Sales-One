@@ -1,7 +1,11 @@
 # Copyright (c) 2026, Aerele Technologies and contributors
 # For license information, please see license.txt
 
+import frappe
+from frappe import _
 from frappe.model.document import Document
+
+from sales_one import mail
 
 
 class SalesOneSettings(Document):
@@ -16,3 +20,16 @@ class SalesOneSettings(Document):
 		deal_no_action_days: DF.Int
 		lead_no_action_days: DF.Int
 	# end: auto-generated types
+
+	def validate(self):
+		seen = set()
+		for row in self.mailboxes:
+			if (row.email_account, row.user) in seen:
+				frappe.throw(
+					_("Mailboxes row {0}: {1} already has {2}.").format(row.idx, row.user, row.email_account)
+				)
+			seen.add((row.email_account, row.user))
+
+	def on_update(self):
+		# who reads which mailbox is cached (sales_one/mail.py)
+		mail.clear_access()

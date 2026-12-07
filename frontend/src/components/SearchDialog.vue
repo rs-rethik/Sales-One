@@ -19,8 +19,8 @@
 						v-model="text"
 						type="search"
 						class="search-input h-14 min-w-0 flex-1 border-0 bg-transparent px-1 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:outline-none focus:ring-0"
-						aria-label="Search deals, leads, customers and items"
-						placeholder="Names, phone numbers, GSTIN, items"
+						:aria-label="label"
+						:placeholder="placeholder"
 						autocomplete="off"
 						enterkeyhint="search"
 					/>
@@ -78,23 +78,36 @@
 							>
 								{{ group.label }}
 							</h3>
-							<button
-								v-for="row in group.rows"
-								:key="row.name"
-								type="button"
-								class="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3"
-								@click="open(group.key, row)"
-							>
-								<InitialsAvatar :name="row.title" />
-								<span class="flex min-w-0 flex-1 flex-col">
-									<span class="truncate text-base text-ink-gray-9">{{
-										row.title
-									}}</span>
-									<span class="truncate text-sm text-ink-gray-6">{{
-										row.sub
-									}}</span>
-								</span>
-							</button>
+							<!-- chats and email keep their own rows, with the WhatsApp or Gmail badge -->
+							<ul v-if="group.message" class="-mx-2">
+								<li
+									v-for="row in group.rows"
+									:key="row.name || row.thread"
+									@click="close"
+								>
+									<ChatRow v-if="group.key === 'chats'" :row="row" />
+									<MailRow v-else :row="row" />
+								</li>
+							</ul>
+							<template v-else>
+								<button
+									v-for="row in group.rows"
+									:key="row.name"
+									type="button"
+									class="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left hover:bg-surface-gray-2 active:bg-surface-gray-3"
+									@click="open(group.key, row)"
+								>
+									<InitialsAvatar :name="row.title" />
+									<span class="flex min-w-0 flex-1 flex-col">
+										<span class="truncate text-base text-ink-gray-9">{{
+											row.title
+										}}</span>
+										<span class="truncate text-sm text-ink-gray-6">{{
+											row.sub
+										}}</span>
+									</span>
+								</button>
+							</template>
 						</section>
 					</template>
 				</div>
@@ -105,12 +118,16 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import ChatRow from "@/components/ChatRow.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import MailRow from "@/components/MailRow.vue";
+import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
 import { ui } from "@/ui";
 
 const router = useRouter();
+const route = useRoute();
 const input = ref(null);
 const text = ref("");
 const result = ref(null);
@@ -119,9 +136,24 @@ const error = ref("");
 let timer = null;
 let latest = 0;
 
+const MESSAGE_PAGES = ["Chat", "ChatThread", "ChatInfo", "Mail", "MailThread"];
+const hasMessages = Boolean(boot.has_inbox || boot.has_mail);
+const label = hasMessages
+	? "Search deals, leads, customers, items, chats and email"
+	: "Search deals, leads, customers and items";
+const placeholder = hasMessages
+	? "Names, phone numbers, items, messages"
+	: "Names, phone numbers, GSTIN, items";
+
 const groups = computed(() => {
 	const r = result.value || {};
-	return [
+	const messages = [
+		{ key: "chats", label: "WhatsApp chats", message: true, rows: r.chats || [] },
+		{ key: "mails", label: "Email", message: true, rows: r.mails || [] },
+	];
+	// from the Chat screen, messages come first; elsewhere, after the records
+	const fromChat = MESSAGE_PAGES.includes(route.name);
+	const records = [
 		{
 			key: "deals",
 			label: "Deals",
@@ -158,7 +190,9 @@ const groups = computed(() => {
 				sub: `${i.name} · ${i.item_group}`,
 			})),
 		},
-	].filter((g) => g.rows.length);
+	];
+	const all = fromChat ? [...messages, ...records] : [...records, ...messages];
+	return all.filter((g) => g.rows.length);
 });
 const hasResults = computed(() => groups.value.length > 0);
 

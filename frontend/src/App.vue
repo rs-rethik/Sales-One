@@ -34,6 +34,7 @@ import AppHeader from "@/components/AppHeader.vue";
 import AppLayout from "@/components/AppLayout.vue";
 import { boot } from "@/boot";
 import { startChats } from "@/chats";
+import { startMail } from "@/mail";
 import { startNotifications, stopNotifications } from "@/notifications";
 
 // applies the saved light/dark choice (shared with Pranera Connect and the CRM)
@@ -60,6 +61,7 @@ onMounted(() => {
 	startNotifications((path) => router.push(path));
 	// the chats load now, so the Chat tab shows them at once
 	startChats();
+	startMail();
 });
 onBeforeUnmount(stopNotifications);
 </script>

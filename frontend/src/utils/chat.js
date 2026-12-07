@@ -68,3 +68,11 @@ export function callHref(chat) {
 	const number = contactNumber(chat);
 	return number ? `tel:+${number}` : "";
 }
+
+// The day label between messages of a conversation: "Today", "Yesterday", "Mon, 2 Nov".
+export function dayLabel(value) {
+	const day = dayjs(value);
+	if (day.isSame(dayjs(), "day")) return "Today";
+	if (day.isSame(dayjs().subtract(1, "day"), "day")) return "Yesterday";
+	return day.format(day.isSame(dayjs(), "year") ? "ddd, D MMM" : "D MMM YYYY");
+}

@@ -7,7 +7,7 @@ the app starts with; every API call checks access again.
 import frappe
 from frappe import _
 
-from sales_one import access, create, customer_setup, me, scope, team
+from sales_one import access, ai, chat, create, customer_setup, mail, me, scope, team
 
 no_cache = 1
 
@@ -39,7 +39,11 @@ def get_boot() -> dict:
 		}
 	)
 	if boot["can_use"]:
-		boot["has_inbox"] = _has_inbox()
+		boot["has_inbox"] = chat.has_inbox()
+		# email in Chat: the mailboxes a manager shared with this user (sales_one/mail.py)
+		boot["has_mail"] = mail.has_mail(user)
+		# AI reply suggestions and the Fix button in Chat: Sales One's own AI key (sales_one/ai.py)
+		boot["has_ai"] = ai.is_set_up()
 		# the Chat screen's live updates come through Frappe's socket server
 		boot["socketio_port"] = frappe.conf.socketio_port
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
@@ -67,12 +71,3 @@ def _can_create(doctypes: tuple[str, ...]) -> dict:
 		else:
 			allowed[doctype] = False
 	return allowed
-
-
-def _has_inbox() -> bool:
-	"""Pranera Connect's chats show in Sales One's Inbox when that app is installed and the user may use it."""
-	if "periskope_connector" not in frappe.get_installed_apps():
-		return False
-	from periskope_connector.access import can_use_inbox
-
-	return can_use_inbox()

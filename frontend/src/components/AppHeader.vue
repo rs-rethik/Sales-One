@@ -31,9 +31,8 @@
 			>
 		</template>
 		<div class="ml-auto flex items-center gap-2">
-			<!-- the inbox has a floating search button instead -->
 			<button
-				v-if="showSearch && route.name !== 'Chat'"
+				v-if="showSearch"
 				type="button"
 				class="tap grid size-9 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3 md:hidden"
 				aria-label="Search"

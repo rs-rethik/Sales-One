@@ -27,6 +27,21 @@ export default {
 				danger: { DEFAULT: "var(--danger)", soft: "var(--danger-soft)" },
 				canvas: "var(--app-canvas)",
 				chrome: "var(--chrome)",
+				// the Gmail look of the email screens (theme.css)
+				gm: {
+					blue: "var(--gm-blue)",
+					"blue-soft": "var(--gm-blue-soft)",
+					"blue-ink": "var(--gm-blue-ink)",
+					text: "var(--gm-text)",
+					muted: "var(--gm-muted)",
+					faint: "var(--gm-faint)",
+					surface: "var(--gm-surface)",
+					canvas: "var(--gm-canvas)",
+					search: "var(--gm-search)",
+					hover: "var(--gm-hover)",
+					divider: "var(--gm-divider)",
+					red: "var(--gm-red)",
+				},
 				// the WhatsApp look of the Chat screens and the bottom bar (theme.css)
 				wa: {
 					green: "var(--wa-green)",

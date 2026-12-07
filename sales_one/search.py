@@ -1,13 +1,15 @@
-"""One search for the whole app: leads, deals, customers and items, a few of each.
+"""One search for the whole app: leads, deals, customers, items, chats and email, a few of each.
 
 Leads and deals come through sales_one/scope.py (the user's own, their region's, their team's);
-customers and items are read with get_list. Kinds the user can't read are left out.
+customers and items are read with get_list. Chats come from Pranera Connect's own search, which
+checks the user's numbers, and email from the mailboxes shared with the user. Kinds the user can't
+read are left out.
 """
 
 import frappe
 from frappe.query_builder import Criterion
 
-from sales_one import scope
+from sales_one import chat, mail, scope
 from sales_one.customers import gstin_fields
 
 PER_KIND = 5
@@ -47,9 +49,9 @@ KINDS = [
 def everything(text: str) -> dict:
 	words = [w.replace("%", "") for w in (text or "").split() if w.replace("%", "")]
 	if not words:
-		return {key: [] for key, *_ in KINDS}
+		return {key: [] for key in (*[k for k, *_ in KINDS], "chats", "mails")}
 	pattern = f"%{'%'.join(words)}%"
-	result = {}
+	result = _messages(" ".join(words))
 	for key, doctype, searched, fields, filters in KINDS:
 		if not frappe.has_permission(doctype, "read"):
 			result[key] = []
@@ -68,6 +70,17 @@ def everything(text: str) -> dict:
 			limit_page_length=PER_KIND,
 		)
 	return result
+
+
+def _messages(text: str) -> dict:
+	"""The WhatsApp chats and email threads that match, for a user who has them."""
+	found = {"chats": [], "mails": []}
+	if chat.has_inbox():
+		filters = {**chat.BASE_FILTERS, "search": text}
+		found["chats"] = chat.chats(filters, limit=PER_KIND)["chats"]
+	if mail.has_mail():
+		found["mails"] = mail.threads(search=text, limit=PER_KIND)["threads"]
+	return found
 
 
 def _reached(doctype: str, searched: list, fields: list, filters: dict, pattern: str, limit=PER_KIND):

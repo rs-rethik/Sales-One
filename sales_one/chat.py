@@ -25,12 +25,23 @@ def installed() -> bool:
 	return "periskope_connector" in frappe.get_installed_apps()
 
 
+def has_inbox() -> bool:
+	"""Pranera Connect's chats show in Sales One when that app is installed and the user may use it."""
+	if not installed():
+		return False
+	from periskope_connector.access import can_use_inbox
+
+	return can_use_inbox()
+
+
 def require_inbox():
 	if not installed():
 		frappe.throw(frappe._("Chats need Pranera Connect, which isn't installed on this site."))
 
 
-def filters_for(number: str | None = None, tag: str | None = None, unread: bool = False) -> dict:
+def filters_for(
+	number: str | None = None, tag: str | None = None, unread: bool = False, search: str | None = None
+) -> dict:
 	"""Pranera Connect's chat filters for the list's choices. Only these keys go through."""
 	filters = dict(BASE_FILTERS)
 	if number:
@@ -39,14 +50,16 @@ def filters_for(number: str | None = None, tag: str | None = None, unread: bool 
 		filters["tag"] = tag
 	if unread:
 		filters["unread"] = 1
+	if search and search.strip():
+		filters["search"] = search.strip()
 	return filters
 
 
-def chats(filters: dict, start: int = 0) -> dict:
+def chats(filters: dict, start: int = 0, limit: int = PAGE) -> dict:
 	"""A page of chats, newest first, each with ``unread_count``."""
 	from periskope_connector.api import inbox
 
-	result = inbox.get_chats(filters, start=start, page_length=PAGE)
+	result = inbox.get_chats(filters, start=start, page_length=limit)
 	unread = unread_counts([row.name for row in result["chats"] if row.unread])
 	for row in result["chats"]:
 		row.unread_count = unread.get(row.name, 0)

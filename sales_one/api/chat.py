@@ -5,8 +5,9 @@ checks the user's numbers itself.
 """
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
-from sales_one import access
+from sales_one import access, suggest
 from sales_one import chat as chats
 
 
@@ -16,9 +17,10 @@ def get_chats(
 	tag: str | None = None,
 	unread: int = 0,
 	start: int = 0,
+	search: str | None = None,
 ) -> dict:
 	_require()
-	return chats.chats(chats.filters_for(number, tag, bool(unread)), start)
+	return chats.chats(chats.filters_for(number, tag, bool(unread), search), start)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -45,6 +47,14 @@ def get_counts(number: str | None = None) -> dict:
 def get_inboxes() -> list[dict]:
 	_require()
 	return chats.inboxes()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=suggest.PER_MINUTE, seconds=60)
+def suggest_replies(chat: str) -> list[str]:
+	"""Up to three AI replies to the customer's last messages, for the user to edit and send."""
+	_require()
+	return suggest.for_chat(chat)
 
 
 def _require():

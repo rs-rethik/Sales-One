@@ -8,7 +8,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import now_datetime
 
-from sales_one.tests.utils import make_user
+from sales_one.tests.utils import ai_answers, make_user
 
 INSTALLED = "periskope_connector" in frappe.get_installed_apps()
 REP = "sales.one.chat@example.com"
@@ -61,6 +61,9 @@ class TestChat(FrappeTestCase):
 		self.assertEqual((rows[waiting].unread, rows[waiting].unread_count), (True, 2))
 		self.assertEqual(rows[answered].unread_count, 0)
 		self.assertEqual(chat.get_chat(waiting).unread_count, 2)
+		# the forward sheet finds a chat of the number by its contact's number
+		found = chat.get_chats(number=MINE, search="919600030001")["chats"]
+		self.assertEqual([row.name for row in found], [waiting])
 		# a number not given to the user: none of its chats
 		self.assertEqual(chat.get_chats(number=OTHER)["chats"], [])
 		with self.assertRaises(frappe.PermissionError):
@@ -117,6 +120,34 @@ class TestChat(FrappeTestCase):
 		for call in (chat.get_chats, chat.get_counts, chat.get_inboxes):
 			with self.subTest(call=call.__name__), self.assertRaises(frappe.PermissionError):
 				call()
+
+	def test_suggestions_answer_what_the_customer_wrote_since_the_reply(self):
+		chat_name = self._chat("919600030004")
+		self._message(chat_name, 0, body="Hi")
+		self._message(chat_name, 1, "Outgoing", body="Hello, how can I help?")
+		self._message(chat_name, 2, body="Is 30s combed in stock?")
+		from sales_one.api import chat
+
+		frappe.set_user(REP)
+		with ai_answers({"replies": ["Yes, it is. How many kg do you need?", "We have 500 kg."]}) as ai:
+			# 500 is in no data and not in the customer's words: dropped
+			self.assertEqual(chat.suggest_replies(chat_name), ["Yes, it is. How many kg do you need?"])
+		self.assertIn("CUSTOMER'S LATEST:\nIs 30s combed in stock?", ai.call_args.args[1])
+		self.assertIn("Rep: Hello, how can I help?", ai.call_args.args[1])
+
+		self._message(chat_name, 3, "Outgoing", body="Yes, it is.")
+		with ai_answers({"replies": ["Thanks"]}), self.assertRaises(frappe.ValidationError):
+			chat.suggest_replies(chat_name)
+
+	def test_suggestions_only_in_my_numbers_chats(self):
+		elsewhere = self._chat("919600030005", OTHER)
+		self._message(elsewhere, 0)
+		from sales_one.api import chat
+
+		frappe.set_user(REP)
+		with ai_answers({"replies": ["Yes"]}) as ai, self.assertRaises(frappe.PermissionError):
+			chat.suggest_replies(elsewhere)
+		ai.assert_not_called()
 
 	def _chat(self, contact: str, number: str = MINE) -> str:
 		return (

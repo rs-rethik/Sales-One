@@ -1,6 +1,6 @@
 <template>
 	<section
-		class="chat-wallpaper flex min-h-0 min-w-0 flex-1 flex-col bg-wa-chat-bg"
+		class="chat-wallpaper thread-enter flex min-h-0 min-w-0 flex-1 flex-col bg-wa-chat-bg"
 		:aria-label="title"
 	>
 		<header
@@ -41,7 +41,7 @@
 			>
 				<LucidePhone class="size-5" />
 			</a>
-			<Dropdown :options="menu" placement="right">
+			<Dropdown :options="headerMenu" placement="right">
 				<button
 					type="button"
 					class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip"
@@ -90,30 +90,77 @@
 							v-if="newDay(index)"
 							class="mx-auto my-2 rounded-lg bg-wa-day px-3 py-1.5 text-[12.5px] text-wa-icon shadow-[0_1px_0.5px_rgb(11_20_26/0.13)]"
 						>
-							{{ dayText(message.message_timestamp) }}
+							{{ dayLabel(message.message_timestamp) }}
 						</p>
-						<ChatBubble :message="message" :show-sender="showSender(message)" />
+						<ChatBubble
+							:message="message"
+							:show-sender="showSender(message)"
+							:contact="title"
+							:active="menu?.message.name === message.name"
+							@menu="menu = { message, anchor: $event }"
+						/>
 					</template>
 				</div>
 			</template>
 		</div>
 
-		<ChatComposer v-if="chat" :chat="chat" @sent="onSent" />
+		<!-- what an action did, or why it didn't work; it goes away on its own -->
+		<p
+			v-if="notice"
+			class="mx-auto mb-1 w-fit max-w-[90%] rounded-full px-3.5 py-1.5 text-center text-[13px] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)]"
+			:class="notice.failed ? 'bg-surface-red-2 text-ink-red-6' : 'bg-wa-day text-wa-text'"
+			:role="notice.failed ? 'alert' : 'status'"
+		>
+			{{ notice.text }}
+		</p>
+		<ChatComposer
+			v-if="chat"
+			:chat="chat"
+			:reply-to="replyTo"
+			:editing="editing"
+			@sent="onSent"
+			@edited="onEdited"
+			@clear="stop"
+		/>
+		<ChatMessageMenu
+			v-if="menu && chat"
+			:message="menu.message"
+			:chat="chat"
+			:anchor="menu.anchor"
+			@close="menu = null"
+			@react="react"
+			@reply="pick('reply')"
+			@edit="pick('edit')"
+			@forward="pick('forward')"
+			@copy="copy"
+			@pin="pin"
+			@delete="remove"
+		/>
+		<ChatForwardSheet
+			v-if="chat"
+			v-model="forwardOpen"
+			:message="forwarding"
+			:chat="chat"
+			@done="say"
+		/>
 	</section>
 </template>
 
 <script setup>
 // One chat: its messages, oldest first (older ones load when it scrolls to the top), and the
-// composer. A chat opened before shows its last messages at once while they reload.
+// composer. A chat opened before shows its last messages at once while they reload. A held
+// message opens its actions (ChatMessageMenu.vue): react, reply, forward, copy, pin, edit, delete.
 import dayjs from "dayjs";
 import { Dropdown } from "frappe-ui";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ChatBubble from "@/components/ChatBubble.vue";
 import ChatComposer from "@/components/ChatComposer.vue";
+import ChatForwardSheet from "@/components/ChatForwardSheet.vue";
+import ChatMessageMenu from "@/components/ChatMessageMenu.vue";
 import { chats, loadThread, refreshChat, seen, threads } from "@/chats";
-import { errorText, get } from "@/utils/api";
-import { callHref, contactNumber, phoneText } from "@/utils/chat";
+import { errorText, get, post } from "@/utils/api";
+import { callHref, contactNumber, dayLabel, phoneText } from "@/utils/chat";
 import { openConnect } from "@/utils/connect";
 import { initials } from "@/utils/format";
 
@@ -123,12 +170,24 @@ const scroller = ref(null);
 const chat = ref(chats.rows.find((r) => r.name === props.name) || null);
 const error = ref("");
 const loadingOlder = ref(false);
+// the message whose actions are open, and its bubble: { message, anchor }
+const menu = ref(null);
+const replyTo = ref(null);
+const editing = ref(null);
+const forwarding = ref(null);
+const forwardOpen = ref(false);
+// { text, failed }: the last action's outcome
+const notice = ref(null);
+let noticeTimer = null;
+
+const ACTIONS = "periskope_connector.api.message_actions";
+const NOTICE_MS = 4000;
 
 const router = useRouter();
 
 const thread = computed(() => threads[props.name]);
 const callLink = computed(() => callHref(chat.value));
-const menu = computed(() => [
+const headerMenu = computed(() => [
 	{
 		label: chat.value?.is_group ? "Group info" : "Contact info",
 		icon: "info",
@@ -200,6 +259,77 @@ async function onScroll() {
 	}
 }
 
+// Reply, Edit and Forward carry on outside the menu: in the composer, or in the forward sheet.
+function pick(action) {
+	const { message } = menu.value;
+	menu.value = null;
+	replyTo.value = action === "reply" ? message : null;
+	editing.value = action === "edit" ? message : null;
+	if (action !== "forward") return;
+	forwarding.value = message;
+	forwardOpen.value = true;
+}
+
+function stop() {
+	replyTo.value = null;
+	editing.value = null;
+}
+
+// Runs one action of the open menu on the server and shows its result on the message.
+async function act(method, args, done, failure) {
+	const { message } = menu.value;
+	menu.value = null;
+	try {
+		const result = await post(`${ACTIONS}.${method}`, { message: message.name, ...args });
+		// the changed message comes back; a pin answers only that it is pinned
+		if (result?.name) update(result);
+		if (done) say(done);
+	} catch (e) {
+		say(errorText(e, failure), true);
+	}
+}
+
+const react = (emoji) => act("react", { emoji }, "", "The reaction wasn't sent. Try again.");
+const remove = () =>
+	act("delete", {}, "Message deleted", "The message wasn't deleted. Try again.");
+function pin(days) {
+	const done = days ? `Pinned for ${days === 1 ? "1 day" : `${days} days`}` : "Unpinned";
+	return act(
+		"pin",
+		{ pinned: days ? 1 : 0, days: days || 7 },
+		done,
+		"The message wasn't pinned."
+	);
+}
+
+async function copy() {
+	const { message } = menu.value;
+	menu.value = null;
+	try {
+		await navigator.clipboard.writeText(message.body);
+		say("Copied");
+	} catch {
+		say("The text couldn't be copied.", true);
+	}
+}
+
+// the server's row replaces the message in place; what only the list call adds (quoted) stays
+function update(row) {
+	const message = thread.value?.messages.find((m) => m.name === row.name);
+	if (message) Object.assign(message, row);
+}
+
+function onEdited(row) {
+	update(row);
+	stop();
+}
+
+function say(text, failed = false) {
+	notice.value = { text, failed };
+	clearTimeout(noticeTimer);
+	noticeTimer = setTimeout(() => (notice.value = null), NOTICE_MS);
+}
+
 function onSent(message) {
 	threads[props.name]?.messages.push(message);
 	scrollToEnd();
@@ -215,13 +345,6 @@ function newDay(index) {
 	);
 }
 
-function dayText(value) {
-	const day = dayjs(value);
-	if (day.isSame(dayjs(), "day")) return "Today";
-	if (day.isSame(dayjs().subtract(1, "day"), "day")) return "Yesterday";
-	return day.format(day.isSame(dayjs(), "year") ? "ddd, D MMM" : "D MMM YYYY");
-}
-
 // in a group the customer's messages say who wrote; ours say which of us did
 function showSender(message) {
 	if (chat.value?.is_group) return true;
@@ -233,6 +356,7 @@ onMounted(() => {
 	open();
 });
 onBeforeUnmount(() => {
+	clearTimeout(noticeTimer);
 	if (chats.open === props.name) chats.open = "";
 });
 </script>

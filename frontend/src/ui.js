@@ -11,7 +11,7 @@ export const ui = reactive({
 	menuOpen: false,
 	// where the opening animation for Pranera Connect starts ({ x, y }), while it plays
 	connecting: null,
-	counts: { deals: 0, leads: 0, unread: 0 },
+	counts: { deals: 0, leads: 0, unread: 0, mail: 0 },
 });
 
 export function openNew(context = null) {

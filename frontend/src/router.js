@@ -9,6 +9,13 @@ const page = (name, path, file, meta = {}) => ({
 	props: true,
 });
 
+// Chat (WhatsApp) for a user with Pranera Connect's inbox, else their email, else Today
+function firstPage() {
+	if (boot.has_inbox) return "Chat";
+	if (boot.has_mail) return "Mail";
+	return "Today";
+}
+
 const routes = [
 	{ path: "/login", name: "Login", component: () => import("@/pages/Login.vue") },
 	// Today lives at /home, not at /: the server redirects /sales/ to /sales, which an installed app
@@ -16,13 +23,26 @@ const routes = [
 	page("Today", "/home", "Today"),
 	// Chat is the first page for a user with Pranera Connect's inbox; Today for the others
 	page("Chat", "/chat", "Chat", { inbox: true }),
+	// email, inside the Chat tab (sales_one/mail.py)
+	{
+		...page("Mail", "/chat/mail", "Chat", { inbox: true, mail: true }),
+		props: () => ({ mode: "mail" }),
+	},
+	{
+		...page("MailThread", "/chat/mail/:thread", "Chat", {
+			inbox: true,
+			mail: true,
+			form: true,
+		}),
+		props: (route) => ({ mode: "mail", thread: route.params.thread }),
+	},
 	page("ChatThread", "/chat/:name", "Chat", { inbox: true, form: true }),
 	// the contact's (or group's) details, like WhatsApp's contact info
 	{
 		...page("ChatInfo", "/chat/:name/info", "Chat", { inbox: true, form: true }),
 		props: (route) => ({ name: route.params.name, info: true }),
 	},
-	{ path: "/", redirect: () => ({ name: boot.has_inbox ? "Chat" : "Today" }) },
+	{ path: "/", redirect: () => ({ name: firstPage() }) },
 	page("Pipeline", "/pipeline", "Pipeline"),
 	page("Deal", "/deal/:name", "Record", { doctype: "CRM Deal" }),
 	page("Lead", "/lead/:name", "Record", { doctype: "CRM Lead" }),
@@ -48,7 +68,7 @@ const routes = [
 	page("NotificationSettings", "/notifications/settings", "NotificationSettings"),
 	page("Stock", "/stock", "Stock"),
 	page("Team", "/team", "Team"),
-	{ path: "/:pathMatch(.*)*", redirect: () => ({ name: boot.has_inbox ? "Chat" : "Today" }) },
+	{ path: "/:pathMatch(.*)*", redirect: () => ({ name: firstPage() }) },
 ];
 
 export const NEXT_KEY = "sales_one_next";
@@ -70,12 +90,28 @@ router.beforeEach((to) => {
 		if (!["Today", "Chat"].includes(to.name)) sessionStorage.setItem(NEXT_KEY, to.fullPath);
 		return { name: "Login" };
 	}
-	if (to.name === "Login") return { name: "Today" };
+	if (to.name === "Login") return { name: firstPage() };
+	if (opensOnOldHome(to)) return { name: firstPage() };
 	// Today explains what to do when the user has no Sales One role.
 	if (!boot.can_use) return to.name === "Today" ? true : { name: "Today" };
 	if (to.meta.manager && !boot.is_manager) return { name: "Today" };
-	if (to.meta.inbox && !boot.has_inbox) return { name: "Today" };
+	// WhatsApp chats need Pranera Connect's inbox; email needs a mailbox (Sales One Settings)
+	if (to.meta.inbox && !to.meta.mail && !boot.has_inbox) return { name: firstPage() };
+	if (to.meta.mail && !boot.has_mail) return { name: firstPage() };
 	return true;
 });
+
+// An app installed before Chat became the first page still opens on Today: the phone keeps the
+// start address it was installed with. Opening the installed app there goes to the first page; a
+// reload of Today, or a tap on its tab, stays on Today.
+let opening = true;
+function opensOnOldHome(to) {
+	const first = opening;
+	opening = false;
+	if (!first || to.name !== "Today" || firstPage() === "Today") return false;
+	const installed = window.matchMedia("(display-mode: standalone)").matches;
+	const [entry] = performance.getEntriesByType("navigation");
+	return installed && entry?.type === "navigate" && !document.referrer;
+}
 
 export default router;
