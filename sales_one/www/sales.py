@@ -40,6 +40,8 @@ def get_boot() -> dict:
 	)
 	if boot["can_use"]:
 		boot["has_inbox"] = _has_inbox()
+		# the Chat screen's live updates come through Frappe's socket server
+		boot["socketio_port"] = frappe.conf.socketio_port
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
 		# Frappe HR's own app (/hrms) works only for a user with an active Employee record
 		boot["has_hr_app"] = bool(me.employee_of(user))

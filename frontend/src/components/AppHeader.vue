@@ -1,6 +1,9 @@
 <template>
+	<!-- blue on the sales pages; white on the Chat screens, which look like WhatsApp -->
 	<header
-		class="on-blue safe-top box-content flex h-14 shrink-0 items-center gap-2.5 bg-chrome px-4"
+		class="safe-top box-content flex h-14 shrink-0 items-center gap-2.5 px-4"
+		:class="route.meta.inbox ? 'bg-wa-panel' : 'on-blue bg-chrome'"
+		:style="{ '--header-bg': route.meta.inbox ? 'var(--wa-panel)' : 'var(--chrome)' }"
 	>
 		<!-- phones: the brand is the menu button, a pill that opens the menu drawer; on a narrow phone
 		     the logo alone. Tablets and laptops have the sidebar, which shows the brand. -->
@@ -28,8 +31,9 @@
 			>
 		</template>
 		<div class="ml-auto flex items-center gap-2">
+			<!-- the inbox has a floating search button instead -->
 			<button
-				v-if="showSearch"
+				v-if="showSearch && route.name !== 'Chat'"
 				type="button"
 				class="tap grid size-9 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3 md:hidden"
 				aria-label="Search"
@@ -48,7 +52,7 @@
 				<LucideBell class="size-5" />
 				<span
 					v-if="notes.unread"
-					class="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-red-5 px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-[color:var(--chrome)]"
+					class="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-red-5 px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-[color:var(--header-bg)]"
 					>{{ notes.unread > 99 ? "99+" : notes.unread }}</span
 				>
 			</router-link>
@@ -68,6 +72,7 @@
 <script setup>
 import { Avatar, Dropdown, useTheme } from "frappe-ui";
 import { computed } from "vue";
+import { useRoute } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { boot } from "@/boot";
 import { notes } from "@/notifications";
@@ -78,6 +83,7 @@ import { ui } from "@/ui";
 defineProps({ showSearch: { type: Boolean, default: true } });
 
 const { currentTheme, toggleTheme } = useTheme();
+const route = useRoute();
 
 const menu = computed(() => [
 	{

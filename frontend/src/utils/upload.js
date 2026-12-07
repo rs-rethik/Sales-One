@@ -15,7 +15,12 @@ export async function shrinkPhoto(file) {
 
 // Upload a private file (Frappe's upload_file); returns its file_url. onProgress gets the share sent
 // so far (0 to 1): XMLHttpRequest reports upload progress, fetch doesn't.
-export function uploadPrivate(blob, fileName, onProgress = null) {
+export async function uploadPrivate(blob, fileName, onProgress = null) {
+	return (await uploadPrivateFile(blob, fileName, onProgress)).file_url;
+}
+
+// The same upload; returns the saved File ({ name, file_url, ... }).
+export function uploadPrivateFile(blob, fileName, onProgress = null) {
 	const body = new FormData();
 	body.append("file", blob, fileName);
 	body.append("is_private", "1");
@@ -38,7 +43,7 @@ export function uploadPrivate(blob, fileName, onProgress = null) {
 				// not JSON: an error page from the server or a proxy
 			}
 			if (request.status >= 200 && request.status < 300 && data.message?.file_url)
-				resolve(data.message.file_url);
+				resolve(data.message);
 			else reject(new Error("The server didn't take the photo."));
 		};
 		request.onerror = () => reject(new Error("Connection lost."));

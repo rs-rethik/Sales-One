@@ -1,45 +1,48 @@
 <template>
-	<!-- a floating bar over the canvas, clear of the phone's home bar -->
-	<nav class="safe-bottom shrink-0 px-3 pb-2 pt-1" aria-label="Sales One">
-		<div
-			class="mx-auto grid w-full max-w-lg grid-cols-5 items-center rounded-[1.75rem] border border-outline-gray-1 bg-surface-base px-1 shadow-raised"
+	<!-- a flat tab bar across the bottom, as in WhatsApp, clear of the phone's home bar -->
+	<nav
+		class="safe-bottom relative shrink-0 border-t border-wa-divider bg-wa-panel"
+		aria-label="Sales One"
+	>
+		<!-- on the inbox, search floats over the list like WhatsApp's new chat button -->
+		<button
+			v-if="is('Chat')"
+			type="button"
+			class="absolute -top-[4.5rem] right-4 z-10 grid size-14 place-items-center rounded-2xl bg-wa-green text-white shadow-raised transition-transform active:scale-95"
+			aria-label="Search"
+			@click="ui.searchOpen = true"
 		>
+			<LucideSearch class="size-6" />
+		</button>
+		<div class="mx-auto grid w-full max-w-lg grid-cols-5 items-center px-1 pb-1 pt-1.5">
 			<NavTab to="Today" label="Home" :active="is('Today')">
-				<LucideHouse class="size-5" />
+				<LucideHouse class="size-6" />
 			</NavTab>
 			<NavTab to="Pipeline" label="Deals" :active="is('Pipeline', 'Deal', 'Lead')">
-				<LucideBriefcase class="size-5" />
+				<LucideBriefcase class="size-6" />
 			</NavTab>
 			<div class="flex justify-center">
 				<button
 					type="button"
-					class="grid size-14 place-items-center rounded-pill bg-brand text-white shadow-raised transition-transform active:scale-95"
+					class="grid size-14 place-items-center rounded-full bg-wa-green text-white shadow-raised transition-transform active:scale-95"
 					aria-label="Create"
 					@click="openNew()"
 				>
 					<LucidePlus class="size-7" />
 				</button>
 			</div>
-			<!-- Pranera Connect, the WhatsApp app, opens on its own -->
-			<a
+			<NavTab
 				v-if="boot.has_inbox"
-				href="/whatsapp/today"
-				class="relative flex flex-col items-center gap-0.5 pb-2 pt-2 text-xs font-medium text-ink-gray-8 transition-colors hover:text-ink-gray-9"
-				@click.prevent="openConnect('/today', $event)"
+				to="Chat"
+				label="Chat"
+				:active="is('Chat', 'ChatThread', 'ChatInfo')"
+				:badge="ui.counts.unread"
 			>
-				<span class="relative grid h-7 w-14 place-items-center">
-					<LucideMessageCircle class="size-5" />
-					<span
-						v-if="ui.counts.unread"
-						class="absolute -top-1 right-1.5 min-w-[18px] rounded-full bg-surface-red-5 px-1 text-center text-xs font-semibold leading-[18px] text-white"
-						>{{ ui.counts.unread > 99 ? "99+" : ui.counts.unread }}</span
-					>
-				</span>
-				Chat
-			</a>
+				<LucideMessageCircle class="size-6" />
+			</NavTab>
 			<span v-else />
 			<NavTab to="Stock" label="Stock" :active="is('Stock')">
-				<LucideBox class="size-5" />
+				<LucideBox class="size-6" />
 			</NavTab>
 		</div>
 	</nav>
@@ -50,7 +53,6 @@ import { useRoute } from "vue-router";
 import NavTab from "@/components/NavTab.vue";
 import { boot } from "@/boot";
 import { openNew, ui } from "@/ui";
-import { openConnect } from "@/utils/connect";
 
 const route = useRoute();
 const is = (...names) => names.includes(route.name);

@@ -83,16 +83,13 @@
 				<span v-else class="action action-off" title="No phone number"
 					><LucidePhone class="size-5" /> Call</span
 				>
-				<a
+				<router-link
 					v-if="record.chat && boot.has_inbox"
-					:href="`/whatsapp/inbox/${encodeURIComponent(record.chat)}`"
+					:to="{ name: 'ChatThread', params: { name: record.chat } }"
 					class="action"
-					@click.prevent="
-						openConnect(`/inbox/${encodeURIComponent(record.chat)}`, $event)
-					"
 				>
 					<LucideMessageCircle class="size-5" /> Chat
-				</a>
+				</router-link>
 				<span
 					v-else
 					class="action action-off"
@@ -419,7 +416,6 @@ import { markRead, notes } from "@/notifications";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, money } from "@/utils/format";
-import { openConnect } from "@/utils/connect";
 
 const props = defineProps({ name: { type: String, required: true } });
 const route = useRoute();
