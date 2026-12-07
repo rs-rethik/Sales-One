@@ -10,7 +10,7 @@
 						<h1
 							class="text-[1.875rem] font-bold leading-9 tracking-tight text-ink-gray-9 [text-wrap:balance]"
 						>
-							{{ greeting(now) }}, {{ firstName(boot.full_name) }}
+							Today
 						</h1>
 						<p v-if="dayLine" class="text-base text-ink-gray-6">{{ dayLine }}</p>
 					</div>
@@ -233,7 +233,6 @@ import StockSheet from "@/components/StockSheet.vue";
 import TopItems from "@/components/TopItems.vue";
 import { boot } from "@/boot";
 import { errorText, get, post } from "@/utils/api";
-import { firstName, greeting } from "@/utils/format";
 
 const now = ref(dayjs());
 const data = ref(null);
@@ -279,7 +278,7 @@ const tiles = computed(() => {
 	];
 });
 
-// Under the greeting: what the day holds, in a few words ("7 overdue, 2 due today").
+// Under the heading: what the day holds, in a few words ("7 overdue, 2 due today").
 const dayLine = computed(() => {
 	const d = data.value;
 	if (!d) return "";

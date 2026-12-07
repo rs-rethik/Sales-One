@@ -1,12 +1,5 @@
 import dayjs from "dayjs";
 
-export function greeting(now = dayjs()) {
-	const hour = now.hour();
-	if (hour < 12) return "Good morning";
-	if (hour < 17) return "Good afternoon";
-	return "Good evening";
-}
-
 export function firstName(fullName) {
 	return (fullName || "").trim().split(/\s+/)[0] || "";
 }
