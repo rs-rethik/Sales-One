@@ -2,8 +2,10 @@
 	<div class="mail-bubble flex" :class="mine ? 'justify-end' : 'justify-start'">
 		<!-- a mail as a card: the customer's white on the left, ours light blue on the right -->
 		<article
-			class="flex min-w-0 flex-col rounded-2xl border px-3 pb-1.5 pt-2 text-[15px] leading-[1.45] text-gm-text"
+			class="flex min-w-0 flex-col rounded-2xl border pb-1.5 pt-2 text-[15px] leading-[1.45] text-gm-text"
 			:class="[
+				// a designed mail gets the phone's width: its own layout needs every pixel
+				rich ? 'px-1.5 sm:px-3' : 'px-3',
 				mine ? 'bg-gm-blue-soft' : 'bg-gm-surface',
 				answered ? 'border-gm-blue' : mine ? 'border-transparent' : 'border-gm-divider',
 				rich ? 'w-full max-w-[34rem]' : 'max-w-[88%] sm:max-w-[70%]',
