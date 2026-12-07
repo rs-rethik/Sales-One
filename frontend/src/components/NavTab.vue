@@ -2,8 +2,12 @@
 	<router-link
 		v-if="!disabled"
 		:to="{ name: to }"
-		class="relative flex flex-col items-center gap-0.5 pb-2 pt-2 text-sm font-medium transition-colors"
-		:class="active ? 'text-brand-ink' : 'text-ink-gray-5 hover:text-ink-gray-7'"
+		class="relative flex flex-col items-center gap-0.5 pb-2 pt-2 text-xs transition-colors"
+		:class="
+			active
+				? 'font-semibold text-brand-ink'
+				: 'font-medium text-ink-gray-8 hover:text-ink-gray-9'
+		"
 		:aria-current="active ? 'page' : undefined"
 	>
 		<span
@@ -19,7 +23,7 @@
 		</span>
 		{{ label }}
 	</router-link>
-	<span v-else class="flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-sm text-ink-gray-4">
+	<span v-else class="flex flex-col items-center gap-0.5 pb-2 pt-2.5 text-xs text-ink-gray-4">
 		<slot />
 		{{ label }}
 	</span>

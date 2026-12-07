@@ -4,7 +4,7 @@ import { boot } from "@/boot";
 import { ui } from "@/ui";
 
 // The pages the phone's bottom bar already has (BottomBar.vue), so its menu drawer leaves them out.
-const TAB_BAR = ["Today", "Pipeline", "Pranera Connect", "Me"];
+const TAB_BAR = ["Today", "Pipeline", "Pranera Connect", "Catalogue and stock"];
 
 // The app's pages, for the laptop sidebar (all of them) and the phone's menu drawer (the rest).
 export function useNavLinks() {

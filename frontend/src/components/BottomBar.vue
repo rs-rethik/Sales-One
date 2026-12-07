@@ -4,27 +4,27 @@
 		<div
 			class="mx-auto grid w-full max-w-lg grid-cols-5 items-center rounded-[1.75rem] border border-outline-gray-1 bg-surface-base px-1 shadow-raised"
 		>
-			<NavTab to="Today" label="Today" :active="is('Today')">
-				<LucideSun class="size-5" />
+			<NavTab to="Today" label="Home" :active="is('Today')">
+				<LucideHouse class="size-5" />
 			</NavTab>
-			<NavTab to="Pipeline" label="Pipeline" :active="is('Pipeline', 'Deal', 'Lead')">
-				<LucideKanban class="size-5" />
+			<NavTab to="Pipeline" label="Deals" :active="is('Pipeline', 'Deal', 'Lead')">
+				<LucideBriefcase class="size-5" />
 			</NavTab>
 			<div class="flex justify-center">
 				<button
 					type="button"
-					class="grid size-12 place-items-center rounded-pill bg-brand text-white shadow-raised transition-transform active:scale-95"
+					class="grid size-14 place-items-center rounded-pill bg-brand text-white shadow-raised transition-transform active:scale-95"
 					aria-label="Create"
 					@click="openNew()"
 				>
-					<LucidePlus class="size-6" />
+					<LucidePlus class="size-7" />
 				</button>
 			</div>
 			<!-- Pranera Connect, the WhatsApp app, opens on its own -->
 			<a
 				v-if="boot.has_inbox"
 				href="/whatsapp/today"
-				class="relative flex flex-col items-center gap-0.5 pb-2 pt-2 text-sm font-medium text-ink-gray-5 transition-colors hover:text-ink-gray-7"
+				class="relative flex flex-col items-center gap-0.5 pb-2 pt-2 text-xs font-medium text-ink-gray-8 transition-colors hover:text-ink-gray-9"
 				@click.prevent="openConnect('/today', $event)"
 			>
 				<span class="relative grid h-7 w-14 place-items-center">
@@ -35,11 +35,11 @@
 						>{{ ui.counts.unread > 99 ? "99+" : ui.counts.unread }}</span
 					>
 				</span>
-				Connect
+				Chat
 			</a>
 			<span v-else />
-			<NavTab to="Me" label="Me" :active="is('Me', 'NotificationSettings')">
-				<LucideUserRound class="size-5" />
+			<NavTab to="Stock" label="Stock" :active="is('Stock')">
+				<LucideBox class="size-5" />
 			</NavTab>
 		</div>
 	</nav>
