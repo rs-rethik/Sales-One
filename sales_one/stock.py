@@ -12,14 +12,18 @@ import frappe
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import flt
+from frappe.utils import flt, strip_html
 from frappe.utils.caching import redis_cache
 
 PAGE = 20
 MAX_BATCHES = 50
 # Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
 QTY_PRECISION = 3
-ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no"]
+ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no", "description"]
+# Pranera's own Item fields, read where the site has them: the name the item is sold under, and its HSN
+OPTIONAL_ITEM_FIELDS = ["commercial_name", "gst_hsn_code"]
+# a catalogue card shows the start of the description; the item's sheet shows all of it
+SHORT_DESCRIPTION = 140
 ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
 # the lead form's catalogue: only what is sold (the Stock page still finds every stock item)
 CATALOGUE_FILTERS = {**ITEM_FILTERS, "is_sales_item": 1}
@@ -46,7 +50,7 @@ def search(text: str, start: int = 0) -> dict:
 		"Item",
 		filters=ITEM_FILTERS,
 		or_filters={"item_code": ["like", pattern], "item_name": ["like", pattern]},
-		fields=ITEM_FIELDS,
+		fields=item_fields(),
 		order_by="item_name asc",
 		start=start,
 		limit_page_length=PAGE + 1,
@@ -104,7 +108,7 @@ def _items_by_name(filters: dict, or_filters: dict | None, start: int, limit: in
 		"Item",
 		filters=filters,
 		or_filters=or_filters,
-		fields=None if pluck else ITEM_FIELDS,
+		fields=None if pluck else item_fields(),
 		pluck=pluck,
 		order_by="item_name asc",
 		start=start,
@@ -116,7 +120,8 @@ def _items_in_order(names: list[str]) -> list[frappe._dict]:
 	if not names:
 		return []
 	rows = {
-		row.name: row for row in frappe.get_list("Item", filters={"name": ["in", names]}, fields=ITEM_FIELDS)
+		row.name: row
+		for row in frappe.get_list("Item", filters={"name": ["in", names]}, fields=item_fields())
 	}
 	return [rows[name] for name in names if name in rows]
 
@@ -240,7 +245,7 @@ def lines_for(item_codes: list[str]) -> list[frappe._dict]:
 	rows = {
 		row.name: row
 		for row in frappe.get_list(
-			"Item", filters={"name": ["in", item_codes], "disabled": 0}, fields=ITEM_FIELDS
+			"Item", filters={"name": ["in", item_codes], "disabled": 0}, fields=item_fields()
 		)
 	}
 	return _with_stock_and_rate([rows[code] for code in dict.fromkeys(item_codes) if code in rows])
@@ -250,6 +255,7 @@ def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
 	totals = _totals([row.name for row in rows])
 	rates = selling_rates([row.name for row in rows])
 	for row in rows:
+		row.description = description_of(row, SHORT_DESCRIPTION)
 		row.update(totals.get(row.name) or _quantities(0, 0))
 		row.rate = rates.get(row.name)
 	return rows
@@ -286,7 +292,8 @@ def item_stock(item_code: str) -> dict:
 	]
 	warehouses.sort(key=lambda w: (-w["available"], -w["in_stock"], w["warehouse_name"] or ""))
 	total = _quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
-	return {**item, **total, "warehouses": warehouses}
+	item.description = description_of(item)
+	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
 
 
 def batches(item_code: str, warehouse: str) -> dict:
@@ -312,11 +319,27 @@ def batches(item_code: str, warehouse: str) -> dict:
 
 def _item(item_code: str) -> frappe._dict:
 	rows = frappe.get_list(
-		"Item", filters={"name": item_code, "is_stock_item": 1}, fields=ITEM_FIELDS, limit_page_length=1
+		"Item", filters={"name": item_code, "is_stock_item": 1}, fields=item_fields(), limit_page_length=1
 	)
 	if not rows:
 		frappe.throw(_("Stock item {0} wasn't found, or you can't see it.").format(item_code))
 	return rows[0]
+
+
+def item_fields() -> list[str]:
+	meta = frappe.get_meta("Item")
+	return ITEM_FIELDS + [field for field in OPTIONAL_ITEM_FIELDS if meta.has_field(field)]
+
+
+def description_of(item, limit: int | None = None) -> str:
+	"""The Item's description as plain text, cut to ``limit`` characters. Empty when it only repeats the
+	name, as ERPNext fills it with the item name when it is left empty."""
+	text = " ".join(strip_html(item.description or "").split())
+	if text in (item.item_name, item.name, item.get("commercial_name")):
+		return ""
+	if limit and len(text) > limit:
+		return text[: limit - 1].rstrip() + "…"
+	return text
 
 
 def _totals(item_codes: list[str]) -> dict:

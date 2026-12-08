@@ -53,68 +53,92 @@
 							class="panel flex flex-col overflow-hidden"
 							:class="chosen.has(row.name) && 'ring-2 ring-[color:var(--brand)]'"
 						>
-							<!-- the photo, else the item's group on a tinted tile -->
-							<div class="relative aspect-[4/3] bg-surface-gray-2">
-								<img
-									v-if="row.image && !broken.has(row.name)"
-									:src="row.image"
-									:alt="row.item_name || row.name"
-									class="size-full object-cover"
-									loading="lazy"
-									@error="broken.add(row.name)"
-								/>
-								<div
-									v-else
-									class="flex size-full flex-col items-center justify-center gap-1 text-ink-gray-5"
-								>
-									<LucidePackage class="size-8" aria-hidden="true" />
-									<span class="max-w-full truncate px-2 text-xs">{{
-										row.item_group
+							<!-- the photo and the names: a tap opens the item in full (ItemSheet.vue) -->
+							<button
+								type="button"
+								class="flex flex-1 flex-col text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+								:aria-label="`Details of ${displayName(row)}`"
+								@click="showItem(row)"
+							>
+								<!-- the photo, else the item's group on a tinted tile -->
+								<span class="relative block aspect-[4/3] w-full bg-surface-gray-2">
+									<img
+										v-if="row.image && !broken.has(row.name)"
+										:src="row.image"
+										:alt="row.item_name || row.name"
+										class="size-full object-cover"
+										loading="lazy"
+										@error="broken.add(row.name)"
+									/>
+									<span
+										v-else
+										class="flex size-full flex-col items-center justify-center gap-1 text-ink-gray-5"
+									>
+										<LucidePackage class="size-8" aria-hidden="true" />
+										<span class="max-w-full truncate px-2 text-xs">{{
+											row.item_group
+										}}</span>
+									</span>
+									<span
+										class="absolute left-2 top-2 rounded-pill px-2 py-0.5 text-xs font-semibold"
+										:class="
+											row.available > 0
+												? 'bg-[oklch(95%_0.06_150)] text-[oklch(40%_0.12_150)]'
+												: 'bg-surface-base text-ink-gray-6'
+										"
+									>
+										{{ row.available > 0 ? "In stock" : "Out of stock" }}
+									</span>
+								</span>
+								<!-- the commercial name first; the item name, a short description and the code under it -->
+								<span class="flex w-full flex-1 flex-col gap-1 p-3">
+									<span
+										class="line-clamp-2 min-h-[2.75em] text-sm font-semibold leading-snug text-ink-gray-9"
+										>{{ displayName(row) }}</span
+									>
+									<span
+										v-if="
+											row.commercial_name &&
+											row.item_name !== row.commercial_name
+										"
+										class="line-clamp-1 text-xs text-ink-gray-7"
+										>{{ row.item_name }}</span
+									>
+									<span
+										v-if="row.description"
+										class="line-clamp-2 text-xs leading-snug text-ink-gray-5"
+										>{{ row.description }}</span
+									>
+									<span class="truncate text-xs text-ink-gray-5">{{
+										row.name
 									}}</span>
-								</div>
-								<span
-									class="absolute left-2 top-2 rounded-pill px-2 py-0.5 text-xs font-semibold"
-									:class="
-										row.available > 0
-											? 'bg-[oklch(95%_0.06_150)] text-[oklch(40%_0.12_150)]'
-											: 'bg-surface-base text-ink-gray-6'
-									"
-								>
-									{{ row.available > 0 ? "In stock" : "Out of stock" }}
-								</span>
-							</div>
-							<div class="flex flex-1 flex-col gap-1 p-3">
-								<span
-									class="line-clamp-2 min-h-[2.75em] text-sm font-semibold leading-snug text-ink-gray-9"
-									>{{ row.item_name || row.name }}</span
-								>
-								<span class="truncate text-xs text-ink-gray-5">{{
-									row.name
-								}}</span>
-								<span class="mt-auto pt-1 text-base font-bold text-ink-gray-9">
-									<template v-if="row.rate"
-										>{{ exactMoney(row.rate)
-										}}<span class="text-xs font-medium text-ink-gray-5">
-											/ {{ row.stock_uom }}</span
-										></template
-									>
-									<span v-else class="text-sm font-medium text-ink-gray-5"
-										>Price on request</span
+									<span class="mt-auto pt-1 text-base font-bold text-ink-gray-9">
+										<template v-if="row.rate"
+											>{{ exactMoney(row.rate)
+											}}<span class="text-xs font-medium text-ink-gray-5">
+												/ {{ row.stock_uom }}</span
+											></template
+										>
+										<span v-else class="text-sm font-medium text-ink-gray-5"
+											>Price on request</span
+										>
+									</span>
+									<!-- always there, so prices and buttons line up across a row -->
+									<span
+										class="truncate text-xs tabular-nums"
+										:class="
+											row.available > 0
+												? 'text-ink-gray-6'
+												: 'text-ink-gray-5'
+										"
+										>{{
+											row.available > 0
+												? `${quantity(row.available, row.stock_uom)} free`
+												: "None free"
+										}}</span
 									>
 								</span>
-								<!-- always there, so prices and buttons line up across a row -->
-								<span
-									class="truncate text-xs tabular-nums"
-									:class="
-										row.available > 0 ? 'text-ink-gray-6' : 'text-ink-gray-5'
-									"
-									>{{
-										row.available > 0
-											? `${quantity(row.available, row.stock_uom)} free`
-											: "None free"
-									}}</span
-								>
-							</div>
+							</button>
 							<div class="px-3 pb-3">
 								<!-- in the cart: its quantity right here; − at 1 takes it off -->
 								<QtyStepper
@@ -289,6 +313,13 @@
 					</div>
 				</div>
 
+				<ItemSheet
+					v-model="itemOpen"
+					:row="itemRow"
+					:in-cart="Boolean(itemRow && chosen.has(itemRow.name))"
+					@add="(row) => $emit('add', row)"
+				/>
+
 				<!-- filter: the order of the list and the category -->
 				<BottomSheet v-model="filtering" title="Filter">
 					<div class="flex flex-col gap-5 px-5 pb-5 pt-1">
@@ -424,6 +455,7 @@ import { Button } from "frappe-ui";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import CategoryPicker from "@/components/CategoryPicker.vue";
+import ItemSheet from "@/components/ItemSheet.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import QtyStepper from "@/components/QtyStepper.vue";
 import RateInput from "@/components/RateInput.vue";
@@ -485,6 +517,14 @@ let timer = null;
 const chosen = computed(() => new Set(props.lines.map((line) => line.item_code)));
 const lineOf = (code) => props.lines.find((line) => line.item_code === code) || {};
 const cartOpen = ref(false);
+const itemOpen = ref(false);
+const itemRow = ref(null);
+const displayName = (row) => row.commercial_name || row.item_name || row.name;
+
+function showItem(row) {
+	itemRow.value = row;
+	itemOpen.value = true;
+}
 const cartSubtitle = computed(() => {
 	const count = props.lines.length;
 	const counted = props.lines.filter((line) => line.qty).length;
