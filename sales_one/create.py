@@ -274,7 +274,7 @@ def lead(values: dict) -> dict:
 	# how warm the lead is: CRM Lead's own Lead Temperature, which Sales One asks for every lead
 	if data.lead_temperature not in TEMPERATURES:
 		frappe.throw(_("Pick the lead temperature: Hot, Warm or Cold."))
-	items = _products(values.get("items"))
+	items = checked_products(values.get("items"))
 	existing = _existing(data.mobile_no)
 	if existing:
 		return {"existing": shown(existing)}
@@ -307,7 +307,7 @@ def lead(values: dict) -> dict:
 	}
 
 
-def _products(rows) -> list[dict]:
+def checked_products(rows) -> list[dict]:
 	"""The products the person is interested in: an item, a quantity (0 when not known) and the rate
 	the salesperson quoted, before tax, which every product needs."""
 	if rows in (None, ""):

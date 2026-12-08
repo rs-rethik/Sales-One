@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, documents
+from sales_one import access, create, customer_setup, documents, products
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -106,6 +106,20 @@ def get_record_lines(doctype: str, name: str) -> list[dict]:
 	"""A deal's or lead's products as quote or order lines (create.record_lines checks read access)."""
 	access.require_user()
 	return create.record_lines(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_record_products(doctype: str, name: str) -> list[dict]:
+	"""A deal's or lead's products with their saved quantity and rate (products.lines checks read access)."""
+	access.require_user()
+	return products.lines(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_record_products(doctype: str, name: str, items: list) -> dict:
+	"""Replace a deal's or lead's products (products.save checks write access)."""
+	access.require_user()
+	return products.save(doctype, name, items)
 
 
 @frappe.whitelist(methods=["GET"])

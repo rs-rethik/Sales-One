@@ -200,40 +200,76 @@
 				</dl>
 			</section>
 
-			<section v-else-if="tab === 'products'" class="panel flex flex-col">
-				<p v-if="!record.products.length" class="px-4 py-4 text-base text-ink-gray-6">
-					No products yet.
-				</p>
-				<div
-					v-for="(product, index) in record.products"
-					:key="index"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
-				>
-					<LucidePackage class="size-5 shrink-0 text-ink-gray-5" />
-					<div class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base text-ink-gray-9">{{
-							product.product_name
-						}}</span>
-						<span class="truncate text-sm text-ink-gray-6">{{
-							product.qty ? `Qty ${product.qty}` : "Quantity not known"
-						}}</span>
+			<template v-else-if="tab === 'products'">
+				<section class="panel flex flex-col">
+					<p v-if="!record.products.length" class="px-4 py-4 text-base text-ink-gray-6">
+						No products yet.
+					</p>
+					<div
+						v-for="(product, index) in record.products"
+						:key="index"
+						class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+					>
+						<LucidePackage class="size-5 shrink-0 text-ink-gray-5" />
+						<div class="flex min-w-0 flex-1 flex-col">
+							<span class="truncate text-base text-ink-gray-9">{{
+								product.product_name
+							}}</span>
+							<span class="truncate text-sm text-ink-gray-6">{{
+								product.qty ? `Qty ${product.qty}` : "Quantity not known"
+							}}</span>
+						</div>
+						<span
+							class="w-24 shrink-0 text-right text-base tabular-nums text-ink-gray-9"
+							>{{
+								product.amount ? money(product.amount, record.currency) : "—"
+							}}</span
+						>
 					</div>
-					<span
-						class="w-24 shrink-0 text-right text-base tabular-nums text-ink-gray-9"
-						>{{ product.amount ? money(product.amount, record.currency) : "—" }}</span
+					<div
+						v-if="record.products_total"
+						class="flex items-center gap-3 border-t border-outline-gray-2 px-4 py-3"
 					>
-				</div>
-				<div
-					v-if="record.products_total"
-					class="flex items-center gap-3 border-t border-outline-gray-2 px-4 py-3"
+						<span class="flex-1 text-base font-medium text-ink-gray-8">Total</span>
+						<span
+							class="w-24 shrink-0 text-right text-base font-semibold tabular-nums text-ink-gray-9"
+							>{{ money(record.products_total, record.currency) }}</span
+						>
+					</div>
+				</section>
+				<!-- change what they want after the record is made: the lead form's catalogue, over this page -->
+				<button
+					v-if="record.can_edit"
+					type="button"
+					class="panel flex items-center gap-3 p-3 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+					@click="productsDrawer.open()"
 				>
-					<span class="flex-1 text-base font-medium text-ink-gray-8">Total</span>
 					<span
-						class="w-24 shrink-0 text-right text-base font-semibold tabular-nums text-ink-gray-9"
-						>{{ money(record.products_total, record.currency) }}</span
+						class="grid size-10 shrink-0 place-items-center rounded-field bg-brand-soft"
 					>
-				</div>
-			</section>
+						<LucideShoppingBag class="size-5 text-brand-ink" aria-hidden="true" />
+					</span>
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="text-base font-semibold text-ink-gray-9">{{
+							record.products.length ? "Add or change products" : "Add products"
+						}}</span>
+						<span class="truncate text-sm text-ink-gray-6"
+							>Browse the catalogue or search</span
+						>
+					</span>
+					<LucideChevronRight
+						class="size-5 shrink-0 text-ink-gray-5"
+						aria-hidden="true"
+					/>
+				</button>
+				<RecordProducts
+					v-if="record.can_edit"
+					ref="productsDrawer"
+					:doctype="doctype"
+					:name="props.name"
+					@saved="load"
+				/>
+			</template>
 
 			<section v-else-if="tab === 'quotes'" class="panel flex flex-col">
 				<p v-if="!record.quotes.length" class="px-4 py-4 text-base text-ink-gray-6">
@@ -385,6 +421,7 @@ import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
+import RecordProducts from "@/components/RecordProducts.vue";
 import StageSheet from "@/components/StageSheet.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
@@ -408,6 +445,7 @@ const moving = ref(false);
 const assigning = ref(false);
 const converting = ref(false);
 const acting = ref(false);
+const productsDrawer = ref(null);
 
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
 const primary = computed(() => {

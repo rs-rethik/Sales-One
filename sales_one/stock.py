@@ -10,8 +10,10 @@ from bisect import bisect_right
 
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Count
+from frappe.query_builder import Order
+from frappe.query_builder.functions import Count, Sum
 from frappe.utils import flt
+from frappe.utils.caching import redis_cache
 
 PAGE = 20
 MAX_BATCHES = 50
@@ -28,6 +30,11 @@ MAX_GROUP_NODES = 1000
 # the categories' item counts: a new item shows in them within this time
 GROUP_COUNT_KEY = "sales_one_catalogue_group_counts"
 GROUP_COUNT_TTL = 600
+# the catalogue's orders: items with stock free to sell first (most first), or by name
+SORTS = ("stock", "name")
+# summing every Bin takes seconds on a big site: the in-stock order is kept this long; the quantities
+# the cards show are read fresh
+STOCK_ORDER_TTL = 600
 
 
 def search(text: str, start: int = 0) -> dict:
@@ -48,24 +55,87 @@ def search(text: str, start: int = 0) -> dict:
 	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
 
 
-def catalogue(text: str | None = None, item_group: str | None = None, start: int = 0) -> dict:
+def catalogue(
+	text: str | None = None, item_group: str | None = None, start: int = 0, sort: str = "stock"
+) -> dict:
 	"""The product catalogue the lead form shows like a shop: every sales item, or those matching the
-	text, in one item group (with the groups under it) or all, with stock totals and the list rate."""
+	text, in one item group (with the groups under it) or all, with stock totals and the list rate.
+	sort "stock": the items with stock free to sell first, most first, then the rest by name."""
+	if sort not in SORTS:
+		frappe.throw(_("Sort the catalogue by stock or by name, not {0}.").format(sort))
 	filters = {**CATALOGUE_FILTERS}
 	if item_group:
 		filters["item_group"] = ["descendants of (inclusive)", item_group]
 	pattern = _like_pattern(text or "")
 	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
-	rows = frappe.get_list(
+	if sort == "stock":
+		names, more = _stock_first(filters, or_filters, start)
+		return {"rows": _with_stock_and_rate(_items_in_order(names)), "more": more}
+	rows = _items_by_name(filters, or_filters, start, PAGE + 1)
+	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
+
+
+def _stock_first(filters: dict, or_filters: dict | None, start: int) -> tuple[list[str], bool]:
+	"""One page of item names: the matching items with stock free to sell, most first, then the rest
+	by name. get_list keeps the user's Item permissions; only the order comes from the cached ranking."""
+	ranked = in_stock_order()
+	stocked = []
+	if ranked:
+		stocked = frappe.get_list(
+			"Item",
+			filters={**filters, "name": ["in", ranked]},
+			or_filters=or_filters,
+			pluck="name",
+			limit_page_length=0,
+		)
+		position = {code: index for index, code in enumerate(ranked)}
+		stocked.sort(key=position.get)
+	page = stocked[start : start + PAGE + 1]
+	if len(page) <= PAGE:
+		rest = {**filters, "name": ["not in", ranked]} if ranked else filters
+		page += _items_by_name(
+			rest, or_filters, max(start - len(stocked), 0), PAGE + 1 - len(page), pluck="name"
+		)
+	return page[:PAGE], len(page) > PAGE
+
+
+def _items_by_name(filters: dict, or_filters: dict | None, start: int, limit: int, pluck=None) -> list:
+	return frappe.get_list(
 		"Item",
 		filters=filters,
 		or_filters=or_filters,
-		fields=ITEM_FIELDS,
+		fields=None if pluck else ITEM_FIELDS,
+		pluck=pluck,
 		order_by="item_name asc",
 		start=start,
-		limit_page_length=PAGE + 1,
+		limit_page_length=limit,
 	)
-	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
+
+
+def _items_in_order(names: list[str]) -> list[frappe._dict]:
+	if not names:
+		return []
+	rows = {
+		row.name: row for row in frappe.get_list("Item", filters={"name": ["in", names]}, fields=ITEM_FIELDS)
+	}
+	return [rows[name] for name in names if name in rows]
+
+
+@redis_cache(ttl=STOCK_ORDER_TTL)
+def in_stock_order() -> list[str]:
+	"""Every item with stock free to sell (in stock minus reserved, over all warehouses), most first.
+	The same for every user: callers check Bin read permission first."""
+	stock_bin = frappe.qb.DocType("Bin")
+	available = Sum(stock_bin.actual_qty - stock_bin.reserved_qty)
+	return (
+		frappe.qb.from_(stock_bin)
+		.select(stock_bin.item_code)
+		.where(stock_bin.actual_qty > 0)
+		.groupby(stock_bin.item_code)
+		.having(available > 10**-QTY_PRECISION)
+		.orderby(available, order=Order.desc)
+		.orderby(stock_bin.item_code)
+	).run(pluck=True)
 
 
 def item_groups(parent: str | None = None, text: str | None = None) -> dict:
