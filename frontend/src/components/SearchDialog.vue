@@ -308,27 +308,6 @@ function close() {
 </script>
 
 <style scoped>
-/* the mic pulses while it listens */
-.voice-ring {
-	background: currentColor;
-	opacity: 0.18;
-	animation: voice-ring 1.2s ease-out infinite;
-}
-@keyframes voice-ring {
-	from {
-		transform: scale(0.8);
-		opacity: 0.3;
-	}
-	to {
-		transform: scale(1.35);
-		opacity: 0;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.voice-ring {
-		animation: none;
-	}
-}
 .search-input::-webkit-search-cancel-button {
 	display: none;
 }

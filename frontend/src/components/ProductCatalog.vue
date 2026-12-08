@@ -10,7 +10,7 @@
 				@keydown.esc="open = false"
 			>
 				<header
-					class="safe-top flex shrink-0 flex-col gap-3 border-b border-outline-gray-1 bg-surface-base px-4 pb-3 pt-3"
+					class="safe-top flex shrink-0 flex-col border-b border-outline-gray-1 bg-surface-base px-4 py-2"
 				>
 					<div class="flex items-center gap-2">
 						<button
@@ -24,29 +24,7 @@
 						<h2 class="min-w-0 flex-1 truncate text-lg font-semibold text-ink-gray-9">
 							Add products
 						</h2>
-						<Button class="tap" @click="$emit('scan')">
-							<template #prefix><LucideScanLine class="size-4" /></template>
-							Scan
-						</Button>
 					</div>
-					<div class="relative">
-						<LucideSearch
-							class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-gray-5"
-						/>
-						<input
-							ref="searchBox"
-							v-model="text"
-							type="text"
-							enterkeyhint="search"
-							autocomplete="off"
-							class="field"
-							style="padding-left: 2.25rem"
-							placeholder="Search by name or code"
-							aria-label="Search products"
-						/>
-					</div>
-					<!-- the Item Group tree, thousands of groups: one button, a sheet to browse or search -->
-					<CategoryPicker v-model="itemGroup" />
 				</header>
 
 				<main class="min-h-0 flex-1 overflow-y-auto">
@@ -65,7 +43,7 @@
 					</p>
 					<ul
 						v-else
-						class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4"
+						class="grid grid-cols-2 gap-3 p-4 pb-24 sm:grid-cols-3 lg:grid-cols-4"
 						aria-label="Products"
 					>
 						<li
@@ -183,42 +161,192 @@
 				</main>
 
 				<!-- the cart bar: the bag opens the cart, Done goes back to the lead -->
-				<footer
-					class="safe-bottom flex shrink-0 items-center gap-3 border-t border-outline-gray-1 bg-surface-base px-4 py-3"
-				>
+				<!-- the bottom, in reach of the thumb: scan, search with the mic and the filter, the cart -->
+				<div class="relative shrink-0 border-t border-outline-gray-1 bg-surface-base">
 					<button
 						type="button"
-						class="tap flex min-w-0 flex-1 items-center gap-3 rounded-field text-left disabled:cursor-default"
-						:disabled="!chosen.size"
-						@click="cartOpen = true"
+						class="absolute -top-[4.5rem] right-4 grid size-14 place-items-center rounded-full bg-brand text-white shadow-overlay hover:bg-surface-gray-9 active:scale-[0.97]"
+						aria-label="Scan a product label"
+						@click="$emit('scan')"
 					>
-						<span
-							class="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft"
-						>
-							<LucideShoppingBag class="size-5 text-brand-ink" aria-hidden="true" />
-							<span
-								v-if="chosen.size"
-								class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
-								>{{ chosen.size }}</span
-							>
-						</span>
-						<span class="flex min-w-0 flex-1 flex-col text-sm" aria-live="polite">
-							<span class="truncate text-ink-gray-7">{{
-								chosen.size
-									? `${chosen.size} ${
-											chosen.size === 1 ? "product" : "products"
-									  } on the lead`
-									: "Add what they asked about"
-							}}</span>
-							<span v-if="chosen.size" class="font-semibold text-brand-ink"
-								>View cart</span
-							>
-						</span>
+						<LucideScanLine class="size-6" />
 					</button>
-					<Button variant="solid" size="lg" class="btn-lg" @click="open = false"
-						>Done</Button
-					>
-				</footer>
+					<div class="flex flex-col gap-2 px-4 pt-3">
+						<p
+							v-if="voiceError"
+							role="alert"
+							class="flex items-center gap-2 rounded-field bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-8"
+						>
+							<LucideMicOff class="size-4 shrink-0 text-ink-gray-6" />
+							{{ voiceError }}
+						</p>
+						<div class="flex items-center gap-2">
+							<div class="relative min-w-0 flex-1">
+								<LucideSearch
+									class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-gray-5"
+								/>
+								<input
+									ref="searchBox"
+									v-model="text"
+									type="text"
+									enterkeyhint="search"
+									autocomplete="off"
+									class="field"
+									:style="{
+										paddingLeft: '2.25rem',
+										paddingRight: canListen ? '2.75rem' : undefined,
+									}"
+									:placeholder="
+										listening
+											? 'Listening… say a name or code'
+											: 'Search by name or code'
+									"
+									aria-label="Search products"
+								/>
+								<!-- search by voice: tap, speak, and the words fill the box -->
+								<button
+									v-if="canListen"
+									type="button"
+									class="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full"
+									:class="
+										listening
+											? 'bg-surface-red-2 text-ink-red-6'
+											: 'text-ink-gray-6 hover:bg-surface-gray-2'
+									"
+									:aria-label="listening ? 'Stop listening' : 'Search by voice'"
+									:aria-pressed="listening"
+									@click="toggleVoice"
+								>
+									<span
+										v-if="listening"
+										class="voice-ring absolute inset-0 rounded-full"
+										aria-hidden="true"
+									/>
+									<LucideMic class="relative size-5" />
+								</button>
+							</div>
+							<!-- the order and the category, in one sheet: the list keeps the room -->
+							<button
+								type="button"
+								class="tap relative grid size-10 shrink-0 place-items-center rounded-field border transition-colors"
+								:class="
+									filtered
+										? 'border-transparent bg-brand-soft text-brand-ink'
+										: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+								"
+								:aria-label="`Filter and sort: ${filterSummary}`"
+								aria-haspopup="dialog"
+								@click="filtering = true"
+							>
+								<LucideSlidersHorizontal class="size-5" aria-hidden="true" />
+								<span
+									v-if="filtered"
+									class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
+									>{{ filtered }}</span
+								>
+							</button>
+						</div>
+						<!-- what the list shows, when it isn't everything in stock first -->
+						<p v-if="filtered" class="flex items-center gap-2 text-sm text-ink-gray-6">
+							<span class="min-w-0 flex-1 truncate">{{ filterSummary }}</span>
+							<button
+								type="button"
+								class="tap shrink-0 rounded-control px-2 py-1 font-medium text-brand-ink hover:bg-surface-gray-2"
+								@click="clearFilters"
+							>
+								Clear
+							</button>
+						</p>
+					</div>
+					<footer class="safe-bottom flex items-center gap-3 px-4 py-3">
+						<button
+							type="button"
+							class="tap flex min-w-0 flex-1 items-center gap-3 rounded-field text-left disabled:cursor-default"
+							:disabled="!chosen.size"
+							@click="cartOpen = true"
+						>
+							<span
+								class="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft"
+							>
+								<LucideShoppingBag
+									class="size-5 text-brand-ink"
+									aria-hidden="true"
+								/>
+								<span
+									v-if="chosen.size"
+									class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
+									>{{ chosen.size }}</span
+								>
+							</span>
+							<span class="flex min-w-0 flex-1 flex-col text-sm" aria-live="polite">
+								<span class="truncate text-ink-gray-7">{{
+									chosen.size
+										? `${chosen.size} ${
+												chosen.size === 1 ? "product" : "products"
+										  } on the lead`
+										: "Add what they asked about"
+								}}</span>
+								<span v-if="chosen.size" class="font-semibold text-brand-ink"
+									>View cart</span
+								>
+							</span>
+						</button>
+						<Button variant="solid" size="lg" class="btn-lg" @click="open = false"
+							>Done</Button
+						>
+					</footer>
+				</div>
+
+				<!-- filter: the order of the list and the category -->
+				<BottomSheet v-model="filtering" title="Filter">
+					<div class="flex flex-col gap-5 px-5 pb-5 pt-1">
+						<section class="flex flex-col gap-2" aria-labelledby="catalogue-sort">
+							<h3 id="catalogue-sort" class="text-sm font-semibold text-ink-gray-8">
+								Sort by
+							</h3>
+							<div class="flex flex-wrap gap-2" role="radiogroup">
+								<button
+									v-for="option in SORTS"
+									:key="option.value"
+									type="button"
+									role="radio"
+									:aria-checked="sort === option.value"
+									class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors active:scale-[0.97]"
+									:class="
+										sort === option.value
+											? 'border-transparent bg-brand-soft text-brand-ink'
+											: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+									"
+									@click="sort = option.value"
+								>
+									{{ option.label }}
+								</button>
+							</div>
+						</section>
+						<section class="flex flex-col gap-2" aria-labelledby="catalogue-category">
+							<h3
+								id="catalogue-category"
+								class="text-sm font-semibold text-ink-gray-8"
+							>
+								Category
+							</h3>
+							<!-- the Item Group tree, thousands of groups: one button, a sheet to browse or search -->
+							<CategoryPicker v-model="itemGroup" />
+						</section>
+					</div>
+					<template #footer>
+						<div class="safe-bottom border-t border-outline-gray-1 px-4 py-3">
+							<Button
+								variant="solid"
+								size="lg"
+								class="btn-lg w-full"
+								@click="filtering = false"
+							>
+								Show products
+							</Button>
+						</div>
+					</template>
+				</BottomSheet>
 
 				<!-- the cart: each product with its quantity, or off the lead -->
 				<BottomSheet v-model="cartOpen" title="Cart" :subtitle="cartSubtitle">
@@ -309,6 +437,7 @@ import QtyStepper from "@/components/QtyStepper.vue";
 import RateInput from "@/components/RateInput.vue";
 import { errorText, get } from "@/utils/api";
 import { exactMoney, quantity } from "@/utils/format";
+import { canListen, useVoice } from "@/utils/voice";
 
 const open = defineModel({ type: Boolean, default: false });
 // lines: the products on the lead ({ item_code, item_name, uom, available, image, qty, rate })
@@ -317,6 +446,41 @@ defineEmits(["add", "remove", "qty", "rate", "scan"]);
 
 const text = ref("");
 const itemGroup = ref("");
+// in stock first: what can be sold today is what the salesperson offers first
+const SORTS = [
+	{ value: "stock", label: "In stock first" },
+	{ value: "name", label: "Name A–Z" },
+];
+const sort = ref("stock");
+const filtering = ref(false);
+// how many filters differ from the default (in stock first, every category)
+const filtered = computed(() => Number(sort.value !== "stock") + Number(Boolean(itemGroup.value)));
+const filterSummary = computed(() =>
+	[
+		SORTS.find((option) => option.value === sort.value).label,
+		itemGroup.value || "All categories",
+	].join(" · ")
+);
+
+// a spoken search fills the box like typed text
+const {
+	listening,
+	error: voiceError,
+	stop: stopVoice,
+	toggle,
+} = useVoice((words) => {
+	text.value = words;
+});
+
+function toggleVoice() {
+	if (!listening.value) text.value = "";
+	toggle();
+}
+
+function clearFilters() {
+	sort.value = "stock";
+	itemGroup.value = "";
+}
 const rows = ref([]);
 const more = ref(false);
 const loading = ref(false);
@@ -351,6 +515,7 @@ async function load(start = 0) {
 			text: text.value.trim(),
 			item_group: itemGroup.value,
 			start,
+			sort: sort.value,
 		});
 		if (mine !== ticket) return;
 		rows.value = start ? [...rows.value, ...result.rows] : result.rows;
@@ -367,10 +532,10 @@ watch(text, () => {
 	clearTimeout(timer);
 	timer = setTimeout(() => load(), 250);
 });
-watch(itemGroup, () => load());
+watch([itemGroup, sort], () => load());
 
 watch(open, async (value) => {
-	if (!value) return;
+	if (!value) return stopVoice();
 	if (!rows.value.length) load();
 	await nextTick();
 	// a laptop types at once; a phone keeps its keyboard down to browse

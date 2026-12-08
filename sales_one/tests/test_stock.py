@@ -117,3 +117,26 @@ class TestStock(FrappeTestCase):
 		).insert(ignore_permissions=True)
 		frappe.set_user(REP)
 		self.assertEqual(api.search_items("sotest rate")["rows"][0].rate, 276)
+
+	def test_catalogue_lists_stock_free_to_sell_first(self):
+		from sales_one import stock
+
+		empty = make_stock_item("SO-TEST-CAT-A", "SOTESTCAT A EMPTY", is_sales_item=1)
+		few = make_stock_item("SO-TEST-CAT-B", "SOTESTCAT B FEW", is_sales_item=1)
+		many = make_stock_item("SO-TEST-CAT-C", "SOTESTCAT C MANY", is_sales_item=1)
+		held = make_stock_item("SO-TEST-CAT-D", "SOTESTCAT D HELD", is_sales_item=1)
+		receive(few, 5, STORES)
+		receive(many, 50, STORES)
+		receive(held, 20, STORES)
+		# all of it held by orders: nothing free to sell, so it goes with the empty ones
+		reserve(held, STORES, 20)
+		stock.in_stock_order.clear_cache()
+
+		frappe.set_user(REP)
+		by_stock = api.get_catalogue("sotestcat")["rows"]
+		by_name = api.get_catalogue("sotestcat", sort="name")["rows"]
+
+		self.assertEqual([r.name for r in by_stock], [many, few, empty, held])
+		self.assertEqual([r.name for r in by_name], [empty, few, many, held])
+		with self.assertRaisesRegex(frappe.ValidationError, "by stock or by name"):
+			api.get_catalogue("sotestcat", sort="price")

@@ -203,7 +203,7 @@ import ChoicePills from "@/components/ChoicePills.vue";
 import FormField from "@/components/FormField.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import ProductCatalog from "@/components/ProductCatalog.vue";
-import { get } from "@/utils/api";
+import { cartLine, scannedRow, searchItems, setLine, withoutCode } from "@/utils/cart";
 import { exactMoney, quantity } from "@/utils/format";
 
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
@@ -221,10 +221,6 @@ let timer = null;
 
 const needsDate = (line) => ["Bulk Enquiry", "Confirmed Order"].includes(line.want);
 
-async function search(value) {
-	return (await get("sales_one.api.stock.search_items", { text: value })).rows;
-}
-
 watch(text, (value) => {
 	clearTimeout(timer);
 	notice.value = "";
@@ -233,7 +229,7 @@ watch(text, (value) => {
 		return;
 	}
 	timer = setTimeout(async () => {
-		found.value = (await search(value.trim()).catch(() => [])).slice(0, 8);
+		found.value = (await searchItems(value.trim()).catch(() => [])).slice(0, 8);
 	}, 250);
 });
 
@@ -241,46 +237,30 @@ function add(row) {
 	if (items.value.some((line) => line.item_code === row.name)) {
 		notice.value = `${row.item_name || row.name} is already on the list.`;
 	} else {
-		items.value.push({
-			item_code: row.name,
-			item_name: row.item_name || row.name,
-			uom: row.stock_uom,
-			available: row.available,
-			image: row.image || "",
-			colour: "",
-			// the lead form's cart starts at one, like a shop's; Capture asks for it on the line
-			qty: props.simple ? 1 : null,
-			// the lead form asks the rate, before tax: the list rate to start with, when there is one
-			rate: props.simple && row.rate != null ? Number(row.rate) : null,
-			want: "Price",
-			required_date: "",
-		});
+		items.value.push(cartLine(row, props.simple));
 	}
 	text.value = "";
 	found.value = [];
 }
 
 function setQty(code, qty) {
-	const line = items.value.find((row) => row.item_code === code);
-	if (line) line.qty = qty;
+	setLine(items.value, code, "qty", qty);
 }
 
 function setRate(code, rate) {
-	const line = items.value.find((row) => row.item_code === code);
-	if (line) line.rate = rate;
+	setLine(items.value, code, "rate", rate);
 }
 
 const amountOf = (line) => (Number(line.qty) || 0) * (Number(line.rate) || 0);
 const total = computed(() => items.value.reduce((sum, line) => sum + amountOf(line), 0));
 
 function removeCode(code) {
-	items.value = items.value.filter((line) => line.item_code !== code);
+	items.value = withoutCode(items.value, code);
 }
 
 // A scanned label carries the ERPNext item code.
 async function onCode(code) {
-	const rows = await search(code).catch(() => []);
-	const row = rows.find((r) => r.name === code) || (rows.length === 1 ? rows[0] : null);
+	const row = await scannedRow(code);
 	if (row) add(row);
 	else notice.value = `No product with the code “${code}”. Search for it instead.`;
 }
