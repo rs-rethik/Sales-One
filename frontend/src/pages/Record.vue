@@ -205,26 +205,36 @@
 					<p v-if="!record.products.length" class="px-4 py-4 text-base text-ink-gray-6">
 						No products yet.
 					</p>
+					<!-- each product: its commercial name and amount, its item code, then quantity and rate -->
 					<div
 						v-for="(product, index) in record.products"
 						:key="index"
-						class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+						class="flex flex-col gap-1 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 					>
-						<LucidePackage class="size-5 shrink-0 text-ink-gray-5" />
-						<div class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								product.product_name
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6">{{
-								product.qty ? `Qty ${product.qty}` : "Quantity not known"
-							}}</span>
+						<div class="flex items-start gap-3">
+							<span
+								class="min-w-0 flex-1 text-base font-medium leading-snug text-ink-gray-9"
+								>{{ product.commercial_name || product.product_name }}</span
+							>
+							<span
+								class="shrink-0 text-base font-semibold tabular-nums text-ink-gray-9"
+								>{{
+									product.amount
+										? exactMoney(product.amount, record.currency)
+										: "—"
+								}}</span
+							>
 						</div>
-						<span
-							class="w-24 shrink-0 text-right text-base tabular-nums text-ink-gray-9"
-							>{{
-								product.amount ? money(product.amount, record.currency) : "—"
-							}}</span
-						>
+						<span v-if="product.item_code" class="truncate text-sm text-ink-gray-6">{{
+							product.item_code
+						}}</span>
+						<span class="text-sm tabular-nums text-ink-gray-7">
+							Qty
+							{{ product.qty ? quantity(product.qty, product.uom) : "not known" }}
+							<span class="text-ink-gray-4" aria-hidden="true">·</span>
+							Rate
+							{{ product.rate ? exactMoney(product.rate, record.currency) : "—" }}
+						</span>
 					</div>
 					<div
 						v-if="record.products_total"
@@ -232,8 +242,8 @@
 					>
 						<span class="flex-1 text-base font-medium text-ink-gray-8">Total</span>
 						<span
-							class="w-24 shrink-0 text-right text-base font-semibold tabular-nums text-ink-gray-9"
-							>{{ money(record.products_total, record.currency) }}</span
+							class="shrink-0 text-right text-base font-bold tabular-nums text-ink-gray-9"
+							>{{ exactMoney(record.products_total, record.currency) }}</span
 						>
 					</div>
 				</section>
@@ -428,7 +438,7 @@ import { boot } from "@/boot";
 import { markRead, notes } from "@/notifications";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
-import { dueText, money } from "@/utils/format";
+import { dueText, exactMoney, money, quantity } from "@/utils/format";
 
 const props = defineProps({ name: { type: String, required: true } });
 const route = useRoute();
