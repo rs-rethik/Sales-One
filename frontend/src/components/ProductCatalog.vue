@@ -24,6 +24,7 @@
 						<h2 class="min-w-0 flex-1 truncate text-lg font-semibold text-ink-gray-9">
 							Add products
 						</h2>
+						<Button variant="solid" @click="open = false">Done</Button>
 					</div>
 				</header>
 
@@ -43,7 +44,7 @@
 					</p>
 					<ul
 						v-else
-						class="grid grid-cols-2 gap-3 p-4 pb-24 sm:grid-cols-3 lg:grid-cols-4"
+						class="grid grid-cols-2 gap-3 p-4 pb-40 sm:grid-cols-3 lg:grid-cols-4"
 						aria-label="Products"
 					>
 						<li
@@ -161,17 +162,45 @@
 				</main>
 
 				<!-- the cart bar: the bag opens the cart, Done goes back to the lead -->
-				<!-- the bottom, in reach of the thumb: scan, search with the mic and the filter, the cart -->
+				<!-- the bottom, in reach of the thumb: search with the mic and the filter; the cart and Scan float above -->
 				<div class="relative shrink-0 border-t border-outline-gray-1 bg-surface-base">
-					<button
-						type="button"
-						class="absolute -top-[4.5rem] right-4 grid size-14 place-items-center rounded-full bg-brand text-white shadow-overlay hover:bg-surface-gray-9 active:scale-[0.97]"
-						aria-label="Scan a product label"
-						@click="$emit('scan')"
+					<!-- floating over the list: the cart (once it has a product), and Scan -->
+					<div
+						class="absolute bottom-full right-4 mb-4 flex flex-col items-center gap-3"
 					>
-						<LucideScanLine class="size-6" />
-					</button>
-					<div class="flex flex-col gap-2 px-4 pt-3">
+						<button
+							v-if="chosen.size"
+							type="button"
+							class="relative grid size-14 place-items-center rounded-full border border-outline-gray-1 bg-surface-base text-brand-ink shadow-overlay hover:bg-surface-gray-1 active:scale-[0.97]"
+							:aria-label="`View cart: ${chosen.size} ${
+								chosen.size === 1 ? 'product' : 'products'
+							}`"
+							@click="cartOpen = true"
+						>
+							<LucideShoppingBag class="size-6" aria-hidden="true" />
+							<span
+								class="absolute -right-0.5 -top-0.5 grid min-w-6 place-items-center rounded-full bg-brand px-1 text-xs font-bold leading-6 text-white"
+								aria-hidden="true"
+								>{{ chosen.size }}</span
+							>
+						</button>
+						<button
+							type="button"
+							class="grid size-14 place-items-center rounded-full bg-brand text-white shadow-overlay hover:bg-surface-gray-9 active:scale-[0.97]"
+							aria-label="Scan a product label"
+							@click="$emit('scan')"
+						>
+							<LucideScanLine class="size-6" />
+						</button>
+					</div>
+					<span class="sr-only" aria-live="polite">{{
+						chosen.size
+							? `${chosen.size} ${
+									chosen.size === 1 ? "product" : "products"
+							  } in the cart`
+							: ""
+					}}</span>
+					<div class="safe-bottom flex flex-col gap-2 px-4 py-3">
 						<p
 							v-if="voiceError"
 							role="alert"
@@ -258,43 +287,6 @@
 							</button>
 						</p>
 					</div>
-					<footer class="safe-bottom flex items-center gap-3 px-4 py-3">
-						<button
-							type="button"
-							class="tap flex min-w-0 flex-1 items-center gap-3 rounded-field text-left disabled:cursor-default"
-							:disabled="!chosen.size"
-							@click="cartOpen = true"
-						>
-							<span
-								class="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft"
-							>
-								<LucideShoppingBag
-									class="size-5 text-brand-ink"
-									aria-hidden="true"
-								/>
-								<span
-									v-if="chosen.size"
-									class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
-									>{{ chosen.size }}</span
-								>
-							</span>
-							<span class="flex min-w-0 flex-1 flex-col text-sm" aria-live="polite">
-								<span class="truncate text-ink-gray-7">{{
-									chosen.size
-										? `${chosen.size} ${
-												chosen.size === 1 ? "product" : "products"
-										  } on the lead`
-										: "Add what they asked about"
-								}}</span>
-								<span v-if="chosen.size" class="font-semibold text-brand-ink"
-									>View cart</span
-								>
-							</span>
-						</button>
-						<Button variant="solid" size="lg" class="btn-lg" @click="open = false"
-							>Done</Button
-						>
-					</footer>
 				</div>
 
 				<!-- filter: the order of the list and the category -->
