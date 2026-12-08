@@ -240,7 +240,12 @@
 						v-if="record.products_total"
 						class="flex items-center gap-3 border-t border-outline-gray-2 px-4 py-3"
 					>
-						<span class="flex-1 text-base font-medium text-ink-gray-8">Total</span>
+						<span class="flex-1 text-base font-medium text-ink-gray-8"
+							>Total
+							<span class="text-sm font-normal text-ink-gray-6"
+								>(excl. tax)</span
+							></span
+						>
 						<span
 							class="shrink-0 text-right text-base font-bold tabular-nums text-ink-gray-9"
 							>{{ exactMoney(record.products_total, record.currency) }}</span
