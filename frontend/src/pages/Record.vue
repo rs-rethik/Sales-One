@@ -23,6 +23,16 @@
 						</h1>
 						<p class="truncate text-sm text-ink-gray-6">{{ headline }}</p>
 					</div>
+					<button
+						type="button"
+						class="tap grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-surface-gray-9 active:scale-[0.97] sm:flex sm:w-auto sm:gap-1.5 sm:pl-3 sm:pr-3.5 sm:text-sm sm:font-medium"
+						aria-label="Actions: call, chat, visit, quote"
+						title="Actions"
+						@click="acting = true"
+					>
+						<LucideZap class="size-5 sm:size-4" />
+						<span class="max-sm:hidden">Actions</span>
+					</button>
 				</div>
 				<!-- the status and the people, each opening its own sheet, on one line under the name -->
 				<div class="flex flex-wrap items-center gap-2">
@@ -66,197 +76,6 @@
 				</div>
 			</header>
 
-			<!-- one row of actions: the teal one is the next thing to do -->
-			<div
-				class="grid gap-2"
-				:class="doctype === 'CRM Deal' ? 'grid-cols-5' : 'grid-cols-4'"
-			>
-				<a
-					v-if="record.mobile_no"
-					:href="`tel:${record.mobile_no}`"
-					class="action"
-					:class="primary === 'call' && 'action-primary'"
-				>
-					<LucidePhone class="size-5" /> Call
-				</a>
-				<span v-else class="action action-off" title="No phone number"
-					><LucidePhone class="size-5" /> Call</span
-				>
-				<router-link
-					v-if="record.chat && boot.has_inbox"
-					:to="{ name: 'ChatThread', params: { name: record.chat } }"
-					class="action"
-				>
-					<LucideMessageCircle class="size-5" /> Chat
-				</router-link>
-				<span
-					v-else
-					class="action action-off"
-					aria-disabled="true"
-					title="No WhatsApp chat linked"
-					><LucideMessageCircle class="size-5" /> Chat</span
-				>
-				<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
-					<LucideMapPin class="size-5" /> Visit
-				</router-link>
-				<span
-					v-if="record.customer_disabled"
-					class="action action-off"
-					title="The customer is waiting for the office to enable it"
-					><LucideFileText class="size-5" /> Quote</span
-				>
-				<router-link
-					v-else
-					:to="sellTo('quote')"
-					class="action"
-					:class="primary === 'quote' && 'action-primary'"
-				>
-					<LucideFileText class="size-5" /> Quote
-				</router-link>
-				<template
-					v-if="doctype === 'CRM Deal' && boot.can_create?.['Sales Order'] !== false"
-				>
-					<span
-						v-if="record.customer_disabled"
-						class="action action-off"
-						title="The customer is waiting for the office to enable it"
-						><LucideShoppingCart class="size-5" /> Order</span
-					>
-					<router-link
-						v-else
-						:to="sellTo('order')"
-						class="action"
-						:class="primary === 'order' && 'action-primary'"
-					>
-						<LucideShoppingCart class="size-5" /> Order
-					</router-link>
-				</template>
-			</div>
-
-			<!-- next step, like Pranera Connect's CRM panel -->
-			<section class="panel flex flex-col gap-3 p-4">
-				<div class="flex items-center gap-2">
-					<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">
-						Next step<template v-if="record.next_task?.due_date">
-							· {{ dueText(record.next_task.due_date).toLowerCase() }}</template
-						>
-					</h2>
-					<!-- straight to a follow-up for this record: the ＋ sheet's other forms don't belong here -->
-					<router-link
-						:to="{ name: 'NewFollowUp', query: context }"
-						class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						aria-label="Add a follow-up"
-					>
-						<LucidePlus class="size-4" /> Add
-					</router-link>
-				</div>
-				<template v-if="record.next_task">
-					<p class="text-base text-ink-gray-9">{{ record.next_task.title }}</p>
-					<div class="flex justify-end gap-2">
-						<MoveTaskMenu
-							:title="record.next_task.title"
-							:busy="busy === 'move'"
-							@move="(day) => changeTask('move_task', { due_date: day }, 'move')"
-						/>
-						<Button
-							variant="solid"
-							:loading="busy === 'done'"
-							@click="changeTask('complete_task', {}, 'done')"
-						>
-							<template #prefix><LucideCheck class="size-4" /></template>
-							Done
-						</Button>
-					</div>
-				</template>
-				<p v-else class="text-base text-ink-gray-6">
-					No follow-up planned. Add one so this {{ kind.toLowerCase() }} doesn't go
-					quiet.
-				</p>
-				<p
-					v-if="record.next_step && record.next_step !== record.next_task?.title"
-					class="text-sm text-ink-gray-6"
-				>
-					Noted in CRM: {{ record.next_step }}
-				</p>
-			</section>
-
-			<p
-				v-if="record.customer_disabled"
-				role="status"
-				class="flex items-start gap-3 rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
-			>
-				<LucideClock class="mt-0.5 size-5 shrink-0" />
-				<span
-					>The customer {{ record.customer }} is waiting for the office to check and
-					enable it in ERPNext. Quotes and orders open after that.</span
-				>
-			</p>
-
-			<!-- a lead made into a deal: the deal is where the work goes on -->
-			<router-link
-				v-if="record.deal"
-				:to="{ name: 'Deal', params: { name: record.deal } }"
-				class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-ink-green-8 hover:opacity-90"
-			>
-				<LucideHandshake class="size-5 shrink-0" />
-				<span class="flex-1 text-base">Converted to deal {{ record.deal }}</span>
-				<LucideChevronRight class="size-4 shrink-0" />
-			</router-link>
-			<div
-				v-else-if="canConvert && stageType === 'Won'"
-				class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-brand-ink"
-			>
-				<span class="flex-1 text-base">
-					{{ record.status }}. Make it a deal to quote and follow the order.
-				</span>
-				<Button
-					variant="solid"
-					class="shrink-0"
-					:loading="converting"
-					@click="convertLead"
-				>
-					Convert to deal
-				</Button>
-			</div>
-
-			<!-- where it is in the pipeline; the status chip at the top changes it -->
-			<div class="panel flex items-center py-1.5 pl-1.5 pr-2">
-				<!-- a track, not tabs: done stages are ticked, the current one is filled -->
-				<ol
-					class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-					:aria-label="`${kind} stages`"
-				>
-					<li
-						v-for="(stage, index) in openStages"
-						:key="stage.name"
-						class="flex shrink-0 items-center gap-1 text-sm"
-						:aria-current="stage.name === record.status ? 'step' : undefined"
-					>
-						<LucideChevronRight
-							v-if="index"
-							class="size-3.5 shrink-0 text-ink-gray-4"
-							aria-hidden="true"
-						/>
-						<span
-							class="flex items-center gap-1 rounded-full px-2.5 py-1"
-							:class="
-								stage.name === record.status
-									? 'bg-brand-soft font-medium text-brand-ink'
-									: passed(stage)
-									? 'text-success'
-									: 'text-ink-gray-5'
-							"
-						>
-							<LucideCheck
-								v-if="stage.name !== record.status && passed(stage)"
-								class="size-3.5 shrink-0"
-								aria-hidden="true"
-							/>
-							{{ stage.name }}
-						</span>
-					</li>
-				</ol>
-			</div>
 			<StageSheet
 				v-if="record.can_edit"
 				v-model="moving"
@@ -280,9 +99,97 @@
 
 			<PillTabs v-model="tab" :tabs="tabs" />
 
-			<section v-if="tab === 'activity'" class="panel p-4">
-				<TimeLine :items="record.timeline" />
-			</section>
+			<template v-if="tab === 'activity'">
+				<!-- next step, like Pranera Connect's CRM panel -->
+				<section class="panel flex flex-col gap-3 p-4">
+					<div class="flex items-center gap-2">
+						<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">
+							Next step<template v-if="record.next_task?.due_date">
+								· {{ dueText(record.next_task.due_date).toLowerCase() }}</template
+							>
+						</h2>
+						<!-- straight to a follow-up for this record: the ＋ sheet's other forms don't belong here -->
+						<router-link
+							:to="{ name: 'NewFollowUp', query: context }"
+							class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+							aria-label="Add a follow-up"
+						>
+							<LucidePlus class="size-4" /> Add
+						</router-link>
+					</div>
+					<template v-if="record.next_task">
+						<p class="text-base text-ink-gray-9">{{ record.next_task.title }}</p>
+						<div class="flex justify-end gap-2">
+							<MoveTaskMenu
+								:title="record.next_task.title"
+								:busy="busy === 'move'"
+								@move="(day) => changeTask('move_task', { due_date: day }, 'move')"
+							/>
+							<Button
+								variant="solid"
+								:loading="busy === 'done'"
+								@click="changeTask('complete_task', {}, 'done')"
+							>
+								<template #prefix><LucideCheck class="size-4" /></template>
+								Done
+							</Button>
+						</div>
+					</template>
+					<p v-else class="text-base text-ink-gray-6">
+						No follow-up planned. Add one so this {{ kind.toLowerCase() }} doesn't go
+						quiet.
+					</p>
+					<p
+						v-if="record.next_step && record.next_step !== record.next_task?.title"
+						class="text-sm text-ink-gray-6"
+					>
+						Noted in CRM: {{ record.next_step }}
+					</p>
+				</section>
+
+				<p
+					v-if="record.customer_disabled"
+					role="status"
+					class="flex items-start gap-3 rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
+				>
+					<LucideClock class="mt-0.5 size-5 shrink-0" />
+					<span
+						>The customer {{ record.customer }} is waiting for the office to check and
+						enable it in ERPNext. Quotes and orders open after that.</span
+					>
+				</p>
+
+				<!-- a lead made into a deal: the deal is where the work goes on -->
+				<router-link
+					v-if="record.deal"
+					:to="{ name: 'Deal', params: { name: record.deal } }"
+					class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-ink-green-8 hover:opacity-90"
+				>
+					<LucideHandshake class="size-5 shrink-0" />
+					<span class="flex-1 text-base">Converted to deal {{ record.deal }}</span>
+					<LucideChevronRight class="size-4 shrink-0" />
+				</router-link>
+				<div
+					v-else-if="canConvert && stageType === 'Won'"
+					class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-brand-ink"
+				>
+					<span class="flex-1 text-base">
+						{{ record.status }}. Make it a deal to quote and follow the order.
+					</span>
+					<Button
+						variant="solid"
+						class="shrink-0"
+						:loading="converting"
+						@click="convertLead"
+					>
+						Convert to deal
+					</Button>
+				</div>
+
+				<section class="panel p-4">
+					<TimeLine :items="record.timeline" />
+				</section>
+			</template>
 
 			<section v-else-if="tab === 'details'" class="panel p-4">
 				<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-base">
@@ -393,6 +300,75 @@
 					}}</span>
 				</a>
 			</section>
+			<!-- call, chat, visit, quote, order: one tap away in a sheet, so the page opens on its tabs -->
+			<BottomSheet v-model="acting" title="Actions" :subtitle="record.title">
+				<div
+					class="grid gap-2 px-5 pb-5 pt-2"
+					:class="doctype === 'CRM Deal' ? 'grid-cols-5' : 'grid-cols-4'"
+					@click="acting = false"
+				>
+					<a
+						v-if="record.mobile_no"
+						:href="`tel:${record.mobile_no}`"
+						class="action"
+						:class="primary === 'call' && 'action-primary'"
+					>
+						<LucidePhone class="size-5" /> Call
+					</a>
+					<span v-else class="action action-off" title="No phone number"
+						><LucidePhone class="size-5" /> Call</span
+					>
+					<router-link
+						v-if="record.chat && boot.has_inbox"
+						:to="{ name: 'ChatThread', params: { name: record.chat } }"
+						class="action"
+					>
+						<LucideMessageCircle class="size-5" /> Chat
+					</router-link>
+					<span
+						v-else
+						class="action action-off"
+						aria-disabled="true"
+						title="No WhatsApp chat linked"
+						><LucideMessageCircle class="size-5" /> Chat</span
+					>
+					<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
+						<LucideMapPin class="size-5" /> Visit
+					</router-link>
+					<span
+						v-if="record.customer_disabled"
+						class="action action-off"
+						title="The customer is waiting for the office to enable it"
+						><LucideFileText class="size-5" /> Quote</span
+					>
+					<router-link
+						v-else
+						:to="sellTo('quote')"
+						class="action"
+						:class="primary === 'quote' && 'action-primary'"
+					>
+						<LucideFileText class="size-5" /> Quote
+					</router-link>
+					<template
+						v-if="doctype === 'CRM Deal' && boot.can_create?.['Sales Order'] !== false"
+					>
+						<span
+							v-if="record.customer_disabled"
+							class="action action-off"
+							title="The customer is waiting for the office to enable it"
+							><LucideShoppingCart class="size-5" /> Order</span
+						>
+						<router-link
+							v-else
+							:to="sellTo('order')"
+							class="action"
+							:class="primary === 'order' && 'action-primary'"
+						>
+							<LucideShoppingCart class="size-5" /> Order
+						</router-link>
+					</template>
+				</div>
+			</BottomSheet>
 		</template>
 	</PageBody>
 </template>
@@ -403,6 +379,7 @@ import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import BottomSheet from "@/components/BottomSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
@@ -430,6 +407,7 @@ const tab = ref("activity");
 const moving = ref(false);
 const assigning = ref(false);
 const converting = ref(false);
+const acting = ref(false);
 
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
 const primary = computed(() => {
@@ -448,11 +426,6 @@ function sellTo(kind) {
 		};
 	return { name: form, query: context.value };
 }
-const openStages = computed(() =>
-	(record.value?.stages || []).filter(
-		(s) => !["Won", "Lost"].includes(s.type) || s.name === record.value.status
-	)
-);
 const stageType = computed(
 	() => record.value?.stages.find((s) => s.name === record.value.status)?.type
 );
@@ -543,11 +516,6 @@ const details = computed(() => {
 		{ label: "Created", value: dayjs(r.creation).format("D MMM YYYY") },
 	].filter((item) => item.value);
 });
-
-function passed(stage) {
-	const stages = openStages.value.map((s) => s.name);
-	return stages.indexOf(stage.name) < stages.indexOf(record.value.status);
-}
 
 async function load() {
 	loading.value = true;
