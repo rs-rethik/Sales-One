@@ -7,7 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from sales_one import places
 from sales_one.api import create as create_api
-from sales_one.tests.test_scope import LOOSE, NORTH_HEAD, NORTH_ONE, make_hierarchy
+from sales_one.tests.test_scope import LOOSE, NORTH_HEAD, NORTH_ONE, make_hierarchy, make_territory
 
 SALES_PERSON = "custom_sales_person"
 
@@ -36,7 +36,8 @@ class TestNewLeadOwner(FrappeTestCase):
 	def test_a_sales_person_gets_the_lead_they_make(self):
 		made = self._lead(NORTH_ONE, "98765 40081")
 		lead = frappe.get_doc("CRM Lead", made["name"])
-		self.assertEqual((lead.lead_owner, lead.territory), (NORTH_ONE, "SO North City"))
+		# the city's region, not the city
+		self.assertEqual((lead.lead_owner, lead.territory), (NORTH_ONE, "SO North"))
 		if lead.meta.has_field(SALES_PERSON):
 			self.assertEqual(lead.get(SALES_PERSON), "SO North One")
 		self.assertTrue(made["can_open"])
@@ -52,6 +53,19 @@ class TestNewLeadOwner(FrappeTestCase):
 
 	def test_no_manager_up_the_tree_keeps_it_with_its_maker(self):
 		self.assertEqual(places.owner_for(LOOSE, None), (LOOSE, None))
+
+	def test_a_city_under_a_state_group_gets_the_region_above_both(self):
+		# as Ernakulam → Kerala → ROI
+		make_territory("SO North State", parent="SO North", group=1)
+		make_territory("SO North Town", parent="SO North State")
+		self.assertEqual(places.region_of("SO North Town"), "SO North")
+
+	def test_a_region_or_the_root_stays_as_it_is(self):
+		root = frappe.db.get_value("CRM Territory", {"parent_crm_territory": ["in", ["", None]]})
+		self.assertEqual(
+			[places.region_of(name) for name in ("SO North", root, None, "SO No Such Place")],
+			["SO North", root, None, None],
+		)
 
 
 LISTS = {
