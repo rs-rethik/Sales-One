@@ -17,7 +17,7 @@
 				>
 					<header class="flex h-16 shrink-0 items-center gap-2.5 px-4">
 						<BrandLogo class="size-8" />
-						<span class="flex-1 text-lg font-bold text-ink-gray-9">Sales One</span>
+						<BrandName class="flex-1" />
 						<button
 							type="button"
 							class="tap grid size-10 place-items-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
@@ -99,6 +99,7 @@
 import { Avatar, useTheme } from "frappe-ui";
 import { nextTick, ref, toRef, watch } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
+import BrandName from "@/components/BrandName.vue";
 import SideLink from "@/components/SideLink.vue";
 import { boot } from "@/boot";
 import { useNavLinks } from "@/nav";

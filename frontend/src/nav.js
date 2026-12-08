@@ -3,6 +3,10 @@ import { useRoute } from "vue-router";
 import { boot } from "@/boot";
 import { ui } from "@/ui";
 
+// The phone's menu drawer (NavDrawer.vue), opened from the brand in the top bar. Off for now: the top bar
+// shows the app's name, and the pages outside the bottom bar open from the search's "Go to" list.
+export const MENU_DRAWER = false;
+
 // The pages the phone's bottom bar already has (BottomBar.vue), so its menu drawer leaves them out.
 const TAB_BAR = ["Today", "Pipeline", "Chat", "Catalogue and stock"];
 

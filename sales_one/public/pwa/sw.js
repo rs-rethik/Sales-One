@@ -21,7 +21,7 @@ img{width:72px;height:72px;border-radius:18px}h1{font-size:22px;margin:16px 0 6p
 p{color:#54656f;margin:0 0 20px;max-width:320px}
 button{border:0;border-radius:12px;background:#008069;color:#fff;font-size:15px;padding:10px 22px}
 </style></head><body><main>
-<img src="/assets/sales_one/pwa/icon-192.png?v=2" alt="">
+<img src="/assets/sales_one/pwa/icon-192.png?v=3" alt="">
 <h1>You're offline</h1><p>Sales One needs the internet to show your day. It will be back as soon as you're online.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`;
 
@@ -35,7 +35,7 @@ self.addEventListener("install", (event) => {
 						headers: { "Content-Type": "text/html; charset=utf-8" },
 					})
 				),
-				cache.add("/assets/sales_one/pwa/icon-192.png?v=2").catch(() => {}),
+				cache.add("/assets/sales_one/pwa/icon-192.png?v=3").catch(() => {}),
 			])
 		)
 	);
@@ -81,8 +81,8 @@ self.addEventListener("fetch", (event) => {
 // the app's first page, inside the installed app's area (the server redirects /sales/ to /sales);
 // a user without chats or email goes on from it to Today (router.js)
 const HOME = "/sales/chat";
-const ICON = "/assets/sales_one/pwa/icon-192.png?v=2";
-const BADGE = "/assets/sales_one/pwa/badge-96.png";
+const ICON = "/assets/sales_one/pwa/icon-192.png?v=3";
+const BADGE = "/assets/sales_one/pwa/badge-96.png?v=2";
 // kept by the page (notifications.js) so "Mark as read" can call the server
 const STATE_CACHE = "salesone-state";
 // iOS ends a subscription whose notifications don't show, so there every one shows
