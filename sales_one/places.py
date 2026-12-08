@@ -1,9 +1,10 @@
 """Where a new lead is, and who it goes to.
 
 - Place: the lead form asks for the state and the city as the visitor app's gate does. The city list
-  comes from CRM Territory (pranera_visitor's ``city_options``), and the territory is the one named
-  like the city, else like the state (``visitor_territory``, spelling tolerant). Without the visitor
-  app the territory is the CRM Territory named exactly like the city.
+  comes from CRM Territory (pranera_visitor's ``city_options``). The place's territory is the one named
+  like the city, else like the state (``visitor_territory``, spelling tolerant); without the visitor
+  app, the CRM Territory named exactly like the city. The lead gets that territory's region: the one
+  right under the tree's root, such as KONGU, ROTN or ROI, as Pranera's other leads have.
 - Owner: a Sales Person who makes a lead gets it, with their own Sales Person. Anyone else (an
   office user, a manager who isn't a Sales Person) gives it by the territory: the Territory Manager
   of the lead's territory, else of the nearest territory above it that has one. With no manager up
@@ -110,11 +111,29 @@ def _closest(text: str | None, names: list[str]) -> str | None:
 
 
 def territory(state: str | None, city: str | None) -> str | None:
-	if _has_visitor_app():
-		from pranera_visitor.crm import visitor_territory
+	"""The region of the place's territory: Tiruppur → KONGU, Ernakulam → Kerala → ROI."""
+	return region_of(_place_territory(state, city))
 
-		return visitor_territory(state or "", city or "")
-	return frappe.db.get_value(TERRITORY, {"name": city}) if city else None
+
+def region_of(name: str | None) -> str | None:
+	"""The territory right under the tree's root that holds ``name``; ``name`` itself when it is the
+	root, or a region already."""
+	if not name:
+		return None
+	bounds = frappe.db.get_value(TERRITORY, name, ["lft", "rgt"])
+	if not bounds:
+		return None
+	lft, rgt = bounds
+	table = frappe.qb.DocType(TERRITORY)
+	found = (
+		frappe.qb.from_(table)
+		.select(table.name)
+		.where((table.lft <= lft) & (table.rgt >= rgt))
+		.where(table.parent_crm_territory.isnotnull() & (table.parent_crm_territory != ""))
+		.orderby(table.lft)
+		.limit(1)
+	).run()
+	return found[0][0] if found else name
 
 
 def place_new_lead(lead, state: str | None, city: str | None):
@@ -157,6 +176,14 @@ def territory_manager(name: str | None) -> str | None:
 		.limit(1)
 	).run()
 	return found[0][0] if found else None
+
+
+def _place_territory(state: str | None, city: str | None) -> str | None:
+	if _has_visitor_app():
+		from pranera_visitor.crm import visitor_territory
+
+		return visitor_territory(state or "", city or "")
+	return frappe.db.get_value(TERRITORY, {"name": city}) if city else None
 
 
 def _has_visitor_app() -> bool:
