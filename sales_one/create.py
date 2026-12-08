@@ -24,6 +24,7 @@ from sales_one.capture import (
 	item_names,
 	match,
 	mobile_pattern,
+	set_temperature,
 	shown,
 )
 from sales_one.customer_setup import customer_of_deal
@@ -290,9 +291,9 @@ def lead(values: dict) -> dict:
 			"mobile_no": data.mobile_no,
 			"email": data.email,
 			"source": _source(data.source),
-			"lead_temperature": data.lead_temperature,
 		}
 	)
+	set_temperature(doc, data.lead_temperature)
 	places.place_new_lead(doc, data.state, data.city)
 	lead_gstin.set_on(doc, data.gstin)
 	add_products(doc, items, names)
