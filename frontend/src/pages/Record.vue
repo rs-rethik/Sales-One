@@ -12,58 +12,57 @@
 		</div>
 
 		<template v-else-if="record">
-			<header class="flex items-start gap-3">
-				<InitialsAvatar :name="record.title" />
-				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
-					<h1
-						class="text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
-					>
-						{{ record.title }}
-					</h1>
-					<p class="truncate text-base text-ink-gray-6">{{ headline }}</p>
-					<!-- the status and the people, each opening its own sheet -->
-					<div class="flex flex-wrap items-center gap-2 pt-2">
-						<component
-							:is="record.can_edit ? 'button' : 'span'"
-							:type="record.can_edit ? 'button' : undefined"
-							class="chip"
-							:class="[stageTone, record.can_edit && 'chip-action']"
-							:aria-label="
-								record.can_edit
-									? `Status: ${record.status}. Change status`
-									: `Status: ${record.status}`
-							"
-							@click="record.can_edit && (moving = true)"
+			<header class="-mb-1 flex flex-col gap-2">
+				<div class="flex items-center gap-2.5">
+					<InitialsAvatar :name="record.title" />
+					<div class="flex min-w-0 flex-1 flex-col">
+						<h1
+							class="truncate text-title font-semibold leading-tight tracking-tight text-ink-gray-9"
 						>
-							<span class="size-2 shrink-0 rounded-full" :class="stageDot" />
-							{{ record.status }}
-							<LucideChevronDown v-if="record.can_edit" class="size-4 opacity-70" />
-						</component>
-						<component
-							:is="record.can_reassign ? 'button' : 'span'"
-							:type="record.can_reassign ? 'button' : undefined"
-							class="chip bg-surface-gray-2 text-ink-gray-8"
-							:class="record.can_reassign && 'chip-action'"
-							:aria-label="
-								record.can_reassign
-									? `${peopleLabel}. Change who works on it`
-									: peopleLabel
-							"
-							@click="record.can_reassign && (assigning = true)"
-						>
-							<InitialsAvatar
-								v-if="record.people.length"
-								:name="(owner || record.people[0]).full_name"
-								size="xs"
-							/>
-							<LucideUserRound v-else class="size-4" />
-							{{ peopleText }}
-							<LucideChevronDown
-								v-if="record.can_reassign"
-								class="size-4 opacity-70"
-							/>
-						</component>
+							{{ record.title }}
+						</h1>
+						<p class="truncate text-sm text-ink-gray-6">{{ headline }}</p>
 					</div>
+				</div>
+				<!-- the status and the people, each opening its own sheet, on one line under the name -->
+				<div class="flex flex-wrap items-center gap-2">
+					<component
+						:is="record.can_edit ? 'button' : 'span'"
+						:type="record.can_edit ? 'button' : undefined"
+						class="chip"
+						:class="[stageTone, record.can_edit && 'chip-action']"
+						:aria-label="
+							record.can_edit
+								? `Status: ${record.status}. Change status`
+								: `Status: ${record.status}`
+						"
+						@click="record.can_edit && (moving = true)"
+					>
+						<span class="size-2 shrink-0 rounded-full" :class="stageDot" />
+						{{ record.status }}
+						<LucideChevronDown v-if="record.can_edit" class="size-4 opacity-70" />
+					</component>
+					<component
+						:is="record.can_reassign ? 'button' : 'span'"
+						:type="record.can_reassign ? 'button' : undefined"
+						class="chip bg-surface-gray-2 text-ink-gray-8"
+						:class="record.can_reassign && 'chip-action'"
+						:aria-label="
+							record.can_reassign
+								? `${peopleLabel}. Change who works on it`
+								: peopleLabel
+						"
+						@click="record.can_reassign && (assigning = true)"
+					>
+						<InitialsAvatar
+							v-if="record.people.length"
+							:name="(owner || record.people[0]).full_name"
+							size="xs"
+						/>
+						<LucideUserRound v-else class="size-4" />
+						{{ peopleText }}
+						<LucideChevronDown v-if="record.can_reassign" class="size-4 opacity-70" />
+					</component>
 				</div>
 			</header>
 
@@ -640,15 +639,15 @@ load();
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.25rem;
+	gap: 0.125rem;
 	border-radius: var(--radius-field);
 	border: 1px solid var(--outline-gray-1);
 	box-shadow: var(--shadow-card);
 	transition: background-color var(--duration-fast) var(--ease-standard),
 		transform var(--duration-fast) var(--ease-standard);
 	background: var(--surface-base);
-	padding: 0.625rem 0.25rem;
-	font-size: 0.875rem;
+	padding: 0.4375rem 0.25rem;
+	font-size: 0.8125rem;
 	font-weight: 500;
 	color: var(--ink-gray-8);
 }
