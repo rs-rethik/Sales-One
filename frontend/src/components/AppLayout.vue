@@ -10,7 +10,7 @@
 			<BottomBar v-if="!route.meta.form" class="md:hidden" />
 		</div>
 		<NewSheet />
-		<NavDrawer />
+		<NavDrawer v-if="MENU_DRAWER" />
 		<SearchDialog />
 		<ConnectTransition />
 	</div>
@@ -26,6 +26,7 @@ import NavDrawer from "@/components/NavDrawer.vue";
 import NewSheet from "@/components/NewSheet.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
 import SideBar from "@/components/SideBar.vue";
+import { MENU_DRAWER } from "@/nav";
 import { refreshCounts, ui } from "@/ui";
 
 const route = useRoute();

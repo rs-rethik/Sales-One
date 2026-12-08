@@ -4,11 +4,10 @@
 		class="safe-bottom relative shrink-0 border-t border-wa-divider bg-wa-panel"
 		aria-label="Sales One"
 	>
-		<!-- WhatsApp's floating buttons over the page: ＋ (new lead, deal, quote...) and, on the
-		     inbox, a smaller search above it -->
+		<!-- WhatsApp's floating buttons over the page: ＋ (new lead, deal, quote...) and a smaller
+		     search above it, on every page (the top bar has no search on a phone) -->
 		<div class="absolute bottom-full right-4 z-10 mb-4 flex flex-col items-center gap-3">
 			<button
-				v-if="is('Chat', 'Mail')"
 				type="button"
 				class="fab grid size-11 place-items-center rounded-xl bg-wa-panel text-wa-text"
 				aria-label="Search"

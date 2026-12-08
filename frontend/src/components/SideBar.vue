@@ -5,7 +5,7 @@
 	>
 		<div class="flex h-14 items-center justify-center gap-2.5 px-4 lg:justify-start">
 			<BrandLogo class="size-7" />
-			<span class="hidden text-base font-semibold text-ink-gray-9 lg:inline">Sales One</span>
+			<BrandName class="max-lg:hidden" />
 		</div>
 		<div class="px-2 pb-2 lg:px-3">
 			<button
@@ -62,6 +62,7 @@
 
 <script setup>
 import BrandLogo from "@/components/BrandLogo.vue";
+import BrandName from "@/components/BrandName.vue";
 import SideLink from "@/components/SideLink.vue";
 import { useNavLinks } from "@/nav";
 import { openNew, ui } from "@/ui";

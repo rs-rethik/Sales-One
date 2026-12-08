@@ -517,14 +517,14 @@ body {
 	}
 }
 
-/* On a phone the floating ＋ sits over the end of a page (BottomBar.vue): every scrolling page gets
-   room after its last row, so that row can be pulled clear of the button. */
+/* On a phone the floating search and ＋ sit over the end of a page (BottomBar.vue): every scrolling
+   page gets room after its last row, so that row can be pulled clear of the buttons. */
 @media (max-width: 767px) {
 	.has-fab main.overflow-y-auto::after,
 	.has-fab .fab-room::after {
 		content: "";
 		display: block;
-		height: 5.5rem;
+		height: 8.5rem;
 	}
 }
 

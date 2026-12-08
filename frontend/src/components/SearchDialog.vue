@@ -10,46 +10,58 @@
 				role="dialog"
 				aria-modal="true"
 				aria-label="Search"
-				class="flex h-full w-full flex-col bg-surface-base sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:shadow-overlay"
+				class="flex h-full w-full flex-col-reverse bg-surface-base sm:h-auto sm:flex-col sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:shadow-overlay"
 			>
-				<div class="safe-top flex items-center gap-2 border-b border-outline-gray-1 px-4">
-					<LucideSearch class="size-5 shrink-0 text-ink-gray-5" />
-					<input
-						ref="input"
-						v-model="text"
-						type="search"
-						class="search-input h-14 min-w-0 flex-1 border-0 bg-transparent px-1 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:outline-none focus:ring-0"
-						:aria-label="label"
-						:placeholder="
-							listening ? 'Listening… say a name, number or item' : placeholder
-						"
-						autocomplete="off"
-						enterkeyhint="search"
-					/>
-					<!-- search by voice: tap, speak, and the words fill the box -->
-					<button
-						v-if="canListen"
-						type="button"
-						class="tap relative grid size-10 shrink-0 place-items-center rounded-full"
-						:class="
-							listening
-								? 'bg-surface-red-2 text-ink-red-6'
-								: 'text-ink-gray-6 hover:bg-surface-gray-2'
-						"
-						:aria-label="listening ? 'Stop listening' : 'Search by voice'"
-						:aria-pressed="listening"
-						@click="toggleVoice"
-					>
-						<span
-							v-if="listening"
-							class="voice-ring absolute inset-0 rounded-full"
-							aria-hidden="true"
+				<!-- the search box: at the bottom on a phone, in reach of the thumb (as the catalogue's); at the
+				     top of the dialog on a laptop -->
+				<div
+					class="search-bar flex items-center gap-2 border-outline-gray-1 bg-surface-base px-4 py-3"
+				>
+					<div class="relative min-w-0 flex-1">
+						<LucideSearch
+							class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-gray-5"
 						/>
-						<LucideMic class="relative size-5" />
-					</button>
+						<input
+							ref="input"
+							v-model="text"
+							type="search"
+							class="search-input field"
+							:style="{
+								paddingLeft: '2.25rem',
+								paddingRight: canListen ? '2.75rem' : undefined,
+							}"
+							:aria-label="label"
+							:placeholder="
+								listening ? 'Listening… say a name, number or item' : placeholder
+							"
+							autocomplete="off"
+							enterkeyhint="search"
+						/>
+						<!-- search by voice: tap, speak, and the words fill the box -->
+						<button
+							v-if="canListen"
+							type="button"
+							class="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full"
+							:class="
+								listening
+									? 'bg-surface-red-2 text-ink-red-6'
+									: 'text-ink-gray-6 hover:bg-surface-gray-2'
+							"
+							:aria-label="listening ? 'Stop listening' : 'Search by voice'"
+							:aria-pressed="listening"
+							@click="toggleVoice"
+						>
+							<span
+								v-if="listening"
+								class="voice-ring absolute inset-0 rounded-full"
+								aria-hidden="true"
+							/>
+							<LucideMic class="relative size-5" />
+						</button>
+					</div>
 					<button
 						type="button"
-						class="tap rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						class="tap shrink-0 rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
 						@click="close"
 					>
 						Close
@@ -289,6 +301,9 @@ const PLACES = [
 	{ name: "Customers", label: "Customers", hint: "Sales, dues, orders" },
 	{ name: "Quotes", label: "Quotes and orders", hint: "What you sent and booked" },
 	{ name: "Stock", label: "Catalogue and stock", hint: "Every item, every warehouse" },
+	{ name: "Visits", label: "Visits", hint: "Where you checked in" },
+	{ name: "Team", label: "Team", hint: "People, targets, approvals" },
+	{ name: "Me", label: "Me", hint: "Your day, profile and settings" },
 	{ name: "NewLead", label: "New lead", hint: "Someone to follow up" },
 ];
 function go(name) {
@@ -308,6 +323,18 @@ function close() {
 </script>
 
 <style scoped>
+/* a phone: the box at the bottom, clear of the home bar; a laptop: at the top */
+.search-bar {
+	border-top-width: 1px;
+	padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+	.search-bar {
+		border-top-width: 0;
+		border-bottom-width: 1px;
+		padding-bottom: 0.75rem;
+	}
+}
 .search-input::-webkit-search-cancel-button {
 	display: none;
 }
