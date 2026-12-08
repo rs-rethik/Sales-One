@@ -80,10 +80,7 @@ def get(doctype: str, name: str) -> dict:
 			"next_task": tasks[0] if tasks else None,
 			"timeline": timeline(doctype, name),
 			"files": _files(doctype, name),
-			"products": [
-				{"product_name": row.product_name, "qty": row.qty, "amount": row.net_amount or row.amount}
-				for row in doc.products
-			],
+			"products": _products(doc),
 			"products_total": doc.net_total or doc.total,
 			"customer": customer,
 			# a customer the wizard made stays disabled until the office checks and enables it
@@ -191,6 +188,53 @@ def _item(kind: str, title: str, text, row) -> dict:
 
 def _stage_names(doctype: str) -> list[dict]:
 	return frappe.get_all(f"{doctype} Status", fields=["name", "type"], order_by="position asc, creation asc")
+
+
+def _products(doc) -> list[dict]:
+	"""The record's products with their ERPNext item: its code, its commercial name (Pranera's own Item
+	field, where the site has it) and its unit, then the quantity, rate and amount saved on the record."""
+	links = {row.product_code for row in doc.products if row.product_code}
+	codes = (
+		dict(
+			frappe.get_all(
+				"CRM Product",
+				filters={"name": ["in", list(links)]},
+				fields=["name", "product_code"],
+				as_list=True,
+			)
+		)
+		if links
+		else {}
+	)
+	fields = ["name", "stock_uom"]
+	if frappe.get_meta("Item").has_field("commercial_name"):
+		fields.append("commercial_name")
+	items = (
+		{
+			row.name: row
+			for row in frappe.get_all(
+				"Item", filters={"name": ["in", list(set(codes.values()))]}, fields=fields
+			)
+		}
+		if codes
+		else {}
+	)
+	rows = []
+	for row in doc.products:
+		code = codes.get(row.product_code)
+		item = items.get(code) or frappe._dict()
+		rows.append(
+			{
+				"item_code": code,
+				"commercial_name": item.get("commercial_name"),
+				"product_name": row.product_name,
+				"uom": item.get("stock_uom"),
+				"qty": row.qty,
+				"rate": row.rate,
+				"amount": row.net_amount or row.amount,
+			}
+		)
+	return rows
 
 
 def _files(doctype: str, name: str) -> list[dict]:
