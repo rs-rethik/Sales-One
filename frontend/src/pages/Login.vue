@@ -89,6 +89,7 @@ import { ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
 import { takeNext } from "@/router";
+import { forgetStart } from "@/utils/back";
 
 const user = ref("");
 const password = ref("");
@@ -107,11 +108,13 @@ async function signIn() {
 		const response = await post("login", { usr: user.value.trim(), pwd: password.value });
 		// Two-factor login and forced password resets have their own screens in Frappe.
 		if (response?.verification || response?.message === "Password Reset") {
-			window.location.href = "/login?redirect-to=/sales/chat";
+			window.location.replace("/login?redirect-to=/sales/chat");
 			return;
 		}
-		// A full load gets the signed-in boot data and a fresh CSRF token.
-		window.location.href = takeNext();
+		// A full load gets the signed-in boot data and a fresh CSRF token. It replaces the login
+		// page, so the phone's Back leaves the app instead of returning to it.
+		forgetStart();
+		window.location.replace(takeNext());
 	} catch (e) {
 		const wrong = "Wrong email, username or password. Check them and try again.";
 		error.value = /invalid login/i.test(errorText(e, "")) ? wrong : errorText(e, wrong);

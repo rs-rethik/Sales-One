@@ -157,6 +157,7 @@
 import dayjs from "dayjs";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import ChatEmojiPanel from "@/components/ChatEmojiPanel.vue";
+import { useBackClose } from "@/utils/back";
 
 const props = defineProps({
 	message: { type: Object, required: true },
@@ -178,6 +179,9 @@ const barStyle = ref({ visibility: "hidden" });
 const menuStyle = ref({ visibility: "hidden" });
 const emojiOpen = ref(false);
 const step = ref("");
+// the phone's Back closes the menu (or the full emoji list first), as in WhatsApp
+useBackClose(ref(true), () => emit("close"));
+useBackClose(emojiOpen, () => (emojiOpen.value = false));
 
 const mine = computed(() => props.message.direction === "Outgoing");
 // our reaction is kept under the chat's own number

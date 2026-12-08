@@ -6,13 +6,14 @@
 		<header
 			class="safe-top box-content flex h-16 shrink-0 items-center gap-2 border-b border-wa-divider bg-wa-panel px-2 lg:px-4"
 		>
-			<router-link
-				:to="{ name: 'Chat' }"
+			<a
+				:href="router.resolve({ name: 'Chat' }).href"
+				@click.prevent="goBack(router, { name: 'Chat' })"
 				class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip lg:hidden"
 				aria-label="Back to the inbox"
 			>
 				<LucideArrowLeft class="size-5" />
-			</router-link>
+			</a>
 			<!-- like WhatsApp: tap the contact to see its details -->
 			<router-link
 				:to="{ name: 'ChatInfo', params: { name } }"
@@ -160,6 +161,7 @@ import ChatForwardSheet from "@/components/ChatForwardSheet.vue";
 import ChatMessageMenu from "@/components/ChatMessageMenu.vue";
 import { chats, loadThread, refreshChat, seen, threads } from "@/chats";
 import { errorText, get, post } from "@/utils/api";
+import { goBack } from "@/utils/back";
 import { callHref, contactNumber, dayLabel, phoneText } from "@/utils/chat";
 import { openConnect } from "@/utils/connect";
 import { initials } from "@/utils/format";

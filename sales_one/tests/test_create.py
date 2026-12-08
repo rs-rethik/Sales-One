@@ -1,9 +1,12 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
 from sales_one import documents
 from sales_one.api import create as create_api
+from sales_one.capture import CUSTOM_TEMPERATURE, set_temperature
 from sales_one.tests.test_layout import make_customer
 from sales_one.tests.test_today import make_deal
 from sales_one.tests.utils import make_user
@@ -171,6 +174,14 @@ class TestCreate(FrappeTestCase):
 			{"first_name": "Temp Test", "mobile_no": "98765 40103", "lead_temperature": "Cold"}
 		)
 		self.assertEqual(frappe.db.get_value("CRM Lead", blank["name"], "job_title"), "N/A")
+
+	def test_temperature_also_fills_the_sites_own_lead_temperature(self):
+		# Pranera's sites have a mandatory Custom Field for it; adding one here would commit (DDL)
+		lead = frappe.new_doc("CRM Lead")
+		has_field = lead.meta.has_field
+		with patch.object(lead.meta, "has_field", lambda name: name == CUSTOM_TEMPERATURE or has_field(name)):
+			set_temperature(lead, "Hot")
+		self.assertEqual((lead.lead_temperature, lead.get(CUSTOM_TEMPERATURE)), ("Hot", "Hot"))
 
 	def test_lead_needs_a_mobile_and_a_name(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "10-digit mobile"):

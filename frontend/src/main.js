@@ -1,6 +1,8 @@
 import "@fontsource-variable/plus-jakarta-sans";
 import "./index.css";
 import "./theme.css";
+// before the router: the phone's Back closes sheets before the router sees it (utils/back.js)
+import "./utils/back";
 
 import { createApp } from "vue";
 import { FrappeUI, setConfig, frappeRequest } from "frappe-ui";

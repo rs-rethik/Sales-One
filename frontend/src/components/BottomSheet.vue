@@ -47,6 +47,7 @@
 
 <script setup>
 import { nextTick, ref, watch } from "vue";
+import { useBackClose } from "@/utils/back";
 
 const open = defineModel({ type: Boolean, default: false });
 defineProps({
@@ -54,6 +55,8 @@ defineProps({
 	subtitle: { type: String, default: "" },
 });
 const panel = ref(null);
+// the phone's Back closes the sheet, as in WhatsApp
+useBackClose(open, () => (open.value = false));
 watch(open, async (value) => {
 	if (!value) return;
 	await nextTick();

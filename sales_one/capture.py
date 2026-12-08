@@ -19,6 +19,9 @@ from sales_one.phone import check_mobile
 
 PLACE_TYPES = ("Walk-in", "Field Visit", "Event", "Meeting")
 TEMPERATURES = ("Hot", "Warm", "Cold")
+# Pranera's own mandatory Lead Temperature, a Custom Field from before CRM had one; the older
+# leads and the visitor app use it, so a new lead gets the value in both
+CUSTOM_TEMPERATURE = "custom_lead_temperature"
 NEXT_ACTIONS = ("Call", "Mail", "Visit")
 WANTS = ("Price", "Swatch", "Bulk Enquiry", "Confirmed Order")
 OPEN_TYPES = ("Open", "Ongoing", "On Hold")
@@ -242,6 +245,13 @@ def _check_choice(value, choices, what: str):
 		frappe.throw(_("Choose {0}.").format(what))
 
 
+def set_temperature(lead, temperature: str):
+	"""Hot, Warm or Cold on the lead: CRM's field, and Pranera's own where the site has it."""
+	lead.lead_temperature = temperature
+	if lead.meta.has_field(CUSTOM_TEMPERATURE):
+		lead.set(CUSTOM_TEMPERATURE, temperature)
+
+
 def clean_mobile(value: str | None) -> str:
 	"""A valid mobile number for its country code (phone.py), as typed."""
 	return check_mobile(value)
@@ -360,11 +370,11 @@ def _new_lead(data):
 			"mobile_no": data.mobile_no,
 			"email": data.email,
 			"job_title": data.designation or NO_JOB_TITLE,
-			# the Hot, Warm or Cold asked on Capture, on the lead too
-			"lead_temperature": data.temperature,
 			"source": _source(data.place_type),
 		}
 	)
+	# the Hot, Warm or Cold asked on Capture, on the lead too
+	set_temperature(lead, data.temperature)
 	lead_places.place_new_lead(lead, data.state, data.city)
 	if lead.meta.has_field("custom_temp_organization"):
 		lead.custom_temp_organization = data.company_name  # the visitor app's temporary organisation
