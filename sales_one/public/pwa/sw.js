@@ -15,13 +15,13 @@ const OFFLINE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline · Sales One</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;
-background:#f2f5f9;color:#1b2333;text-align:center;padding:24px;box-sizing:border-box}
-@media (prefers-color-scheme:dark){body{background:#121722;color:#e6eaf2}p{color:#9aa3b5}}
+background:#f0f2f5;color:#111b21;text-align:center;padding:24px;box-sizing:border-box}
+@media (prefers-color-scheme:dark){body{background:#0b141a;color:#e9edef}p{color:#8696a0}}
 img{width:72px;height:72px;border-radius:18px}h1{font-size:22px;margin:16px 0 6px}
-p{color:#555e6d;margin:0 0 20px;max-width:320px}
-button{border:0;border-radius:12px;background:#006fe6;color:#fff;font-size:15px;padding:10px 22px}
+p{color:#54656f;margin:0 0 20px;max-width:320px}
+button{border:0;border-radius:12px;background:#008069;color:#fff;font-size:15px;padding:10px 22px}
 </style></head><body><main>
-<img src="/assets/sales_one/pwa/icon-192.png" alt="">
+<img src="/assets/sales_one/pwa/icon-192.png?v=2" alt="">
 <h1>You're offline</h1><p>Sales One needs the internet to show your day. It will be back as soon as you're online.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`;
 
@@ -35,7 +35,7 @@ self.addEventListener("install", (event) => {
 						headers: { "Content-Type": "text/html; charset=utf-8" },
 					})
 				),
-				cache.add("/assets/sales_one/pwa/icon-192.png").catch(() => {}),
+				cache.add("/assets/sales_one/pwa/icon-192.png?v=2").catch(() => {}),
 			])
 		)
 	);
@@ -81,7 +81,7 @@ self.addEventListener("fetch", (event) => {
 // the app's first page, inside the installed app's area (the server redirects /sales/ to /sales);
 // a user without chats or email goes on from it to Today (router.js)
 const HOME = "/sales/chat";
-const ICON = "/assets/sales_one/pwa/icon-192.png";
+const ICON = "/assets/sales_one/pwa/icon-192.png?v=2";
 const BADGE = "/assets/sales_one/pwa/badge-96.png";
 // kept by the page (notifications.js) so "Mark as read" can call the server
 const STATE_CACHE = "salesone-state";

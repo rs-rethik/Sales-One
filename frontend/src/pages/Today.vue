@@ -8,7 +8,7 @@
 							{{ now.format("dddd, D MMMM") }}
 						</p>
 						<h1
-							class="text-[1.875rem] font-bold leading-9 tracking-tight text-ink-gray-9 [text-wrap:balance]"
+							class="text-[1.75rem] font-bold leading-9 tracking-tight text-title [text-wrap:balance]"
 						>
 							Today
 						</h1>
@@ -43,7 +43,7 @@
 				</div>
 			</HeroBand>
 
-			<div class="page-frame relative -mt-10 flex flex-col gap-4 pb-10">
+			<div class="page-frame flex flex-col gap-4 pb-10 pt-4">
 				<!-- signed in, but not a Sales One user -->
 				<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
 					<span

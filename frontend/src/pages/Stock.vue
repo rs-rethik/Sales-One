@@ -5,10 +5,10 @@
 				<PageHeader
 					title="Catalogue and stock"
 					subtitle="Find an item to see how much is in each warehouse."
-					on-blue
+					hero
 				/>
 			</HeroBand>
-			<div class="page-frame relative -mt-10">
+			<div class="page-frame pt-4">
 				<div class="page-col page-col-md flex flex-col gap-4 pb-10">
 					<label class="relative flex items-center">
 						<span class="sr-only">Item code or name</span>

@@ -1,9 +1,8 @@
 <template>
-	<!-- blue on the sales pages; white on the Chat screens, which look like WhatsApp -->
+	<!-- white, as WhatsApp's top bar -->
 	<header
-		class="safe-top box-content flex h-14 shrink-0 items-center gap-2.5 px-4"
-		:class="route.meta.inbox ? 'bg-wa-panel' : 'on-blue bg-chrome'"
-		:style="{ '--header-bg': route.meta.inbox ? 'var(--wa-panel)' : 'var(--chrome)' }"
+		class="safe-top box-content flex h-14 shrink-0 items-center gap-2.5 bg-surface-base px-4"
+		style="--header-bg: var(--surface-base)"
 	>
 		<!-- phones: the brand is the menu button, a pill that opens the menu drawer; on a narrow phone
 		     the logo alone. Tablets and laptops have the sidebar, which shows the brand. -->

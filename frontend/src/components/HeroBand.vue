@@ -1,7 +1,7 @@
 <template>
-	<section class="on-blue hero-band">
+	<section class="hero-band">
 		<div class="page-frame">
-			<div class="page-col flex flex-col gap-5 pb-16 pt-3" :class="column">
+			<div class="page-col flex flex-col gap-5 pb-5 pt-3" :class="column">
 				<slot />
 			</div>
 		</div>
@@ -9,7 +9,7 @@
 </template>
 
 <script setup>
-// The blue band at the top of a main page: its title and its figures, in white. The page's first card
-// rises over the band's foot (the content below it starts with -mt-10).
+// The head of a main page: its title and its figures, on white under the white top bar, as WhatsApp's
+// own tabs. The page's cards follow on the canvas below.
 defineProps({ column: { type: String, default: "" } });
 </script>

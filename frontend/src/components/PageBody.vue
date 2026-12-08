@@ -8,14 +8,14 @@
 				:overline="overline"
 				:create="create"
 				:back="back"
-				:on-blue="true"
+				hero
 				@back="goBack"
 			>
 				<template v-if="$slots.actions" #actions><slot name="actions" /></template>
 			</PageHeader>
 			<slot name="hero" />
 		</HeroBand>
-		<div class="page-frame" :class="hero && 'relative -mt-10'">
+		<div class="page-frame" :class="hero && 'pt-4'">
 			<div
 				ref="content"
 				class="page-col flex flex-col gap-4 pb-10"
@@ -28,7 +28,6 @@
 					:overline="overline"
 					:create="create"
 					:back="back"
-					:on-blue="false"
 					@back="goBack"
 				>
 					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
@@ -59,7 +58,7 @@ const props = defineProps({
 	back: { type: String, default: "" },
 	backTo: { type: Object, default: null },
 	width: { type: String, default: "md" },
-	// a main page: its title (and its #hero slot, e.g. figures) on the blue band
+	// a main page: its title (and its #hero slot, e.g. figures) at the head of the page (HeroBand)
 	hero: { type: Boolean, default: false },
 });
 const widths = { sm: "page-col-sm", md: "page-col-md", lg: "" };
