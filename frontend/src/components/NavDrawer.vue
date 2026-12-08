@@ -3,7 +3,7 @@
 		<Transition name="drawer">
 			<div
 				v-if="ui.menuOpen"
-				class="fixed inset-0 z-50 bg-[oklch(15%_0.03_262/0.5)] md:hidden"
+				class="fixed inset-0 z-50 bg-[rgb(11_20_26/0.5)] md:hidden"
 				@click.self="close"
 				@keydown.esc="close"
 			>
@@ -13,7 +13,7 @@
 					aria-modal="true"
 					aria-label="Menu"
 					tabindex="-1"
-					class="drawer-panel side-panel on-blue safe-top safe-bottom flex h-full w-[84%] max-w-[320px] flex-col rounded-r-card shadow-overlay outline-none"
+					class="drawer-panel side-panel safe-top safe-bottom flex h-full w-[84%] max-w-[320px] flex-col rounded-r-card shadow-overlay outline-none"
 				>
 					<header class="flex h-16 shrink-0 items-center gap-2.5 px-4">
 						<BrandLogo class="size-8" />

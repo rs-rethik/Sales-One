@@ -38,7 +38,7 @@
 </template>
 
 <script setup>
-// The figures on a page's blue band (HeroBand): white on translucent tiles. A tile that needs
+// The figures at the head of a main page (HeroBand): grey tiles, as WhatsApp's own chips. A tile that needs
 // attention (alert) shows in rose with a dot; an empty one (0) dims.
 defineProps({
 	tiles: { type: Array, required: true },

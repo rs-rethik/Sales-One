@@ -41,13 +41,14 @@ import { startNotifications, stopNotifications } from "@/notifications";
 const { currentTheme } = useTheme();
 
 const route = useRoute();
-// The phone's status bar takes the header's colour, in light and in dark: white on the Chat screens.
+// The phone's status bar takes the top bar's colour (white, or WhatsApp's dark grey in dark mode).
 watch(
-	[currentTheme, () => route.meta.inbox],
+	currentTheme,
 	async () => {
 		await nextTick();
-		const token = route.meta.inbox ? "--wa-panel" : "--chrome";
-		const surface = getComputedStyle(document.documentElement).getPropertyValue(token);
+		const surface = getComputedStyle(document.documentElement).getPropertyValue(
+			"--surface-base"
+		);
 		document
 			.querySelector('meta[name="theme-color"]')
 			?.setAttribute("content", surface.trim());

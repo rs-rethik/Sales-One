@@ -3,7 +3,7 @@
 		<Transition name="sheet">
 			<div
 				v-if="open"
-				class="fixed inset-0 z-50 flex items-end justify-center bg-[oklch(20%_0.03_258/0.45)] lg:items-center"
+				class="fixed inset-0 z-50 flex items-end justify-center bg-[rgb(11_20_26/0.45)] lg:items-center"
 				@click.self="open = false"
 				@keydown.esc="open = false"
 			>

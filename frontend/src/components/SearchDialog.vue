@@ -2,7 +2,7 @@
 	<Teleport to="body">
 		<div
 			v-if="ui.searchOpen"
-			class="fixed inset-0 z-50 flex justify-center bg-[oklch(20%_0.03_258/0.45)] sm:items-start sm:pt-[12vh]"
+			class="fixed inset-0 z-50 flex justify-center bg-[rgb(11_20_26/0.45)] sm:items-start sm:pt-[12vh]"
 			@click.self="close"
 			@keydown.esc="close"
 		>

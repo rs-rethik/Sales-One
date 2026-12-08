@@ -13,7 +13,7 @@ export default {
 	theme: {
 		extend: {
 			colors: {
-				// the blue: solid actions, selected chips and tabs, the navy hero card
+				// WhatsApp's greens: solid actions, selected chips and tabs, the dark green card
 				brand: {
 					DEFAULT: "var(--brand)",
 					soft: "var(--brand-soft)",
@@ -26,7 +26,8 @@ export default {
 				warning: { DEFAULT: "var(--warning)", soft: "var(--warning-soft)" },
 				danger: { DEFAULT: "var(--danger)", soft: "var(--danger-soft)" },
 				canvas: "var(--app-canvas)",
-				chrome: "var(--chrome)",
+				// a page's title, green as the Chat tab's "Inbox"
+				title: "var(--title)",
 				// the Gmail look of the email screens (theme.css)
 				gm: {
 					blue: "var(--gm-blue)",

@@ -16,8 +16,8 @@
 				{{ overline }}
 			</p>
 			<h1
-				class="font-bold leading-tight tracking-tight text-ink-gray-9 [text-wrap:balance]"
-				:class="onBlue ? 'text-[1.875rem]' : 'text-display'"
+				class="font-bold leading-tight tracking-tight [text-wrap:balance]"
+				:class="hero ? 'text-[1.75rem] text-title' : 'text-display text-ink-gray-9'"
 			>
 				{{ title }}
 			</h1>
@@ -30,12 +30,7 @@
 				:to="create.to"
 				:aria-label="create.label"
 				:title="create.label"
-				class="grid size-11 shrink-0 place-items-center rounded-pill transition-transform active:scale-95"
-				:class="
-					onBlue
-						? 'bg-[oklch(100%_0_0)] text-[color:var(--chrome)] shadow-raised'
-						: 'bg-brand text-white hover:bg-surface-gray-9'
-				"
+				class="grid size-11 shrink-0 place-items-center rounded-pill bg-brand text-white transition-transform hover:bg-surface-gray-9 active:scale-95"
 			>
 				<LucidePlus class="size-5" />
 			</router-link>
@@ -44,7 +39,7 @@
 </template>
 
 <script setup>
-// A page's title block. On the blue band (onBlue) the title is larger and the ＋ turns white.
+// A page's title block. At the head of a main page (hero) the title is green, as the Chat tab's "Inbox".
 defineProps({
 	title: { type: String, required: true },
 	subtitle: { type: String, default: "" },
@@ -52,7 +47,7 @@ defineProps({
 	// the page's own ＋: { to, label }, e.g. a new lead on Pipeline
 	create: { type: Object, default: null },
 	back: { type: String, default: "" },
-	onBlue: { type: Boolean, default: false },
+	hero: { type: Boolean, default: false },
 });
 const emit = defineEmits(["back"]);
 </script>

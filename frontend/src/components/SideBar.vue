@@ -1,5 +1,8 @@
 <template>
-	<aside class="side-panel on-blue w-16 shrink-0 flex-col lg:w-60" aria-label="Sales One">
+	<aside
+		class="side-panel w-16 shrink-0 border-r border-outline-gray-1 flex-col lg:w-60"
+		aria-label="Sales One"
+	>
 		<div class="flex h-14 items-center justify-center gap-2.5 px-4 lg:justify-start">
 			<BrandLogo class="size-7" />
 			<span class="hidden text-base font-semibold text-ink-gray-9 lg:inline">Sales One</span>

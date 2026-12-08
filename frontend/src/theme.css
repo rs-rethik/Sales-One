@@ -1,39 +1,38 @@
-/* The app's look: Pranera blue. A deep blue top bar and hero band hold each main page's title and
-   figures, white cards rise over it on a cool canvas, a navy sidebar on laptops, and the Plus Jakarta
-   Sans font. Pranera Connect keeps its own sage and teal look, so the two apps are easy to tell apart. Only frappe-ui's own CSS variables are changed, so every
-   component follows; dark mode is the same tokens under [data-theme="dark"].
+/* The app's look: WhatsApp's. A white top bar with the page's title in green, flat white cards on a
+   light grey canvas, a light sidebar on laptops (as WhatsApp Web), the pale green pill for what is
+   selected, and the phone's own font. Only frappe-ui's own CSS variables are changed, so every
+   component follows; dark mode is WhatsApp's dark greys under [data-theme="dark"].
 
-   frappe-ui's solid buttons use surface-gray-10 (hover gray-9): here those two are the blue. */
+   frappe-ui's solid buttons use surface-gray-10 (hover gray-9) with white text: here those two are
+   WhatsApp's deep green, as its brighter green is too light for white text (3:1). */
 
 :root {
-	--app-canvas: oklch(96.6% 0.012 258);
+	--app-canvas: #f7f8fa;
 
-	--surface-base: oklch(100% 0 0);
-	--surface-gray-1: oklch(98% 0.004 255);
-	--surface-gray-2: oklch(96.2% 0.006 255);
-	--surface-gray-3: oklch(93.8% 0.008 255);
-	--surface-gray-4: oklch(90.6% 0.01 255);
-	--surface-gray-5: oklch(82.6% 0.014 256);
-	--surface-gray-6: oklch(68% 0.02 257);
-	--surface-gray-7: oklch(57.8% 0.024 258);
-	--surface-gray-8: oklch(44% 0.03 259);
-	--surface-gray-9: oklch(51% 0.2 258); /* solid button, hover */
-	--surface-gray-10: oklch(56% 0.2 256); /* solid button: white text on it is 4.7:1 */
-	--surface-elevation-1: oklch(100% 0 0);
-	--surface-elevation-2: oklch(100% 0 0);
-	--surface-elevation-3: oklch(100% 0 0);
+	--surface-base: #ffffff;
+	--surface-gray-1: #f7f8fa;
+	--surface-gray-2: #f0f2f5;
+	--surface-gray-3: #e9edef;
+	--surface-gray-4: #d1d7db;
+	--surface-gray-5: #aebac1;
+	--surface-gray-6: #8696a0;
+	--surface-gray-7: #667781;
+	--surface-gray-8: #3b4a54;
+	--surface-gray-9: #017561; /* solid button, hover */
+	--surface-gray-10: #008069; /* solid button: white text on it is 4.9:1 */
+	--surface-elevation-1: #ffffff;
+	--surface-elevation-2: #ffffff;
+	--surface-elevation-3: #ffffff;
 
-	--ink-gray-1: oklch(94.6% 0.006 255);
-	--ink-gray-2: oklch(90.6% 0.008 255);
-	--ink-gray-3: oklch(82.2% 0.012 256);
-	--ink-gray-4: oklch(67.6% 0.018 257);
-	--ink-gray-5: oklch(
-		53.5% 0.022 258
-	); /* hints and small labels: 4.5:1 on the canvas and on gray-2 */
-	--ink-gray-6: oklch(48% 0.026 259);
-	--ink-gray-7: oklch(39% 0.03 260);
-	--ink-gray-8: oklch(29.5% 0.034 261);
-	--ink-gray-9: oklch(23% 0.038 262);
+	--ink-gray-1: #f0f2f5;
+	--ink-gray-2: #e9edef;
+	--ink-gray-3: #d1d7db;
+	--ink-gray-4: #8696a0;
+	--ink-gray-5: #5f6f79; /* hints and small labels: 4.6:1 on gray-2 (WhatsApp's #667781 is 4.1:1) */
+	--ink-gray-6: #54656f;
+	--ink-gray-7: #3b4a54;
+	--ink-gray-8: #222e35;
+	--ink-gray-9: #111b21;
 
 	/* badge and avatar ink on its own soft tint: frappe-ui's amber, blue, cyan and green were under 4.5:1 */
 	--ink-amber-8: oklch(53% 0.13 62);
@@ -41,28 +40,33 @@
 	--ink-cyan-8: oklch(50% 0.096 224);
 	--ink-green-8: oklch(50% 0.122 156);
 
-	--outline-gray-1: oklch(93.4% 0.006 255);
-	--outline-gray-2: oklch(90% 0.009 255);
-	--outline-gray-3: oklch(82.4% 0.012 256);
-	--outline-gray-4: oklch(67.6% 0.018 257);
-	--outline-gray-5: oklch(57.4% 0.022 258);
-	--outline-gray-6: oklch(48% 0.026 259);
-	--outline-gray-7: oklch(39% 0.03 260);
-	--outline-gray-8: oklch(29.5% 0.034 261);
-	--outline-gray-9: oklch(23% 0.038 262);
-	--outline-elevation-1: oklch(93.4% 0.006 255);
-	--outline-elevation-2: oklch(93.4% 0.006 255);
+	--outline-gray-1: #e9edef;
+	--outline-gray-2: #dfe3e6;
+	--outline-gray-3: #d1d7db;
+	--outline-gray-4: #aebac1;
+	--outline-gray-5: #8696a0;
+	--outline-gray-6: #667781;
+	--outline-gray-7: #3b4a54;
+	--outline-gray-8: #222e35;
+	--outline-gray-9: #111b21;
+	--outline-elevation-1: #e9edef;
+	--outline-elevation-2: #e9edef;
 
-	/* Sales One's own: the blue, its soft tint for selected chips and tabs, and the navy hero card */
-	--brand: oklch(56% 0.2 256);
-	--brand-soft: oklch(95.2% 0.028 250);
-	--brand-ink: oklch(50% 0.19 258);
-	--brand-navy: oklch(31% 0.075 256);
-	--brand-navy-ink: oklch(97% 0.01 250);
-	/* the top bar and hero band (on-blue), and the laptop sidebar */
-	--chrome: oklch(46% 0.19 262);
-	--chrome-deep: oklch(33% 0.14 266);
-	--sidebar: oklch(25% 0.08 265);
+	/* Sales One's own: WhatsApp's deep green for actions, its pale green pill for selected chips, tabs
+	   and links, and a dark green card */
+	--brand: #008069;
+	--brand-soft: #d8fdd2;
+	--brand-ink: #00735e; /* 5.2:1 on the pale green pill */
+	--brand-navy: #103529;
+	--brand-navy-ink: #d8fdd2;
+	/* a page's title, as the Chat tab's "Inbox": WhatsApp's own green, large and bold */
+	--title: #1daa61;
+	/* the Sales One mark (BrandLogo.vue, logo.svg and the app icons) */
+	--logo: #1daa61;
+	/* the laptop sidebar and the phone's menu drawer: white, as WhatsApp Web's chat list panel */
+	--sidebar: var(--surface-base);
+	/* a figure that needs attention (StatTiles) */
+	--hero-alert: var(--ink-red-8);
 
 	/* Meaning, not hue: pages say success / warning / danger and never pick a green or red themselves */
 	--success: var(--ink-green-8);
@@ -85,13 +89,10 @@
 	--tap-min: 2.75rem; /* 44px: the smallest thing a finger is asked to hit */
 	--field-height: 2.5rem; /* 40px: a form field and a page's main button, medium size */
 
-	/* Elevation. Three levels: resting, raised over the page, floating over everything */
-	--shadow-card:
-		0 1px 2px oklch(30% 0.05 260 / 0.05), 0 10px 28px -14px oklch(30% 0.08 260 / 0.18);
-	--shadow-raised:
-		0 1px 2px oklch(25% 0.03 258 / 0.06), 0 6px 16px -6px oklch(25% 0.04 258 / 0.18);
-	--shadow-overlay:
-		0 2px 6px oklch(25% 0.03 258 / 0.06), 0 24px 48px -16px oklch(25% 0.04 258 / 0.3);
+	/* Elevation. Cards are flat, as in WhatsApp (a hairline, .panel); sheets and menus still float */
+	--shadow-card: none;
+	--shadow-raised: 0 1px 2px rgb(11 20 26 / 0.06), 0 6px 16px -6px rgb(11 20 26 / 0.16);
+	--shadow-overlay: 0 2px 6px rgb(11 20 26 / 0.06), 0 24px 48px -16px rgb(11 20 26 / 0.26);
 
 	/* Motion. Short and decelerating: things arrive quickly and settle */
 	--duration-fast: 150ms; /* hover, press, colour */
@@ -105,63 +106,61 @@
 }
 
 :root[data-theme="dark"] {
-	--app-canvas: oklch(16.4% 0.018 262);
+	--app-canvas: #0b141a;
 
-	--surface-base: oklch(19.6% 0.02 262);
-	--surface-gray-1: oklch(22.4% 0.021 261);
-	--surface-gray-2: oklch(26% 0.022 260);
-	--surface-gray-3: oklch(31% 0.022 259);
-	--surface-gray-4: oklch(35.6% 0.022 258);
-	--surface-gray-5: oklch(44% 0.022 257);
-	--surface-gray-6: oklch(57% 0.02 256);
-	--surface-gray-7: oklch(67% 0.018 255);
-	--surface-gray-8: oklch(75% 0.016 255);
-	--surface-gray-9: oklch(51% 0.19 256);
-	--surface-gray-10: oklch(56% 0.19 254); /* white text on it is 4.7:1 (was 3.6:1) */
-	--surface-elevation-1: oklch(22.4% 0.021 261);
-	--surface-elevation-2: oklch(25% 0.022 260);
-	--surface-elevation-3: oklch(31% 0.022 259);
+	--surface-base: #111b21;
+	--surface-gray-1: #182229;
+	--surface-gray-2: #202c33;
+	--surface-gray-3: #2a3942;
+	--surface-gray-4: #374248;
+	--surface-gray-5: #50606b;
+	--surface-gray-6: #667781;
+	--surface-gray-7: #8696a0;
+	--surface-gray-8: #aebac1;
+	--surface-gray-9: #017561;
+	--surface-gray-10: #008069; /* white text on it is 4.9:1 */
+	--surface-elevation-1: #182229;
+	--surface-elevation-2: #202c33;
+	--surface-elevation-3: #2a3942;
 
-	--ink-base: oklch(99% 0 0);
-	--ink-gray-1: oklch(26% 0.02 260);
-	--ink-gray-2: oklch(33.6% 0.02 259);
-	--ink-gray-3: oklch(38% 0.02 258);
-	--ink-gray-4: oklch(58% 0.018 256);
-	--ink-gray-5: oklch(62.5% 0.018 255);
-	--ink-gray-6: oklch(70.5% 0.016 255);
-	--ink-gray-7: oklch(78.5% 0.014 255);
-	--ink-gray-8: oklch(89% 0.01 255);
-	--ink-gray-9: oklch(96% 0.008 255);
+	--ink-base: #ffffff;
+	--ink-gray-1: #202c33;
+	--ink-gray-2: #2a3942;
+	--ink-gray-3: #374248;
+	--ink-gray-4: #667781;
+	--ink-gray-5: #8696a0; /* 4.7:1 on gray-2 */
+	--ink-gray-6: #9fadb6;
+	--ink-gray-7: #aebac1;
+	--ink-gray-8: #d1d7db;
+	--ink-gray-9: #e9edef;
 
-	--outline-gray-1: oklch(27% 0.02 260);
-	--outline-gray-2: oklch(32.6% 0.02 259);
-	--outline-gray-3: oklch(38.4% 0.02 258);
-	--outline-gray-4: oklch(46% 0.02 257);
-	--outline-gray-5: oklch(58% 0.018 256);
-	--outline-gray-6: oklch(68% 0.016 255);
-	--outline-gray-7: oklch(92% 0.01 255);
-	--outline-gray-8: oklch(95% 0.008 255);
-	--outline-gray-9: oklch(97% 0.006 255);
-	--outline-elevation-1: oklch(27.6% 0.02 260);
-	--outline-elevation-2: oklch(32.6% 0.02 259);
+	--outline-gray-1: #222d34;
+	--outline-gray-2: #2a3942;
+	--outline-gray-3: #374248;
+	--outline-gray-4: #50606b;
+	--outline-gray-5: #667781;
+	--outline-gray-6: #8696a0;
+	--outline-gray-7: #d1d7db;
+	--outline-gray-8: #e9edef;
+	--outline-gray-9: #f0f2f5;
+	--outline-elevation-1: #222d34;
+	--outline-elevation-2: #2a3942;
 
-	--brand: oklch(56% 0.19 254);
-	--brand-soft: oklch(30% 0.07 258);
-	--brand-ink: oklch(80% 0.11 250);
-	--brand-navy: oklch(30% 0.07 258);
-	--brand-navy-ink: oklch(97% 0.01 250);
-	--chrome: oklch(29% 0.08 262);
-	--chrome-deep: oklch(20% 0.04 264);
-	--sidebar: oklch(19% 0.03 263);
+	--brand: #008069;
+	--brand-soft: #103529;
+	--brand-ink: #21c063;
+	--brand-navy: #103529;
+	--brand-navy-ink: #d8fdd2;
+	--title: #21c063;
+	--logo: #21c063;
 
 	/* frappe-ui's own dark tint inks pass, so the four light-mode replacements are put back */
 	--ink-amber-8: oklch(76.3% 0.137 69.783);
 	--ink-blue-8: oklch(77.7% 0.112 244.656);
 	--ink-cyan-8: oklch(78.9% 0.105 220.11);
 	--ink-green-8: oklch(76.6% 0.089 162.244);
-	--shadow-card: 0 18px 40px -26px oklch(0% 0 0 / 0.8);
-	--shadow-raised: 0 8px 24px -8px oklch(0% 0 0 / 0.7);
-	--shadow-overlay: 0 24px 56px -16px oklch(0% 0 0 / 0.85);
+	--shadow-raised: 0 8px 24px -8px rgb(0 0 0 / 0.7);
+	--shadow-overlay: 0 24px 56px -16px rgb(0 0 0 / 0.85);
 	--focus-ring: 0 0 0 3px color-mix(in oklch, var(--brand-ink) 40%, transparent);
 }
 
@@ -185,46 +184,23 @@
 html,
 body {
 	font-family:
-		"Plus Jakarta Sans Variable",
-		ui-sans-serif,
 		system-ui,
 		-apple-system,
 		"Segoe UI",
+		Roboto,
+		"Helvetica Neue",
+		Arial,
 		sans-serif;
 }
 
-/* On blue: the top bar, a page's hero band and the sidebar. The grey tokens turn into whites and
-   translucent whites here, so any component placed on blue (tabs, avatars, buttons) reads on it. */
-.on-blue {
-	--ink-gray-9: oklch(99% 0 0);
-	--ink-gray-8: oklch(96% 0.01 255);
-	--ink-gray-7: oklch(91% 0.03 255);
-	--ink-gray-6: oklch(87% 0.04 255);
-	--ink-gray-5: oklch(83% 0.05 255);
-	--ink-gray-4: oklch(74% 0.06 255);
-	--surface-base: oklch(100% 0 0 / 0.1);
-	--surface-gray-1: oklch(100% 0 0 / 0.06);
-	--surface-gray-2: oklch(100% 0 0 / 0.12);
-	--surface-gray-3: oklch(100% 0 0 / 0.18);
-	--outline-gray-1: oklch(100% 0 0 / 0.12);
-	--outline-gray-2: oklch(100% 0 0 / 0.2);
-	--outline-gray-3: oklch(100% 0 0 / 0.3);
-	/* a selected tab or link on blue: solid white with blue text */
-	--brand-soft: oklch(100% 0 0);
-	--brand-ink: var(--chrome);
-	--logo: oklch(100% 0 0);
-	--logo-ink: var(--chrome);
-	--hero-alert: oklch(85% 0.1 20);
-	color: var(--ink-gray-9);
-}
-/* a page's hero band: the top bar's blue, deepening downwards; the first card rises over its foot */
+/* A main page's head (HeroBand): white like the top bar above it, so the two read as one, with a
+   hairline where the canvas starts. */
 .hero-band {
-	background:
-		radial-gradient(60rem 22rem at 85% -10%, oklch(62% 0.17 250 / 0.45), transparent 70%),
-		linear-gradient(180deg, var(--chrome), var(--chrome-deep));
+	background: var(--surface-base);
+	border-bottom: 1px solid var(--outline-gray-1);
 }
 
-/* The sidebar: navy, with the same on-blue tokens. */
+/* The laptop sidebar and the phone's menu drawer: white, as WhatsApp Web's chat list panel. */
 .side-panel {
 	--surface-sidebar: transparent;
 	background: var(--sidebar);
@@ -232,12 +208,12 @@ body {
 
 /* Scrollbars: thin and rounded, no arrows, in the theme's colours. */
 :root {
-	--scroll-thumb: oklch(57% 0.02 258 / 0.35);
-	--scroll-thumb-hover: oklch(57% 0.02 258 / 0.6);
+	--scroll-thumb: rgb(102 119 129 / 0.35);
+	--scroll-thumb-hover: rgb(102 119 129 / 0.6);
 }
 :root[data-theme="dark"] {
-	--scroll-thumb: oklch(80% 0.02 258 / 0.22);
-	--scroll-thumb-hover: oklch(80% 0.02 258 / 0.4);
+	--scroll-thumb: rgb(174 186 193 / 0.22);
+	--scroll-thumb-hover: rgb(174 186 193 / 0.4);
 }
 @supports not selector(::-webkit-scrollbar) {
 	* {
@@ -266,9 +242,9 @@ body {
 	display: none;
 }
 
-/* Cards: white, round and lifted by a soft shadow; a hairline only in dark mode. */
+/* Cards: white, round and flat, with a hairline, as WhatsApp's own lists. */
 .panel {
-	border: 1px solid transparent;
+	border: 1px solid var(--outline-gray-1);
 	border-radius: var(--radius-card);
 	background-color: var(--surface-base);
 	box-shadow: var(--shadow-card);
@@ -304,9 +280,6 @@ body {
 
 .app-canvas {
 	background: var(--app-canvas);
-}
-:root[data-theme="dark"] .panel {
-	border-color: var(--outline-gray-1);
 }
 
 /* Dropdowns and popovers float above sticky headers and cards (frappe-ui gives them no z-index). */
@@ -415,10 +388,8 @@ body {
 /* The pill (dynaura): the app's notifications and short messages, in the app's own type (:root, so it
    wins over dynaura's own sheet, which loads later). */
 :root .dynaura-root {
-	--dynaura-font:
-		"Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-		sans-serif;
-	--dynaura-info: oklch(74% 0.14 252);
+	--dynaura-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--dynaura-info: #21c063;
 }
 /* dynaura sizes the title row to its text and never wraps it, so a long deal or status name ran off
    both sides of a phone. The row keeps to the pill's own width and a long title ends in "…". */
@@ -470,9 +441,9 @@ body {
 	--gm-red: #f2b8b5;
 }
 
-/* The Chat screens and the bottom bar look like a WhatsApp client: green on white, light-green
-   bubbles on a warm grey, a flat tab bar with a green pill. Only those parts use these tokens; the
-   rest of Sales One stays blue. */
+/* WhatsApp's own colours for what only a WhatsApp client has: the chat bubbles on a warm grey, the
+   floating green button, the unread counts and the tab bar's pill. The rest of the app takes the same
+   palette through the tokens at the top. */
 :root {
 	--wa-green: #1daa61;
 	--wa-green-deep: #008069;
