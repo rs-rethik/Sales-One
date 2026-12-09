@@ -105,6 +105,8 @@
 			</template>
 		</template>
 
+		<PasskeyCard />
+
 		<router-link
 			:to="{ name: 'NotificationSettings' }"
 			class="panel flex items-center gap-3 px-4 py-3 hover:bg-surface-gray-1 active:bg-surface-gray-2"
@@ -131,6 +133,7 @@ import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
+import PasskeyCard from "@/components/PasskeyCard.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
 import { boot } from "@/boot";

@@ -11,6 +11,35 @@
 				</div>
 			</div>
 
+			<!-- a phone with a passkey: one touch, no typing -->
+			<div v-if="passkeyReady" class="flex flex-col gap-4">
+				<Button
+					variant="solid"
+					size="lg"
+					class="btn-lg w-full"
+					:loading="passkeyBusy"
+					:disabled="busy"
+					@click="signInWithPasskey"
+				>
+					<template #prefix><LucideFingerprint class="size-5" /></template>
+					Log in with fingerprint or face
+				</Button>
+				<p class="flex items-center gap-3 text-sm text-ink-gray-5">
+					<span class="h-px flex-1 bg-outline-gray-2" />
+					or use your password
+					<span class="h-px flex-1 bg-outline-gray-2" />
+				</p>
+			</div>
+
+			<p
+				v-if="passkeyError"
+				role="alert"
+				class="flex items-start gap-2 rounded-control bg-surface-red-1 px-3 py-2 text-sm text-ink-red-8"
+			>
+				<LucideCircleAlert class="mt-0.5 size-4 shrink-0" />
+				{{ passkeyError }}
+			</p>
+
 			<form class="panel flex flex-col gap-4 p-5" novalidate @submit.prevent="signIn">
 				<div class="flex flex-col gap-1.5">
 					<label for="login-user" class="text-sm font-medium text-ink-gray-7"
@@ -72,10 +101,11 @@
 
 				<Button
 					type="submit"
-					variant="solid"
+					:variant="passkeyReady ? 'subtle' : 'solid'"
 					size="lg"
 					class="w-full btn-lg"
 					:loading="busy"
+					:disabled="passkeyBusy"
 					>Sign in</Button
 				>
 			</form>
@@ -85,17 +115,54 @@
 
 <script setup>
 import { Button } from "frappe-ui";
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
 import { takeNext } from "@/router";
 import { forgetStart } from "@/utils/back";
+import {
+	canUsePasskeys,
+	cancelled,
+	logInWithPasskey,
+	offerAfterLogin,
+	passkeyHere,
+} from "@/utils/passkey";
 
 const user = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const busy = ref(false);
 const error = ref("");
+const passkeyReady = ref(false);
+const passkeyBusy = ref(false);
+const passkeyError = ref("");
+let passkeys = false;
+
+onMounted(async () => {
+	passkeys = await canUsePasskeys();
+	passkeyReady.value = passkeys && Boolean(passkeyHere());
+});
+
+// A full load gets the signed-in boot data and a fresh CSRF token. It replaces the login
+// page, so the phone's Back leaves the app instead of returning to it.
+function enter() {
+	forgetStart();
+	window.location.replace(takeNext());
+}
+
+async function signInWithPasskey() {
+	passkeyError.value = "";
+	passkeyBusy.value = true;
+	try {
+		await logInWithPasskey();
+		enter();
+	} catch (e) {
+		passkeyBusy.value = false;
+		if (cancelled(e)) return;
+		passkeyError.value = errorText(e, "That didn't work. Try again, or use your password.");
+		passkeyReady.value = Boolean(passkeyHere());
+	}
+}
 
 async function signIn() {
 	error.value = "";
@@ -111,10 +178,8 @@ async function signIn() {
 			window.location.replace("/login?redirect-to=/sales/chat");
 			return;
 		}
-		// A full load gets the signed-in boot data and a fresh CSRF token. It replaces the login
-		// page, so the phone's Back leaves the app instead of returning to it.
-		forgetStart();
-		window.location.replace(takeNext());
+		if (passkeys) offerAfterLogin();
+		enter();
 	} catch (e) {
 		const wrong = "Wrong email, username or password. Check them and try again.";
 		error.value = /invalid login/i.test(errorText(e, "")) ? wrong : errorText(e, wrong);
