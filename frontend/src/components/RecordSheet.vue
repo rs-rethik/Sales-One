@@ -3,53 +3,28 @@
 		<div class="flex flex-col gap-5 px-5 pb-5 pt-1">
 			<div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
 				<div class="h-9 w-1/2 animate-pulse rounded-control bg-surface-gray-2" />
-				<div class="h-2 animate-pulse rounded-pill bg-surface-gray-2" />
 				<div class="h-28 animate-pulse rounded-field bg-surface-gray-2" />
 			</div>
 			<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
 
 			<template v-else-if="record">
 				<!-- the figure that matters, and where it stands -->
-				<div class="flex flex-col gap-3">
-					<div class="flex items-center gap-3">
-						<!-- a deal leads with its value; a lead has none, so only its status shows -->
-						<p
-							class="min-w-0 flex-1 truncate text-[2rem] font-bold leading-tight tracking-tight tabular-nums text-ink-gray-9"
-						>
-							<template v-if="isDeal">{{ valueText }}</template>
-						</p>
-						<span
-							class="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand-ink"
-							>{{ record.status }}</span
-						>
-					</div>
-					<ol
-						v-if="steps.length"
-						class="grid gap-1.5"
-						:style="{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }"
-						aria-label="Stages"
+				<div class="flex items-center gap-3">
+					<!-- a deal leads with its value; a lead has none, so only its status shows -->
+					<p
+						class="min-w-0 flex-1 truncate font-bold leading-tight tracking-tight tabular-nums"
+						:class="
+							record.deal_value
+								? 'text-[2rem] text-ink-gray-9'
+								: 'text-lg text-ink-gray-5'
+						"
 					>
-						<li
-							v-for="(step, index) in steps"
-							:key="step"
-							class="flex min-w-0 flex-col gap-1.5"
-						>
-							<span
-								class="h-1.5 rounded-pill"
-								:class="index <= current ? 'bg-brand' : 'bg-surface-gray-3'"
-							/>
-							<span
-								class="truncate text-xs"
-								:class="
-									index === current
-										? 'font-semibold text-ink-gray-9'
-										: 'text-ink-gray-5'
-								"
-								:aria-current="index === current ? 'step' : undefined"
-								>{{ step }}</span
-							>
-						</li>
-					</ol>
+						<template v-if="isDeal">{{ valueText }}</template>
+					</p>
+					<span
+						class="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand-ink"
+						>{{ record.status }}</span
+					>
 				</div>
 
 				<dl
@@ -152,7 +127,7 @@
 </template>
 
 <script setup>
-// The quick view of a deal or lead, from a list: its value and stage, the key facts, who is on it and
+// The quick view of a deal or lead, from a list: its value and status, the key facts, who is on it and
 // its open follow-ups, with a way into the full record.
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
@@ -194,11 +169,6 @@ const contactName = computed(() => {
 	const r = record.value;
 	return r.lead_name && r.lead_name !== r.title ? r.lead_name : "";
 });
-
-// The selling steps up to won, and the record's place on them (the server works it out: every step
-// is done once it's won, and none is lit for one that's lost or on hold).
-const steps = computed(() => record.value.stages || []);
-const current = computed(() => record.value.stage_index ?? -1);
 
 const facts = computed(() => {
 	const r = record.value;
