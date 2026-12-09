@@ -92,6 +92,44 @@ class TestCreate(FrappeTestCase):
 		# another source names no event
 		self.assertFalse(event_of("98765 40203"))
 
+	def test_a_lead_keeps_its_visiting_card_photos(self):
+		front, back = (
+			frappe.get_doc(
+				{"doctype": "File", "file_name": name, "content": b"\x89PNG fake", "is_private": 1}
+			).insert()
+			for name in ("card-front.png", "card-back.png")
+		)
+		made = create_api.create_lead(
+			{
+				"lead_temperature": "Warm",
+				"first_name": "Card Test",
+				"mobile_no": "98765 40301",
+				"card_photos": [front.file_url, back.file_url],
+			}
+		)
+		attached = frappe.get_all(
+			"File",
+			filters={"attached_to_doctype": "CRM Lead", "attached_to_name": made["name"]},
+			pluck="name",
+		)
+		self.assertCountEqual(attached, [front.name, back.name])
+
+	def test_someone_elses_photo_is_not_kept_on_a_lead(self):
+		frappe.set_user("Administrator")
+		theirs = frappe.get_doc(
+			{"doctype": "File", "file_name": "theirs.png", "content": b"\x89PNG fake", "is_private": 1}
+		).insert()
+		frappe.set_user(REP)
+		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found among your uploads"):
+			create_api.create_lead(
+				{
+					"lead_temperature": "Warm",
+					"first_name": "Card Test",
+					"mobile_no": "98765 40302",
+					"card_photos": [theirs.file_url],
+				}
+			)
+
 	def test_lead_keeps_the_products_at_the_rate_typed(self):
 		frappe.set_user("Administrator")
 		make_item(ITEM)

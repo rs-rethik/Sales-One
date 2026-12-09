@@ -92,14 +92,14 @@
 				/>
 			</div>
 			<p v-if="state === 'uploading'" class="text-xs tabular-nums text-ink-gray-6">
-				{{ size(sent) }} of {{ size(blob.size) }}
+				{{ size(sent) }} of {{ size(blob?.size || 0) }}
 			</p>
 			<p v-else-if="state === 'failed'" class="text-sm text-danger">
 				{{ problem }} The photo is kept.
 			</p>
 			<p v-else class="flex items-center gap-1.5 text-sm text-success">
 				<LucideCircleCheck class="size-4 shrink-0" />
-				Added · JPG · {{ size(blob.size) }}
+				Added · JPG · {{ size(blob?.size || 0) }}
 			</p>
 			<div v-if="state !== 'uploading'" class="flex flex-wrap gap-2 pt-0.5">
 				<button
