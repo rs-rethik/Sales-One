@@ -111,16 +111,24 @@
 					allow-empty
 				/>
 			</FormField>
-			<!-- met at an exhibition: which one, filled with the current event from Sales One Settings -->
-			<FormField v-if="atEvent" v-slot="{ id }" label="Exhibition / Event name">
-				<input
+			<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
+			<FormField
+				v-if="atEvent"
+				v-slot="{ id }"
+				label="Exhibition / Event name"
+				hint="Set by the office for the current event."
+			>
+				<div
 					:id="id"
-					v-model="form.event_name"
-					type="text"
-					class="field"
-					maxlength="140"
-					placeholder="FLEXTRA - SGMA DEC '26"
-				/>
+					role="textbox"
+					aria-readonly="true"
+					class="field flex items-center gap-2 !bg-surface-gray-2 text-ink-gray-8"
+				>
+					<span class="min-w-0 flex-1 truncate">{{
+						formOptions.event.name || "Not set yet"
+					}}</span>
+					<LucideLock class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+				</div>
 			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
@@ -188,7 +196,6 @@ const form = reactive({
 	city: "",
 	email: "",
 	source: "",
-	event_name: "",
 });
 const items = ref([]);
 // the state's cities, from CRM Territory as the visitor app lists them; none: the city is typed
@@ -222,9 +229,6 @@ const ready = computed(
 const atEvent = computed(
 	() => Boolean(formOptions.event) && form.source === formOptions.event.source
 );
-watch(atEvent, (value) => {
-	if (value && !form.event_name) form.event_name = formOptions.event.name;
-});
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));
 const mobileHint = computed(() => {
@@ -326,7 +330,6 @@ async function save() {
 		const result = await post("sales_one.api.create.create_lead", {
 			values: {
 				...form,
-				event_name: atEvent.value ? form.event_name : "",
 				items: items.value.map((line) => ({
 					item_code: line.item_code,
 					qty: line.qty || 0,

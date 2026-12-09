@@ -84,11 +84,13 @@ class TestCreate(FrappeTestCase):
 			return frappe.db.get_value("CRM Lead", made["name"], EVENT_FIELD)
 
 		self.assertEqual(event_of("98765 40201", source=EVENT_SOURCE), "FLEXTRA - SGMA DEC '26")
+		# the name is locked: one sent with the form is ignored
 		self.assertEqual(
-			event_of("98765 40202", source=EVENT_SOURCE, event_name="Knit Show Test"), "Knit Show Test"
+			event_of("98765 40202", source=EVENT_SOURCE, event_name="Knit Show Test"),
+			"FLEXTRA - SGMA DEC '26",
 		)
-		# another source names no event, whatever the form sent
-		self.assertFalse(event_of("98765 40203", event_name="Knit Show Test"))
+		# another source names no event
+		self.assertFalse(event_of("98765 40203"))
 
 	def test_lead_keeps_the_products_at_the_rate_typed(self):
 		frappe.set_user("Administrator")

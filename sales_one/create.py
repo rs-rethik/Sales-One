@@ -275,7 +275,6 @@ def lead(values: dict) -> dict:
 			"source",
 			"gstin",
 			"lead_temperature",
-			"event_name",
 		),
 	)
 	data.mobile_no = clean_mobile(data.mobile_no)
@@ -306,7 +305,7 @@ def lead(values: dict) -> dict:
 		}
 	)
 	set_temperature(doc, data.lead_temperature)
-	_set_event(doc, data.event_name)
+	_set_event(doc)
 	places.place_new_lead(doc, data.state, data.city)
 	lead_gstin.set_on(doc, data.gstin)
 	add_products(doc, items, names)
@@ -437,11 +436,12 @@ def _existing(mobile_no: str) -> dict | None:
 	return None if found["kind"] == "new" else found
 
 
-def _set_event(doc, event_name: str):
-	"""A lead met at an exhibition names the event: the one typed, else the one in Sales One Settings."""
+def _set_event(doc):
+	"""A lead met at an exhibition names the event set in Sales One Settings. The form shows it locked:
+	for now the office names the event, not the Sales Person."""
 	if doc.source != EVENT_SOURCE or not doc.meta.has_field(EVENT_FIELD):
 		return
-	name = event_name or frappe.db.get_single_value("Sales One Settings", "event_name") or ""
+	name = frappe.db.get_single_value("Sales One Settings", "event_name") or ""
 	doc.set(EVENT_FIELD, name[:EVENT_NAME_LENGTH])
 
 
