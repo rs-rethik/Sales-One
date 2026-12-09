@@ -31,7 +31,7 @@
 			<NavTab to="Today" label="Home" :active="is('Today')">
 				<LucideHouse class="size-6" />
 			</NavTab>
-			<NavTab to="Pipeline" label="Deals" :active="is('Pipeline', 'Deal', 'Lead')">
+			<NavTab to="Pipeline" label="Lead/Deal" :active="is('Pipeline', 'Deal', 'Lead')">
 				<LucideBriefcase class="size-6" />
 			</NavTab>
 			<!-- WhatsApp chats and email; a user with only email opens on it -->

@@ -37,6 +37,8 @@
 					>
 				</button>
 			</div>
+			<!-- deals or leads: the user's own choice, always in sight; won and lost are in Filter -->
+			<PillTabs v-if="phone" v-model="kind" :tabs="tabs.slice(0, 2)" aria-label="Show" />
 			<p v-if="phone" class="flex items-center gap-2 text-sm text-ink-gray-6">
 				<span class="min-w-0 flex-1 truncate">{{ filterSummary }}</span>
 				<button
@@ -62,9 +64,24 @@
 				"
 			>
 				<div class="flex flex-col gap-3" :class="phone && 'gap-5 px-5 pb-5 pt-1'">
-					<section class="flex flex-col gap-2">
-						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Show</h3>
-						<PillTabs v-model="view" :tabs="tabs" :class="phone && 'flex-wrap'" />
+					<PillTabs v-if="!phone" v-model="view" :tabs="tabs" aria-label="Show" />
+					<!-- a phone's closed deals: won or lost, the latest first -->
+					<section v-if="phone && kind === 'open'" class="flex flex-col gap-2">
+						<h3 class="text-sm font-semibold text-ink-gray-8">Deals</h3>
+						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Deals">
+							<button
+								v-for="option in DEAL_VIEWS"
+								:key="option.value"
+								type="button"
+								role="radio"
+								:aria-checked="view === option.value"
+								class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+								:class="view === option.value ? selected : unselected"
+								@click="view = option.value"
+							>
+								{{ option.label }}
+							</button>
+						</div>
 					</section>
 					<!-- a phone's list: one stage, or all of them -->
 					<section v-if="phone && stageOptions.length" class="flex flex-col gap-2">
@@ -337,6 +354,17 @@ const tabs = computed(() => [
 	{ value: "lost", label: "Lost" },
 ]);
 
+// a phone's row: deals (open, won or lost, picked in Filter) or leads
+const kind = computed({
+	get: () => (view.value === "leads" ? "leads" : "open"),
+	set: (value) => (view.value = value),
+});
+const DEAL_VIEWS = [
+	{ value: "open", label: "Open" },
+	{ value: "won", label: "Won" },
+	{ value: "lost", label: "Lost" },
+];
+
 const subtitle = computed(() => {
 	if (view.value === "open" && deals.value)
 		return `${money(deals.value.value)} open · ${deals.value.count} deals`;
@@ -350,10 +378,10 @@ const stageOptions = computed(() => {
 		view.value === "leads" ? leads.value : view.value === "open" ? deals.value : null;
 	return (board?.columns || []).map((column) => ({ stage: column.stage, count: column.count }));
 });
-// how many filters differ from the default: Deals, every stage, mine, everyone
+// how many of the sheet's filters differ from the default: open deals, every stage, mine, everyone
 const filterCount = computed(
 	() =>
-		Number(view.value !== "open") +
+		Number(["won", "lost"].includes(view.value)) +
 		Number(Boolean(stage.value)) +
 		Number(reach.value !== "mine") +
 		Number(Boolean(owner.value))
@@ -361,7 +389,7 @@ const filterCount = computed(
 const filterSummary = computed(() => {
 	const person = shownPeople.value.find((p) => p.name === owner.value);
 	return [
-		tabs.value.find((t) => t.value === view.value)?.label,
+		["won", "lost"].includes(view.value) && `${view.value === "won" ? "Won" : "Lost"} deals`,
 		["open", "leads"].includes(view.value) && (stage.value || "All stages"),
 		reaches.find((r) => r.value === reach.value)?.label,
 		person && firstName(person.full_name),
@@ -371,7 +399,7 @@ const filterSummary = computed(() => {
 });
 
 function clearFilters() {
-	view.value = "open";
+	if (view.value !== "leads") view.value = "open";
 	stage.value = "";
 	reach.value = "mine";
 	owner.value = "";
