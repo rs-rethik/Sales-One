@@ -7,6 +7,8 @@ export const formOptions = reactive({
 	sources: [],
 	expense_types: [],
 	has_employee: false,
+	// the lead form's Scan visiting card: on where Sales One Settings has the AI key
+	can_read_cards: false,
 	// the lead form's State and City lists (sales_one/places.py)
 	places: { states: [], cities: {}, home_state: "" },
 });

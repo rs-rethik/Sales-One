@@ -1,6 +1,37 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="sm">
+			<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
+			<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
+				<PhotoUpload
+					:key="cardKey"
+					v-model="cardPhoto"
+					compact
+					file-name="visiting-card.jpg"
+					prompt="Scan a visiting card"
+					action="Scan card"
+					replace-label="Retake"
+					alt="Visiting card"
+					:icon="LucideContact"
+					@uploaded="readCard"
+					@removed="cardStatus = ''"
+				/>
+				<!-- reading is a step of its own: an upload that worked can still be unreadable -->
+				<p
+					v-if="cardStatus"
+					class="flex items-center gap-1.5 px-1 text-sm"
+					:class="cardRead === false ? 'text-ink-amber-8' : 'text-ink-gray-7'"
+					aria-live="polite"
+				>
+					<LucideLoaderCircle
+						v-if="cardRead === null"
+						class="size-4 shrink-0 animate-spin"
+					/>
+					<LucideSparkles v-else-if="cardRead" class="size-4 shrink-0" />
+					<LucideCircleAlert v-else class="size-4 shrink-0" />
+					{{ cardStatus }}
+				</p>
+			</div>
 			<FormField v-slot="{ id }" label="Mobile" :hint="mobileHint">
 				<MobileInput :id="id" v-model="form.mobile_no" />
 			</FormField>
@@ -174,6 +205,8 @@ import GstinField from "@/components/GstinField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
+import PhotoUpload from "@/components/PhotoUpload.vue";
+import LucideContact from "~icons/lucide/contact";
 import SelectField from "@/components/SelectField.vue";
 import { boot } from "@/boot";
 import { refreshCounts } from "@/ui";
@@ -181,7 +214,7 @@ import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { formOptions, loadFormOptions } from "@/utils/options";
 import { emailProblem } from "@/utils/email";
-import { mobileComplete } from "@/utils/phone";
+import { mobileComplete, mobileFromText } from "@/utils/phone";
 
 const FILLED = ["first_name", "organization", "city", "email", "source"];
 const router = useRouter();
@@ -198,6 +231,11 @@ const form = reactive({
 	source: "",
 });
 const items = ref([]);
+// the visiting card: its photo, and what reading it says (null while it reads, then true or false)
+const cardPhoto = ref("");
+const cardStatus = ref("");
+const cardRead = ref(null);
+const cardKey = ref(0);
 // the state's cities, from CRM Territory as the visitor app lists them; none: the city is typed
 const cityOptions = computed(() => formOptions.places.cities[form.state] || []);
 // the company name came from the GSTIN: the Company field is locked until the GSTIN changes
@@ -292,6 +330,42 @@ function clearFilled() {
 		if (form[key] === value && !(key === "organization" && companyFromGst.value))
 			form[key] = "";
 	filled = {};
+}
+
+// The card is up (PhotoUpload): read it and put what it says in the fields still empty.
+async function readCard(fileUrl) {
+	cardRead.value = null;
+	cardStatus.value = "Reading the card…";
+	try {
+		const fields = await post("sales_one.api.capture.read_card", { file_url: fileUrl });
+		const values = {
+			first_name: fields.name,
+			job_title: fields.designation,
+			email: fields.email,
+			city: fields.city,
+			gstin: fields.gstin,
+			// a company name from the GSTIN stays
+			organization: companyFromGst.value ? "" : fields.company,
+		};
+		let filledAny = false;
+		for (const [key, value] of Object.entries(values)) {
+			if (value && !String(form[key] || "").trim()) {
+				form[key] = value;
+				filledAny = true;
+			}
+		}
+		if (fields.mobile && !complete.value) {
+			form.mobile_no = mobileFromText(fields.mobile);
+			filledAny = true;
+		}
+		cardRead.value = filledAny;
+		cardStatus.value = filledAny
+			? "Card read. Check the details below."
+			: "Nothing new on the card: the fields were already filled, or it couldn't be read. Type the details.";
+	} catch (e) {
+		cardRead.value = false;
+		cardStatus.value = errorText(e, "The card couldn't be read. Type the details.");
+	}
 }
 
 // GstinField: the GSTIN's company name replaces what was typed, and its state and city too (a

@@ -11,8 +11,8 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
+from sales_one import card_reader, places, scope
 from sales_one import gstin as lead_gstin
-from sales_one import places, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
 	NO_JOB_TITLE,
@@ -62,6 +62,8 @@ def options() -> dict:
 		if _has_hrms() and frappe.has_permission("Expense Claim Type", "read")
 		else [],
 		"has_employee": bool(_employee(throw=False)) if _has_hrms() else False,
+		# the lead form's Scan visiting card (card_reader.py, Sales One's own AI key)
+		"can_read_cards": card_reader.available(),
 		# the lead form's State and City lists (places.py)
 		"places": places.options(),
 		# the event name a lead with the source Exhibition/Event starts with
