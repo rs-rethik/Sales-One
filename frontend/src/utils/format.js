@@ -50,14 +50,6 @@ export function rupees(value) {
 	}).format(Number(value) || 0);
 }
 
-// How long ago, short: "6m", "2h", "3d".
-export function waitText(value, now = dayjs()) {
-	const minutes = Math.max(0, now.diff(dayjs(value), "minute"));
-	if (minutes < 60) return `${minutes}m`;
-	if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`;
-	return `${Math.floor(minutes / (60 * 24))}d`;
-}
-
 // "Today", "2 days late", "Tomorrow", "Fri 21 Nov" for a follow-up's due date.
 export function dueText(value, now = dayjs()) {
 	const days = dayjs(value).startOf("day").diff(now.startOf("day"), "day");

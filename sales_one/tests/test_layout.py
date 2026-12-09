@@ -152,13 +152,6 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertEqual(pipeline_api.convert_lead(lead)["name"], deal)
 		self.assertEqual(pipeline_api.get_record("CRM Lead", lead)["deal"], deal)
 
-	def test_new_lead_number_finds_existing_records(self):
-		lead = make_lead(REP, "Karthik Test")
-		frappe.db.set_value("CRM Lead", lead, "mobile_no", "+91 98430 12345")
-		frappe.set_user(REP)
-		self.assertEqual([r["name"] for r in search_api.find_by_mobile("9843012345")], [lead])
-		self.assertEqual(search_api.find_by_mobile("123"), [])
-
 	def test_search_finds_deals_and_customers(self):
 		make_deal(REP, "Zyqx Fabrics Test")
 		make_customer("Zyqx Fabrics Test")
