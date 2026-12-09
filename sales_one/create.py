@@ -32,6 +32,10 @@ from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
 from sales_one.email_check import check_email
 
 MAX_LINES = 50
+# a lead met at an exhibition: CRM's source and the custom field that names the event
+EVENT_SOURCE = "Exhibition/Event"
+EVENT_FIELD = "custom_event_name"
+EVENT_NAME_LENGTH = 140
 MAX_CUSTOMERS = 5
 
 
@@ -60,6 +64,13 @@ def options() -> dict:
 		"has_employee": bool(_employee(throw=False)) if _has_hrms() else False,
 		# the lead form's State and City lists (places.py)
 		"places": places.options(),
+		# the event name a lead with the source Exhibition/Event starts with
+		"event": {
+			"source": EVENT_SOURCE,
+			"name": frappe.db.get_single_value("Sales One Settings", "event_name") or "",
+		}
+		if frappe.get_meta(LEAD).has_field(EVENT_FIELD)
+		else None,
 	}
 
 
@@ -294,6 +305,7 @@ def lead(values: dict) -> dict:
 		}
 	)
 	set_temperature(doc, data.lead_temperature)
+	_set_event(doc)
 	places.place_new_lead(doc, data.state, data.city)
 	lead_gstin.set_on(doc, data.gstin)
 	add_products(doc, items, names)
@@ -422,6 +434,15 @@ def _new_organization(data) -> dict:
 def _existing(mobile_no: str) -> dict | None:
 	found = match(mobile_no)
 	return None if found["kind"] == "new" else found
+
+
+def _set_event(doc):
+	"""A lead met at an exhibition names the event set in Sales One Settings. The form shows it locked:
+	for now the office names the event, not the Sales Person."""
+	if doc.source != EVENT_SOURCE or not doc.meta.has_field(EVENT_FIELD):
+		return
+	name = frappe.db.get_single_value("Sales One Settings", "event_name") or ""
+	doc.set(EVENT_FIELD, name[:EVENT_NAME_LENGTH])
 
 
 def _source(source: str | None) -> str | None:

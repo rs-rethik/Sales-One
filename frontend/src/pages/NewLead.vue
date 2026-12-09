@@ -111,6 +111,25 @@
 					allow-empty
 				/>
 			</FormField>
+			<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
+			<FormField
+				v-if="atEvent"
+				v-slot="{ id }"
+				label="Exhibition / Event name"
+				hint="Set by the office for the current event."
+			>
+				<div
+					:id="id"
+					role="textbox"
+					aria-readonly="true"
+					class="field flex items-center gap-2 !bg-surface-gray-2 text-ink-gray-8"
+				>
+					<span class="min-w-0 flex-1 truncate">{{
+						formOptions.event.name || "Not set yet"
+					}}</span>
+					<LucideLock class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+				</div>
+			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
 				<ChoicePills
@@ -205,6 +224,10 @@ const ready = computed(
 		!emailProblem(form.email) &&
 		!ratesMissing.value &&
 		Boolean(form.lead_temperature)
+);
+// the source Exhibition/Event asks which event; the site's current one is filled in
+const atEvent = computed(
+	() => Boolean(formOptions.event) && form.source === formOptions.event.source
 );
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));
