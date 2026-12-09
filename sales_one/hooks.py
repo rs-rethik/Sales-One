@@ -37,7 +37,11 @@ fixtures = [
 		"filters": [["name", "in", ["Sales One User", "Sales One Regional Manager", "Sales One Manager"]]],
 	},
 	# a lead's GSTIN (gstin.py). No module on purpose: uninstalling the app must not drop its data.
-	{"dt": "Custom Field", "filters": [["name", "in", ["CRM Lead-custom_gstin"]]]},
+	# and the exhibition or event where a lead was met (create.py)
+	{
+		"dt": "Custom Field",
+		"filters": [["name", "in", ["CRM Lead-custom_gstin", "CRM Lead-custom_event_name"]]],
+	},
 ]
 
 # A user's reach in Sales One comes from these records (sales_one/scope.py): when one changes, the

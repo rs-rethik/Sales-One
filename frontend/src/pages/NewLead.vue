@@ -111,6 +111,17 @@
 					allow-empty
 				/>
 			</FormField>
+			<!-- met at an exhibition: which one, filled with the current event from Sales One Settings -->
+			<FormField v-if="atEvent" v-slot="{ id }" label="Exhibition / Event name">
+				<input
+					:id="id"
+					v-model="form.event_name"
+					type="text"
+					class="field"
+					maxlength="140"
+					placeholder="FLEXTRA - SGMA DEC '26"
+				/>
+			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
 				<ChoicePills
@@ -177,6 +188,7 @@ const form = reactive({
 	city: "",
 	email: "",
 	source: "",
+	event_name: "",
 });
 const items = ref([]);
 // the state's cities, from CRM Territory as the visitor app lists them; none: the city is typed
@@ -206,6 +218,13 @@ const ready = computed(
 		!ratesMissing.value &&
 		Boolean(form.lead_temperature)
 );
+// the source Exhibition/Event asks which event; the site's current one is filled in
+const atEvent = computed(
+	() => Boolean(formOptions.event) && form.source === formOptions.event.source
+);
+watch(atEvent, (value) => {
+	if (value && !form.event_name) form.event_name = formOptions.event.name;
+});
 // an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
 const blocked = computed(() => Boolean(found.value));
 const mobileHint = computed(() => {
@@ -307,6 +326,7 @@ async function save() {
 		const result = await post("sales_one.api.create.create_lead", {
 			values: {
 				...form,
+				event_name: atEvent.value ? form.event_name : "",
 				items: items.value.map((line) => ({
 					item_code: line.item_code,
 					qty: line.qty || 0,

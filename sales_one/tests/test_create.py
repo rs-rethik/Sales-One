@@ -7,6 +7,7 @@ from frappe.utils import add_days, nowdate
 from sales_one import documents
 from sales_one.api import create as create_api
 from sales_one.capture import CUSTOM_TEMPERATURE, set_temperature
+from sales_one.create import EVENT_FIELD, EVENT_SOURCE
 from sales_one.tests.test_layout import make_customer
 from sales_one.tests.test_today import make_deal
 from sales_one.tests.utils import make_user
@@ -65,6 +66,29 @@ class TestCreate(FrappeTestCase):
 		)
 		self.assertEqual((again["existing"]["kind"], again["existing"]["name"]), ("lead", lead.name))
 		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 0)
+
+	def test_a_lead_met_at_an_event_names_the_event(self):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("CRM Lead Source", EVENT_SOURCE):
+			frappe.get_doc({"doctype": "CRM Lead Source", "source_name": EVENT_SOURCE}).insert()
+		frappe.db.set_single_value("Sales One Settings", "event_name", "FLEXTRA - SGMA DEC '26")
+		frappe.set_user(REP)
+		self.assertEqual(
+			create_api.get_options()["event"], {"source": EVENT_SOURCE, "name": "FLEXTRA - SGMA DEC '26"}
+		)
+
+		def event_of(mobile, **values):
+			made = create_api.create_lead(
+				{"lead_temperature": "Warm", "first_name": "Event Test", "mobile_no": mobile, **values}
+			)
+			return frappe.db.get_value("CRM Lead", made["name"], EVENT_FIELD)
+
+		self.assertEqual(event_of("98765 40201", source=EVENT_SOURCE), "FLEXTRA - SGMA DEC '26")
+		self.assertEqual(
+			event_of("98765 40202", source=EVENT_SOURCE, event_name="Knit Show Test"), "Knit Show Test"
+		)
+		# another source names no event, whatever the form sent
+		self.assertFalse(event_of("98765 40203", event_name="Knit Show Test"))
 
 	def test_lead_keeps_the_products_at_the_rate_typed(self):
 		frappe.set_user("Administrator")

@@ -14,6 +14,7 @@
   "column_break_capture",
   "visit_source",
   "meeting_source",
+  "event_name",
   "requirement_status",
   "email_section",
   "mailboxes",
@@ -79,6 +80,12 @@
    "fieldtype": "Link",
    "label": "Lead Source for Meetings",
    "options": "CRM Lead Source"
+  },
+  {
+   "fieldname": "event_name",
+   "fieldtype": "Data",
+   "label": "Exhibition / Event Name",
+   "description": "A new lead with the source \"Exhibition/Event\" gets this event name, e.g. FLEXTRA - SGMA DEC '26. Change it for each event."
   },
   {
    "fieldname": "requirement_status",
@@ -150,7 +157,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-07 18:00:00.000000",
+ "modified": "2026-12-09 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",
