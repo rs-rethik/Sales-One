@@ -89,26 +89,3 @@ def _reached(doctype: str, searched: list, fields: list, filters: dict, pattern:
 		found = found.where(table[field] == value)
 	found = found.where(Criterion.any([table[field].like(pattern) for field in searched]))
 	return found.orderby(table.modified, order=frappe.qb.desc).limit(limit).run(as_dict=True)
-
-
-def by_mobile(mobile: str) -> list[dict]:
-	"""Leads and deals with this mobile number (last 10 digits), so a new lead isn't made twice."""
-	digits = "".join(c for c in (mobile or "") if c.isdigit())[-10:]
-	if len(digits) < 10:
-		return []
-	# numbers are saved as typed ("+91 98430 12345"): match the digits with anything between them
-	pattern = "%" + "%".join(digits)
-	found = []
-	for doctype, title in (("CRM Deal", "organization"), ("CRM Lead", "lead_name")):
-		if not frappe.has_permission(doctype, "read"):
-			continue
-		for row in _reached(doctype, ["mobile_no"], ["name", "status", title], {}, pattern):
-			found.append(
-				{
-					"doctype": doctype,
-					"name": row.name,
-					"status": row.status,
-					"title": row.get(title) or row.name,
-				}
-			)
-	return found

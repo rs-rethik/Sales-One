@@ -247,9 +247,6 @@ def check_mine(doctype: str, name: str, action: str):
 	)
 
 
-REACHES = ("mine", "team", "unassigned", "reassign")
-
-
 def reaches(user: str | None = None) -> list[dict]:
 	"""The lists the Pipeline offers this user, in order."""
 	scope = get(user)
