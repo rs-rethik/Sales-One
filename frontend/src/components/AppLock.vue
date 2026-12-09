@@ -61,7 +61,7 @@ import { ref, watch } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText } from "@/utils/api";
 import { appLock, turnOffAppLock } from "@/utils/applock";
-import { NO_PASSKEY, cancelled, unlockWithPasskey } from "@/utils/passkey";
+import { NO_PASSKEY, cancelled, choosePassword, unlockWithPasskey } from "@/utils/passkey";
 import { logOut } from "@/utils/session";
 
 const busy = ref(false);
@@ -88,6 +88,7 @@ async function unlock() {
 // the way out when the finger or face won't do: log out, and the lock goes with the session
 function usePassword() {
 	turnOffAppLock();
+	choosePassword();
 	logOut();
 }
 

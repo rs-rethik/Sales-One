@@ -34,6 +34,15 @@ export function takeOffer() {
 }
 export const markAsked = () => localStorage.setItem(ASKED, "1");
 
+// "Log in with password instead" on the lock screen: the login page then opens on the password form
+const PASSWORD = "sales-one.use-password";
+export const choosePassword = () => sessionStorage.setItem(PASSWORD, "1");
+export function takePasswordChoice() {
+	const chosen = sessionStorage.getItem(PASSWORD) === "1";
+	sessionStorage.removeItem(PASSWORD);
+	return chosen;
+}
+
 export async function addPasskey() {
 	const options = await post(`${API}.get_registration_options`);
 	const credential = await navigator.credentials.create({
