@@ -5,7 +5,10 @@ import { reactive } from "vue";
 import { boot, isGuest } from "@/boot";
 
 const KEY = "sales-one.app-lock"; // { user, after }: after how many seconds away it locks
-const JUST_IN = "sales-one.just-in"; // logged in a moment ago: no lock on this first load
+// When this tab last left the page unlocked (a refresh, the login): no lock if it's back soon. Kept
+// for the tab only, so closing the app and opening it again still locks.
+const LEFT = "sales-one.left-unlocked";
+const RELOAD_GRACE = 15000; // ms a reload may take, also with "Immediately"
 
 export const LOCK_AFTER = [
 	{ value: 0, label: "Immediately" },
@@ -26,10 +29,23 @@ function saved() {
 export const appLock = reactive({ settings: saved(), locked: false });
 
 export function startAppLock() {
-	const justIn = sessionStorage.getItem(JUST_IN) === "1";
-	sessionStorage.removeItem(JUST_IN);
-	appLock.locked = Boolean(appLock.settings) && !isGuest() && Boolean(boot.can_use) && !justIn;
+	appLock.locked =
+		Boolean(appLock.settings) && !isGuest() && Boolean(boot.can_use) && !backSoon();
 	document.addEventListener("visibilitychange", onVisibility);
+	window.addEventListener("pagehide", noteLeaving);
+}
+
+function backSoon() {
+	const left = Number(sessionStorage.getItem(LEFT)) || 0;
+	sessionStorage.removeItem(LEFT);
+	const away = Date.now() - left;
+	const allowed = Math.max((appLock.settings?.after || 0) * 1000, RELOAD_GRACE);
+	return left > 0 && away >= 0 && away < allowed;
+}
+
+// a locked screen that is refreshed stays locked: only an unlocked page notes it left
+function noteLeaving() {
+	if (!appLock.locked) sessionStorage.setItem(LEFT, String(Date.now()));
 }
 
 export function turnOnAppLock(after = DEFAULT_AFTER) {
@@ -42,7 +58,8 @@ export function turnOffAppLock() {
 	localStorage.removeItem(KEY);
 }
 
-export const markJustLoggedIn = () => sessionStorage.setItem(JUST_IN, "1");
+// logged in a moment ago: no lock on the first load after it
+export const markJustLoggedIn = () => sessionStorage.setItem(LEFT, String(Date.now()));
 
 let hiddenAt = 0;
 function onVisibility() {
