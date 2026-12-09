@@ -14,7 +14,21 @@
 					alt="Visiting card"
 					:icon="LucideContact"
 					@uploaded="readCard"
-					@removed="cardStatus = ''"
+					@removed="removeCard"
+				/>
+				<!-- the back often has what the front lacks (a GSTIN, an address): it fills only empty fields -->
+				<PhotoUpload
+					v-if="cardPhoto && (cardBack || cardRead !== null)"
+					:key="`back-${cardKey}`"
+					v-model="cardBack"
+					compact
+					file-name="visiting-card-back.jpg"
+					prompt="Back of the card · optional"
+					action="Scan the other side"
+					replace-label="Retake"
+					alt="Back of the visiting card"
+					:icon="LucideContact"
+					@uploaded="readCard"
 				/>
 				<!-- reading is a step of its own: an upload that worked can still be unreadable -->
 				<p
@@ -233,6 +247,7 @@ const form = reactive({
 const items = ref([]);
 // the visiting card: its photo, and what reading it says (null while it reads, then true or false)
 const cardPhoto = ref("");
+const cardBack = ref("");
 const cardStatus = ref("");
 const cardRead = ref(null);
 const cardKey = ref(0);
@@ -332,7 +347,13 @@ function clearFilled() {
 	filled = {};
 }
 
-// The card is up (PhotoUpload): read it and put what it says in the fields still empty.
+// no front, no back: removing the front starts the card over
+function removeCard() {
+	cardBack.value = "";
+	cardStatus.value = "";
+}
+
+// A side of the card is up (PhotoUpload): read it and put what it says in the fields still empty.
 async function readCard(fileUrl) {
 	cardRead.value = null;
 	cardStatus.value = "Reading the card…";
@@ -404,6 +425,8 @@ async function save() {
 		const result = await post("sales_one.api.create.create_lead", {
 			values: {
 				...form,
+				// kept on the lead for reference
+				card_photos: [cardPhoto.value, cardBack.value].filter(Boolean),
 				items: items.value.map((line) => ({
 					item_code: line.item_code,
 					qty: line.qty || 0,

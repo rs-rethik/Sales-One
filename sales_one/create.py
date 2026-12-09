@@ -32,6 +32,7 @@ from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
 from sales_one.email_check import check_email
 
 MAX_LINES = 50
+MAX_CARD_PHOTOS = 2  # a visiting card's front and back
 # a lead met at an exhibition: CRM's source and the custom field that names the event
 EVENT_SOURCE = "Exhibition/Event"
 EVENT_FIELD = "custom_event_name"
@@ -288,6 +289,7 @@ def lead(values: dict) -> dict:
 	if data.lead_temperature not in TEMPERATURES:
 		frappe.throw(_("Pick the lead temperature: Hot, Warm or Cold."))
 	items = checked_products(values.get("items"))
+	card_photos = _card_photos(values.get("card_photos"))
 	existing = _existing(data.mobile_no)
 	if existing:
 		return {"existing": shown(existing)}
@@ -312,6 +314,9 @@ def lead(values: dict) -> dict:
 	lead_gstin.set_on(doc, data.gstin)
 	add_products(doc, items, names)
 	doc.insert()
+	# the visiting card, front and back, kept on the lead for reference
+	for file_url in card_photos:
+		attach_own_file(file_url, LEAD, doc.name)
 	return {
 		"doctype": LEAD,
 		"name": doc.name,
@@ -319,6 +324,19 @@ def lead(values: dict) -> dict:
 		"owner_name": frappe.utils.get_fullname(doc.lead_owner),
 		"can_open": scope.can(LEAD, doc.name, "read"),
 	}
+
+
+def _card_photos(urls) -> list[str]:
+	"""The visiting card photos sent with a lead: at most the front and the back, as file URLs."""
+	if not urls:
+		return []
+	if not isinstance(urls, list) or len(urls) > MAX_CARD_PHOTOS:
+		frappe.throw(
+			_("Send at most {0} visiting card photos: the front and the back.").format(MAX_CARD_PHOTOS)
+		)
+	if not all(isinstance(url, str) and url for url in urls):
+		frappe.throw(_("A visiting card photo didn't arrive whole. Take it again."))
+	return list(dict.fromkeys(urls))
 
 
 def checked_products(rows) -> list[dict]:
