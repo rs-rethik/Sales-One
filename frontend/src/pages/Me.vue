@@ -105,7 +105,8 @@
 			</template>
 		</template>
 
-		<PasskeyCard />
+		<PasskeyCard ref="passkeyCard" />
+		<AppLockCard @added="passkeyCard?.load()" />
 
 		<router-link
 			:to="{ name: 'NotificationSettings' }"
@@ -133,6 +134,7 @@ import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
+import AppLockCard from "@/components/AppLockCard.vue";
 import PasskeyCard from "@/components/PasskeyCard.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
@@ -142,6 +144,7 @@ import { errorText, get } from "@/utils/api";
 import { rupees } from "@/utils/format";
 
 const router = useRouter();
+const passkeyCard = ref(null);
 
 const data = ref(null);
 const loading = ref(false);

@@ -2,6 +2,7 @@
 // (sales_one/passkey.py) checks it. This phone's passkey id is remembered here, so the login page
 // offers the fingerprint only on a phone that has one.
 import { get, post } from "@/utils/api";
+import { turnOffAppLock } from "@/utils/applock";
 
 const API = "sales_one.api.passkey";
 const HERE = "sales-one.passkey"; // the id of this phone's passkey
@@ -62,27 +63,9 @@ export async function addPasskey() {
 
 export async function logInWithPasskey() {
 	const { token, options } = await post(`${API}.get_login_options`);
-	const credential = await navigator.credentials.get({
-		publicKey: {
-			...options,
-			challenge: toBytes(options.challenge),
-			allowCredentials: (options.allowCredentials || []).map(withBytes),
-		},
-	});
-	const response = credential.response;
+	const credential = await askPhone(options);
 	try {
-		await post(`${API}.log_in`, {
-			token,
-			credential: {
-				...common(credential),
-				response: {
-					clientDataJSON: toText(response.clientDataJSON),
-					authenticatorData: toText(response.authenticatorData),
-					signature: toText(response.signature),
-					userHandle: response.userHandle ? toText(response.userHandle) : null,
-				},
-			},
-		});
+		await post(`${API}.log_in`, { token, credential: answerOf(credential) });
 	} catch (e) {
 		// removed on the server: stop offering it here, and tell the phone where it can (Chrome)
 		if (/isn't set up/.test(e?.messages?.[0] || e?.message || "")) {
@@ -97,10 +80,48 @@ export async function logInWithPasskey() {
 	rememberHere(toText(credential.rawId));
 }
 
+// App lock: the signed-in user's own finger or face, checked by the server. No new session.
+export async function unlockWithPasskey() {
+	const options = await post(`${API}.get_unlock_options`);
+	// only this phone's own passkey unlocks it; one removed elsewhere can't
+	if (!options.allowCredentials?.some((c) => c.id === passkeyHere()))
+		throw new Error(NO_PASSKEY);
+	const credential = await askPhone(options);
+	await post(`${API}.unlock`, { credential: answerOf(credential) });
+}
+export const NO_PASSKEY =
+	"You have no fingerprint or face login any more. Log in with your password.";
+
+function askPhone(options) {
+	return navigator.credentials.get({
+		publicKey: {
+			...options,
+			challenge: toBytes(options.challenge),
+			allowCredentials: (options.allowCredentials || []).map(withBytes),
+		},
+	});
+}
+
+function answerOf(credential) {
+	const response = credential.response;
+	return {
+		...common(credential),
+		response: {
+			clientDataJSON: toText(response.clientDataJSON),
+			authenticatorData: toText(response.authenticatorData),
+			signature: toText(response.signature),
+			userHandle: response.userHandle ? toText(response.userHandle) : null,
+		},
+	};
+}
+
 export const getPasskeys = () => get(`${API}.get_passkeys`);
 export async function removePasskey(row) {
 	await post(`${API}.remove_passkey`, { name: row.name });
-	if (row.credential_id === passkeyHere()) forgetHere();
+	if (row.credential_id !== passkeyHere()) return;
+	// this phone can't unlock the app any more
+	forgetHere();
+	turnOffAppLock();
 }
 
 // The person closed the phone's prompt or let it time out: not an error worth showing.

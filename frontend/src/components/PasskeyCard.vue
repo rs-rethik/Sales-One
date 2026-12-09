@@ -93,6 +93,7 @@ const usedText = (row) =>
 async function load() {
 	try {
 		rows.value = await getPasskeys();
+		here.value = passkeyHere();
 	} catch (e) {
 		toast.error("Fingerprint logins couldn't be loaded", errorText(e));
 	} finally {
@@ -132,6 +133,8 @@ async function remove(row) {
 		confirming.value = "";
 	}
 }
+
+defineExpose({ load });
 
 onMounted(async () => {
 	usable.value = await canUsePasskeys();

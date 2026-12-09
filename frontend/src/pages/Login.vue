@@ -119,6 +119,7 @@ import { onMounted, ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
 import { takeNext } from "@/router";
+import { markJustLoggedIn } from "@/utils/applock";
 import { forgetStart } from "@/utils/back";
 import {
 	canUsePasskeys,
@@ -146,6 +147,7 @@ onMounted(async () => {
 // A full load gets the signed-in boot data and a fresh CSRF token. It replaces the login
 // page, so the phone's Back leaves the app instead of returning to it.
 function enter() {
+	markJustLoggedIn();
 	forgetStart();
 	window.location.replace(takeNext());
 }

@@ -8,7 +8,10 @@ A passkey is enough on its own, also when two-factor login is on: the phone and 
 two factors already. Frappe's own checks after login still apply: allowed IP addresses and login hours.
 
 py_webauthn does the checks: the challenge, the site's origin and domain, the signature, that the user
-verified (finger or face, not only a tap) and that the phone's counter didn't go back."""
+verified (finger or face, not only a tap) and that the phone's counter didn't go back.
+
+App lock uses the same passkey: opening the app, the signed-in user unlocks it with their finger or face
+(unlock). The lock itself lives on the phone; this checks the unlock."""
 
 import hashlib
 import hmac
@@ -121,32 +124,39 @@ def log_in(token: str, credential: dict):
 	challenge = _take_challenge(_challenge_key("login", token))
 	if not challenge:
 		_refuse(_("Logging in took too long. Try again."))
-	passkey = _passkey_of(credential)
-	if not passkey:
-		_refuse()
-	rp_id, origin = relying_party()
-	try:
-		verified = verify_authentication_response(
-			credential=credential,
-			expected_challenge=challenge,
-			expected_rp_id=rp_id,
-			expected_origin=origin,
-			credential_public_key=base64url_to_bytes(passkey.public_key),
-			credential_current_sign_count=passkey.sign_count,
-			require_user_verification=True,
-		)
-	except (WebAuthnException, ValueError):
-		# not logged: anyone can send these, and they would fill the Error Log
-		_refuse()
-	if not _same_user(credential, passkey.user):
-		_refuse()
+	passkey = _verified(challenge, credential)
 	if not frappe.db.get_value("User", passkey.user, "enabled") or not access.can_use(passkey.user):
 		_refuse(_("This account can't use Sales One. Ask your manager."))
-
-	passkey.sign_count = verified.new_sign_count
-	passkey.last_used = now_datetime()
-	passkey.save(ignore_permissions=True)  # the app's own record of the login, not the user's data
+	_note_use(passkey)
 	frappe.local.login_manager.login_as(passkey.user)
+
+
+def unlock_options(user: str) -> dict:
+	"""App lock: the phone is asked for this user's own passkeys only, so it goes straight to the
+	finger or face instead of offering a list of accounts."""
+	rp_id, _origin = relying_party()
+	options = generate_authentication_options(
+		rp_id=rp_id,
+		timeout=TIMEOUT_MS,
+		user_verification=UserVerificationRequirement.REQUIRED,
+		allow_credentials=[
+			PublicKeyCredentialDescriptor(id=base64url_to_bytes(credential))
+			for credential in frappe.get_all(PASSKEY, filters={"user": user}, pluck="credential_id")
+		],
+	)
+	_keep_challenge(_challenge_key("unlock", user), options.challenge)
+	return json.loads(options_to_json(options))
+
+
+def unlock(user: str, credential: dict):
+	"""App lock: the signed-in user proves it's still them with their own passkey. No new session."""
+	challenge = _take_challenge(_challenge_key("unlock", user))
+	if not challenge:
+		_refuse(_("Unlocking took too long. Try again."))
+	passkey = _verified(challenge, credential)
+	if passkey.user != user:
+		_refuse()
+	_note_use(passkey)
 
 
 def passkeys(user: str) -> list[dict]:
@@ -183,6 +193,36 @@ def relying_party() -> tuple[str, str]:
 def user_handle(user: str) -> bytes:
 	"""The user's id inside the passkey: a keyed hash, not the email, as WebAuthn asks."""
 	return hmac.new(get_encryption_key().encode(), user.encode(), hashlib.sha256).digest()
+
+
+def _verified(challenge: bytes, credential: dict):
+	"""The passkey that signed this answer to the challenge, once every WebAuthn check passed."""
+	passkey = _passkey_of(credential)
+	if not passkey:
+		_refuse()
+	rp_id, origin = relying_party()
+	try:
+		verified = verify_authentication_response(
+			credential=credential,
+			expected_challenge=challenge,
+			expected_rp_id=rp_id,
+			expected_origin=origin,
+			credential_public_key=base64url_to_bytes(passkey.public_key),
+			credential_current_sign_count=passkey.sign_count,
+			require_user_verification=True,
+		)
+	except (WebAuthnException, ValueError):
+		# not logged: anyone can send these, and they would fill the Error Log
+		_refuse()
+	if not _same_user(credential, passkey.user):
+		_refuse()
+	passkey.sign_count = verified.new_sign_count
+	return passkey
+
+
+def _note_use(passkey):
+	passkey.last_used = now_datetime()
+	passkey.save(ignore_permissions=True)  # the app's own record of the login, not the user's data
 
 
 def _passkey_of(credential: dict):

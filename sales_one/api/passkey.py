@@ -1,6 +1,6 @@
 """Login with fingerprint or face (passkeys) for the Sales One app. The work is in sales_one/passkey.py.
 
-Adding, listing and removing act on the signed-in user's own passkeys only. The two login methods are
+Adding, listing, removing and unlocking the app act on the signed-in user's own passkeys only. The two login methods are
 open to guests: they hand out a one-use challenge and check the phone's signed answer, and are rate
 limited per IP address."""
 
@@ -34,6 +34,19 @@ def get_passkeys() -> list[dict]:
 def remove_passkey(name: str) -> None:
 	access.require_user()
 	passkey.remove(frappe.session.user, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_unlock_options() -> dict:
+	access.require_user()
+	return passkey.unlock_options(frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=LOGINS_A_MINUTE, seconds=60)
+def unlock(credential: dict) -> None:
+	access.require_user()
+	passkey.unlock(frappe.session.user, credential)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

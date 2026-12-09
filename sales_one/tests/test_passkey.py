@@ -111,6 +111,22 @@ class TestPasskey(FrappeTestCase):
 		self.assertFalse(frappe.db.exists(passkey.PASSKEY, mine["name"]))
 		self.assertTrue(frappe.db.exists(passkey.PASSKEY, theirs["name"]))
 
+	def unlock(self, user, phone=None):
+		frappe.set_user(user)
+		options = passkey_api.get_unlock_options()
+		passkey_api.unlock((phone or self.phone).sign_in(options))
+
+	def test_the_app_unlocks_with_the_users_own_passkey(self):
+		row = self.add_passkey()
+		self.unlock(REP)
+		self.assertTrue(frappe.db.get_value(passkey.PASSKEY, row["name"], "last_used"))
+		self.assertIsNone(self.login.user)  # an unlock starts no new session
+
+	def test_the_app_does_not_unlock_with_someone_elses_passkey(self):
+		self.add_passkey()
+		with self.assertRaises(frappe.AuthenticationError):
+			self.unlock(OTHER)
+
 	def test_a_guest_cannot_add_a_passkey(self):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
