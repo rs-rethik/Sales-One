@@ -254,7 +254,7 @@ import PhotoUpload from "@/components/PhotoUpload.vue";
 import LucideContact from "~icons/lucide/contact";
 import SectionCard from "@/components/SectionCard.vue";
 import { emailProblem } from "@/utils/email";
-import { mobileComplete } from "@/utils/phone";
+import { mobileComplete, mobileFromText } from "@/utils/phone";
 import { errorText, get, post } from "@/utils/api";
 import { dueText } from "@/utils/format";
 import { locate, newClientId } from "@/utils/location";
@@ -418,7 +418,7 @@ function fill(fields) {
 	// a company name from the GSTIN stays; the card's own GSTIN may still replace it below
 	if (companyFromGst.value) delete map.company;
 	for (const [from, to] of Object.entries(map)) if (fields[from]) form[to] = fields[from];
-	if (fields.mobile && !complete.value) form.mobile_no = fields.mobile;
+	if (fields.mobile && !complete.value) form.mobile_no = mobileFromText(fields.mobile);
 }
 
 async function save() {

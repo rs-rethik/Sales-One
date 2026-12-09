@@ -80,6 +80,20 @@ export function mobileProblem(value) {
 	return "";
 }
 
+/**
+ * A number as printed or read somewhere (a visiting card: "919843012345", "+91 98430 12345",
+ * "098430 12345") in the saved form, "+91 9843012345". Digits longer than a local number carry their
+ * country code.
+ */
+export function mobileFromText(text) {
+	const trimmed = (text || "").trim();
+	const digits = trimmed.replace(/\D/g, "");
+	if (!digits) return "";
+	const withCode = trimmed.startsWith("+") || digits.length <= 10 ? trimmed : `+${digits}`;
+	const { code, number } = splitMobile(withCode);
+	return joinMobile(code, cleanNumber(code, number));
+}
+
 /** A whole, valid number: it can be looked up and saved. */
 export function mobileComplete(value) {
 	return Boolean(splitMobile(value).number) && !mobileProblem(value);

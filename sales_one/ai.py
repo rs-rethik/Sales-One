@@ -1,10 +1,12 @@
 """Sales One's own AI: one structured call to Anthropic with the key in Sales One Settings.
 
-Used by the reply suggestions and the Fix button in Chat (sales_one/suggest.py). It is separate from
+Used by the reply suggestions and the Fix button in Chat (sales_one/suggest.py) and by visiting card
+reading (sales_one/card_reader.py). It is separate from
 Pranera Connect's AI on purpose: its own key and model, so Sales One's calls never spend Pranera
 Connect's key or budget.
 """
 
+import base64
 import json
 import re
 
@@ -27,6 +29,22 @@ def is_set_up() -> bool:
 
 def complete_json(system: str, user: str, schema: dict, max_tokens: int = 1000) -> dict:
 	"""Ask the model for one JSON object that follows `schema`. Raises on any failure."""
+	return _ask_json(system, user, schema, max_tokens)
+
+
+def read_image_json(system: str, image: bytes, media_type: str, schema: dict, max_tokens: int = 1000) -> dict:
+	"""Ask the model to read a photo (JPG, PNG or WebP) into one JSON object that follows `schema`."""
+	content = [
+		{
+			"type": "image",
+			"source": {"type": "base64", "media_type": media_type, "data": base64.b64encode(image).decode()},
+		},
+		{"type": "text", "text": "Read this photo."},
+	]
+	return _ask_json(system, content, schema, max_tokens)
+
+
+def _ask_json(system: str, content: str | list, schema: dict, max_tokens: int) -> dict:
 	import anthropic
 
 	key = _key()
@@ -38,7 +56,7 @@ def complete_json(system: str, user: str, schema: dict, max_tokens: int = 1000) 
 		model=model,
 		max_tokens=max_tokens,
 		system=system + UNTRUSTED_RULE,
-		messages=[{"role": "user", "content": user}],
+		messages=[{"role": "user", "content": content}],
 		output_config={"format": {"type": "json_schema", "schema": schema}},
 	)
 	if response.stop_reason in ("refusal", "max_tokens"):
