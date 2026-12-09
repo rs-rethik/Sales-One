@@ -57,7 +57,7 @@
 <script setup>
 import { Avatar, Dropdown, useTheme } from "frappe-ui";
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRouter } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
 import BrandName from "@/components/BrandName.vue";
 import { boot } from "@/boot";
@@ -70,9 +70,10 @@ import { ui } from "@/ui";
 defineProps({ showSearch: { type: Boolean, default: true } });
 
 const { currentTheme, toggleTheme } = useTheme();
-const route = useRoute();
+const router = useRouter();
 
 const menu = computed(() => [
+	{ label: "Profile", icon: "user", onClick: () => router.push({ name: "Profile" }) },
 	{
 		label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
 		icon: currentTheme.value === "dark" ? "sun" : "moon",

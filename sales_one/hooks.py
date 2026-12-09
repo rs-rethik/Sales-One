@@ -46,7 +46,10 @@ doc_events = {
 	"Sales Person": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"CRM Territory": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"Employee": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
-	"User": {"on_update": ["sales_one.scope.clear", "sales_one.push.on_user_update"]},
+	"User": {
+		"on_update": ["sales_one.scope.clear", "sales_one.push.on_user_update"],
+		"on_trash": "sales_one.passkey.on_user_trash",
+	},
 	# notifications: each of these only queues a job (sales_one/notify.py)
 	"CRM Lead": {"on_update": "sales_one.notify.on_record_update"},
 	"CRM Deal": {"on_update": "sales_one.notify.on_record_update"},

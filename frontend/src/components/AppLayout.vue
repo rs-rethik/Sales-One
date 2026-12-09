@@ -13,6 +13,7 @@
 		<NavDrawer v-if="MENU_DRAWER" />
 		<SearchDialog />
 		<ConnectTransition />
+		<PasskeyOffer />
 	</div>
 </template>
 
@@ -24,6 +25,7 @@ import BottomBar from "@/components/BottomBar.vue";
 import ConnectTransition from "@/components/ConnectTransition.vue";
 import NavDrawer from "@/components/NavDrawer.vue";
 import NewSheet from "@/components/NewSheet.vue";
+import PasskeyOffer from "@/components/PasskeyOffer.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
 import SideBar from "@/components/SideBar.vue";
 import { MENU_DRAWER } from "@/nav";
