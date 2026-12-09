@@ -67,6 +67,17 @@ def _build(user: str) -> frappe._dict:
 	return scope
 
 
+def region(user: str) -> list[str]:
+	"""The CRM Territories that make the user's region, as their region's head manages them: the
+	user's own for a regional manager, else those of the nearest head above them."""
+	head = user if REGIONAL in frappe.get_roles(user) else _region_head(_sales_person(user))
+	if not head:
+		return []
+	return frappe.get_all(
+		"CRM Territory", filters={"territory_manager": head}, pluck="name", order_by="name asc"
+	)
+
+
 def _sales_person(user: str):
 	employees = frappe.get_all("Employee", filters={"user_id": user}, pluck="name")
 	if not employees:

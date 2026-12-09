@@ -65,6 +65,7 @@ const routes = [
 	page("NewFollowUp", "/new/follow-up", "NewSimple", { kind: "follow-up", form: true }),
 	page("NewExpense", "/new/expense", "NewSimple", { kind: "expense", form: true }),
 	page("Me", "/me", "Me"),
+	page("Profile", "/profile", "Profile"),
 	page("Notifications", "/notifications", "Notifications"),
 	page("NotificationSettings", "/notifications/settings", "NotificationSettings"),
 	page("Stock", "/stock", "Stock"),

@@ -12,6 +12,12 @@ def get_me() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+def get_profile() -> dict:
+	access.require_user()
+	return me.profile(frappe.session.user)
+
+
+@frappe.whitelist(methods=["GET"])
 def get_team(period: str = "month") -> dict:
 	"""The people the user may see (team.members): everyone for a manager, their team for a regional
 	manager, only themselves for a sales person."""

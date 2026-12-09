@@ -105,8 +105,23 @@
 			</template>
 		</template>
 
-		<PasskeyCard ref="passkeyCard" />
-		<AppLockCard @added="passkeyCard?.load()" />
+		<router-link
+			:to="{ name: 'Profile' }"
+			class="panel flex items-center gap-3 px-4 py-3 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+		>
+			<span
+				class="grid size-9 place-items-center rounded-field bg-surface-gray-2 text-ink-gray-7"
+			>
+				<LucideUserRound class="size-5" />
+			</span>
+			<span class="flex min-w-0 flex-1 flex-col">
+				<span class="text-base text-ink-gray-9">Profile and security</span>
+				<span class="truncate text-sm text-ink-gray-6"
+					>App lock, fingerprint or face login</span
+				>
+			</span>
+			<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
+		</router-link>
 
 		<router-link
 			:to="{ name: 'NotificationSettings' }"
@@ -134,8 +149,6 @@ import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
-import AppLockCard from "@/components/AppLockCard.vue";
-import PasskeyCard from "@/components/PasskeyCard.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
 import { boot } from "@/boot";
@@ -144,7 +157,6 @@ import { errorText, get } from "@/utils/api";
 import { rupees } from "@/utils/format";
 
 const router = useRouter();
-const passkeyCard = ref(null);
 
 const data = ref(null);
 const loading = ref(false);
