@@ -91,12 +91,18 @@ export async function logInWithPasskey() {
 
 // App lock: the signed-in user's own finger or face, checked by the server. No new session.
 export async function unlockWithPasskey() {
-	const options = await post(`${API}.get_unlock_options`);
-	// only this phone's own passkey unlocks it; one removed elsewhere can't
+	const credential = await confirmWithPasskey("unlock");
+	await post(`${API}.unlock`, { credential });
+}
+
+// The signed-in user's finger or face, answered for one purpose ("unlock", "password"): the server
+// checks the answer with the call it goes with.
+export async function confirmWithPasskey(purpose) {
+	const options = await post(`${API}.get_confirm_options`, { purpose });
+	// only this phone's own passkey counts; one removed elsewhere doesn't
 	if (!options.allowCredentials?.some((c) => c.id === passkeyHere()))
 		throw new Error(NO_PASSKEY);
-	const credential = await askPhone(options);
-	await post(`${API}.unlock`, { credential: answerOf(credential) });
+	return answerOf(await askPhone(options));
 }
 export const NO_PASSKEY =
 	"You have no fingerprint or face login any more. Log in with your password.";

@@ -113,7 +113,7 @@ class TestPasskey(FrappeTestCase):
 
 	def unlock(self, user, phone=None):
 		frappe.set_user(user)
-		options = passkey_api.get_unlock_options()
+		options = passkey_api.get_confirm_options("unlock")
 		passkey_api.unlock((phone or self.phone).sign_in(options))
 
 	def test_the_app_unlocks_with_the_users_own_passkey(self):

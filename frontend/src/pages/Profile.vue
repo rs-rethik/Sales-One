@@ -56,10 +56,11 @@
 				</p>
 			</SectionCard>
 
-			<!-- security: one place for fingerprint login and app lock -->
+			<!-- security: one place for app lock, fingerprint login and password -->
 			<h2 class="px-1 pt-2 text-sm font-semibold text-ink-gray-6">Security</h2>
 			<AppLockCard @added="passkeyCard?.load()" />
 			<PasskeyCard ref="passkeyCard" />
+			<PasswordCard />
 		</template>
 	</PageBody>
 </template>
@@ -67,13 +68,14 @@
 <script setup>
 // The signed-in user's profile, from the avatar menu: who they are, their place at work (Sales
 // Person, who they report to, region, Employee record), and their phone's security: app lock and
-// fingerprint or face login.
+// fingerprint or face login, and password.
 import dayjs from "dayjs";
 import { Avatar, Button } from "frappe-ui";
 import { computed, ref } from "vue";
 import AppLockCard from "@/components/AppLockCard.vue";
 import PageBody from "@/components/PageBody.vue";
 import PasskeyCard from "@/components/PasskeyCard.vue";
+import PasswordCard from "@/components/PasswordCard.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { errorText, get } from "@/utils/api";
 

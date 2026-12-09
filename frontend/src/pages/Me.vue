@@ -117,7 +117,7 @@
 			<span class="flex min-w-0 flex-1 flex-col">
 				<span class="text-base text-ink-gray-9">Profile and security</span>
 				<span class="truncate text-sm text-ink-gray-6"
-					>App lock, fingerprint or face login</span
+					>App lock, fingerprint, password</span
 				>
 			</span>
 			<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />

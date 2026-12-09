@@ -10,8 +10,8 @@ two factors already. Frappe's own checks after login still apply: allowed IP add
 py_webauthn does the checks: the challenge, the site's origin and domain, the signature, that the user
 verified (finger or face, not only a tap) and that the phone's counter didn't go back.
 
-App lock uses the same passkey: opening the app, the signed-in user unlocks it with their finger or face
-(unlock). The lock itself lives on the phone; this checks the unlock."""
+App lock and password change use the same passkey: the signed-in user confirms it's them with their finger
+or face (confirm). The lock itself lives on the phone; this checks the answer."""
 
 import hashlib
 import hmac
@@ -47,6 +47,7 @@ RP_NAME = "Sales One"
 TIMEOUT_MS = 60000  # how long the phone waits for the finger or face
 CHALLENGE_TTL = 120  # seconds a challenge stays valid; longer than the phone's own wait
 DEVICE_LENGTH = 140
+PURPOSES = ("unlock", "password")  # what a signed-in user confirms with their passkey
 
 
 def registration_options(user: str) -> dict:
@@ -131,9 +132,12 @@ def log_in(token: str, credential: dict):
 	frappe.local.login_manager.login_as(passkey.user)
 
 
-def unlock_options(user: str) -> dict:
-	"""App lock: the phone is asked for this user's own passkeys only, so it goes straight to the
-	finger or face instead of offering a list of accounts."""
+def confirm_options(user: str, purpose: str) -> dict:
+	"""The signed-in user confirms it's them (app lock, password change): the phone is asked for this
+	user's own passkeys only, so it goes straight to the finger or face instead of a list of accounts.
+	Each purpose keeps its own challenge, so an answer for one can't be used for the other."""
+	if purpose not in PURPOSES:
+		frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(PURPOSES), purpose))
 	rp_id, _origin = relying_party()
 	options = generate_authentication_options(
 		rp_id=rp_id,
@@ -144,15 +148,15 @@ def unlock_options(user: str) -> dict:
 			for credential in frappe.get_all(PASSKEY, filters={"user": user}, pluck="credential_id")
 		],
 	)
-	_keep_challenge(_challenge_key("unlock", user), options.challenge)
+	_keep_challenge(_challenge_key(purpose, user), options.challenge)
 	return json.loads(options_to_json(options))
 
 
-def unlock(user: str, credential: dict):
-	"""App lock: the signed-in user proves it's still them with their own passkey. No new session."""
-	challenge = _take_challenge(_challenge_key("unlock", user))
+def confirm(user: str, credential: dict, purpose: str):
+	"""Check that the signed-in user answered with their own passkey. No new session."""
+	challenge = _take_challenge(_challenge_key(purpose, user)) if purpose in PURPOSES else None
 	if not challenge:
-		_refuse(_("Unlocking took too long. Try again."))
+		_refuse(_("That took too long. Try again."))
 	passkey = _verified(challenge, credential)
 	if passkey.user != user:
 		_refuse()
