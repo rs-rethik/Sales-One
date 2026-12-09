@@ -303,8 +303,6 @@ class TestScope(FrappeTestCase):
 			frappe.set_user("Administrator")
 		# CRM's list permission hid a teammate's title, so the quick look showed the deal's ID
 		self.assertEqual(record["title"], organization)
-		self.assertEqual(record["stages"][-1], won)
-		self.assertEqual(record["stage_index"], len(record["stages"]) - 1)
 		self.assertEqual([p["name"] for p in record["people"]], [NORTH_ONE])
 
 

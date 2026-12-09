@@ -1,56 +1,160 @@
 <template>
 	<PageBody title="Pipeline" :subtitle="subtitle" width="lg" hero>
 		<div class="flex flex-col gap-3">
-			<label class="relative flex items-center">
-				<span class="sr-only">Search deals and leads</span>
-				<LucideSearch
-					class="pointer-events-none absolute left-3.5 size-4 text-ink-gray-5"
-				/>
-				<input
-					v-model="text"
-					type="search"
-					placeholder="Search deals and leads"
-					autocomplete="off"
-					class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
-				/>
-			</label>
-			<PillTabs v-model="view" :tabs="tabs" />
-			<!-- whose records: mine, my region or team, and the queues a regional manager clears -->
-			<div v-if="reaches.length > 1" class="flex items-center gap-2">
-				<LucideUsersRound class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
-				<PillTabs v-model="reach" :tabs="reaches" aria-label="Whose records" />
+			<div class="flex items-center gap-2">
+				<label class="relative flex min-w-0 flex-1 items-center">
+					<span class="sr-only">Search deals and leads</span>
+					<LucideSearch
+						class="pointer-events-none absolute left-3.5 size-4 text-ink-gray-5"
+					/>
+					<input
+						v-model="text"
+						type="search"
+						placeholder="Search deals and leads"
+						autocomplete="off"
+						class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					/>
+				</label>
+				<!-- a phone: every filter in one sheet, so the list keeps the screen -->
+				<button
+					v-if="phone"
+					type="button"
+					class="tap relative grid size-11 shrink-0 place-items-center rounded-field border transition-colors"
+					:class="
+						filterCount
+							? 'border-transparent bg-brand-soft text-brand-ink'
+							: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+					"
+					:aria-label="`Filter: ${filterSummary}`"
+					aria-haspopup="dialog"
+					@click="filtering = true"
+				>
+					<LucideSlidersHorizontal class="size-5" aria-hidden="true" />
+					<span
+						v-if="filterCount"
+						class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
+						>{{ filterCount }}</span
+					>
+				</button>
 			</div>
-			<!-- on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
-			<div
-				v-if="reach === 'team' && (people.length || owner)"
-				class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5"
-				role="radiogroup"
-				aria-label="Whose records"
+			<p v-if="phone" class="flex items-center gap-2 text-sm text-ink-gray-6">
+				<span class="min-w-0 flex-1 truncate">{{ filterSummary }}</span>
+				<button
+					v-if="filterCount"
+					type="button"
+					class="tap shrink-0 rounded-control px-2 py-1 font-medium text-brand-ink hover:bg-surface-gray-2"
+					@click="clearFilters"
+				>
+					Clear
+				</button>
+			</p>
+			<!-- the filters: in a row on a laptop, in the Filter sheet on a phone -->
+			<component
+				:is="phone ? BottomSheet : 'div'"
+				v-bind="
+					phone
+						? {
+								modelValue: filtering,
+								title: 'Filter',
+								'onUpdate:modelValue': (value) => (filtering = value),
+						  }
+						: {}
+				"
 			>
-				<button
-					type="button"
-					role="radio"
-					:aria-checked="!owner"
-					class="tap min-h-9 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
-					:class="!owner ? selected : unselected"
-					@click="owner = ''"
-				>
-					Everyone
-				</button>
-				<button
-					v-for="person in shownPeople"
-					:key="person.name"
-					type="button"
-					role="radio"
-					:aria-checked="owner === person.name"
-					class="tap flex min-h-9 shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-sm font-medium transition-colors"
-					:class="owner === person.name ? selected : unselected"
-					@click="owner = person.name"
-				>
-					<InitialsAvatar :name="person.full_name" size="xs" />
-					{{ firstName(person.full_name) }}
-				</button>
-			</div>
+				<div class="flex flex-col gap-3" :class="phone && 'gap-5 px-5 pb-5 pt-1'">
+					<section class="flex flex-col gap-2">
+						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Show</h3>
+						<PillTabs v-model="view" :tabs="tabs" :class="phone && 'flex-wrap'" />
+					</section>
+					<!-- a phone's list: one stage, or all of them -->
+					<section v-if="phone && stageOptions.length" class="flex flex-col gap-2">
+						<h3 class="text-sm font-semibold text-ink-gray-8">Stage</h3>
+						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Stage">
+							<button
+								v-for="option in [{ stage: '', count: null }, ...stageOptions]"
+								:key="option.stage"
+								type="button"
+								role="radio"
+								:aria-checked="stage === option.stage"
+								class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+								:class="stage === option.stage ? selected : unselected"
+								@click="stage = option.stage"
+							>
+								{{ option.stage || "All stages" }}
+								<span
+									v-if="option.count !== null"
+									class="tabular-nums opacity-70"
+									>{{ option.count }}</span
+								>
+							</button>
+						</div>
+					</section>
+					<!-- whose records: mine, my region or team, and the queues a regional manager clears -->
+					<h3
+						v-if="phone && reaches.length > 1"
+						class="-mb-1 text-sm font-semibold text-ink-gray-8"
+					>
+						Whose
+					</h3>
+					<div v-if="reaches.length > 1" class="flex items-center gap-2">
+						<LucideUsersRound
+							v-if="!phone"
+							class="size-4 shrink-0 text-ink-gray-5"
+							aria-hidden="true"
+						/>
+						<PillTabs
+							v-model="reach"
+							:tabs="reaches"
+							:class="phone && 'flex-wrap'"
+							aria-label="Whose records"
+						/>
+					</div>
+					<!-- on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
+					<div
+						v-if="reach === 'team' && (people.length || owner)"
+						class="no-scrollbar flex gap-1.5 pb-0.5"
+						:class="phone ? 'flex-wrap' : '-mx-4 overflow-x-auto px-4'"
+						role="radiogroup"
+						aria-label="Whose records"
+					>
+						<button
+							type="button"
+							role="radio"
+							:aria-checked="!owner"
+							class="tap min-h-9 shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+							:class="!owner ? selected : unselected"
+							@click="owner = ''"
+						>
+							Everyone
+						</button>
+						<button
+							v-for="person in shownPeople"
+							:key="person.name"
+							type="button"
+							role="radio"
+							:aria-checked="owner === person.name"
+							class="tap flex min-h-9 shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-sm font-medium transition-colors"
+							:class="owner === person.name ? selected : unselected"
+							@click="owner = person.name"
+						>
+							<InitialsAvatar :name="person.full_name" size="xs" />
+							{{ firstName(person.full_name) }}
+						</button>
+					</div>
+				</div>
+				<template v-if="phone" #footer>
+					<div class="safe-bottom border-t border-outline-gray-1 px-4 py-3">
+						<Button
+							variant="solid"
+							size="lg"
+							class="btn-lg w-full"
+							@click="filtering = false"
+						>
+							Show {{ view === "leads" ? "leads" : "deals" }}
+						</Button>
+					</div>
+				</template>
+			</component>
 			<p
 				v-if="boot.has_sales_person === false && !boot.is_manager"
 				class="rounded-field bg-surface-amber-1 px-3 py-2 text-sm text-ink-gray-8"
@@ -81,7 +185,17 @@
 				:columns="deals.columns"
 				@select="(index) => dealBoard?.showColumn(index)"
 			/>
+			<PipelineList
+				v-if="phone"
+				:columns="deals.columns"
+				:stage="stage"
+				:days="deals.days"
+				:show-owner="reach !== 'mine'"
+				:searching="Boolean(text.trim())"
+				@open="open"
+			/>
 			<PipelineBoard
+				v-else
 				ref="dealBoard"
 				:columns="deals.columns"
 				:days="deals.days"
@@ -119,12 +233,23 @@
 		<!-- leads: one column per status, dragged like deals -->
 		<template v-else-if="view === 'leads' && leads">
 			<p
-				v-if="!leads.count && text"
+				v-if="!leads.count && text && !phone"
 				class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 			>
 				No open leads match your search.
 			</p>
+			<PipelineList
+				v-if="phone"
+				:columns="leads.columns"
+				:stage="stage"
+				:days="leads.days"
+				:show-owner="reach !== 'mine'"
+				:searching="Boolean(text.trim())"
+				noun="leads"
+				@open="open"
+			/>
 			<PipelineBoard
+				v-else
 				:columns="leads.columns"
 				:days="leads.days"
 				:show-owner="reach !== 'mine'"
@@ -140,12 +265,14 @@
 
 <script setup>
 import { Button } from "frappe-ui";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import BottomSheet from "@/components/BottomSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import PipelineBoard from "@/components/PipelineBoard.vue";
+import PipelineList from "@/components/PipelineList.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
 import StageBars from "@/components/StageBars.vue";
@@ -183,6 +310,14 @@ const whose = (row) =>
 		? ""
 		: [row.owner_name || "Unassigned", row.territory].filter(Boolean).join(" · ");
 const text = ref("");
+// a phone lists the stages one under another and keeps its filters in a sheet; a laptop has the board
+const narrow = window.matchMedia("(max-width: 767px)");
+const phone = ref(narrow.matches);
+const onWidth = (event) => (phone.value = event.matches);
+narrow.addEventListener("change", onWidth);
+onBeforeUnmount(() => narrow.removeEventListener("change", onWidth));
+const filtering = ref(false);
+const stage = ref("");
 const deals = ref(null);
 const leads = ref(null);
 const loading = ref(false);
@@ -208,6 +343,39 @@ const subtitle = computed(() => {
 	if (view.value === "leads" && leads.value) return `${leads.value.count} open leads`;
 	return "";
 });
+
+// the stages of the list shown, with how many each has
+const stageOptions = computed(() => {
+	const board =
+		view.value === "leads" ? leads.value : view.value === "open" ? deals.value : null;
+	return (board?.columns || []).map((column) => ({ stage: column.stage, count: column.count }));
+});
+// how many filters differ from the default: Deals, every stage, mine, everyone
+const filterCount = computed(
+	() =>
+		Number(view.value !== "open") +
+		Number(Boolean(stage.value)) +
+		Number(reach.value !== "mine") +
+		Number(Boolean(owner.value))
+);
+const filterSummary = computed(() => {
+	const person = shownPeople.value.find((p) => p.name === owner.value);
+	return [
+		tabs.value.find((t) => t.value === view.value)?.label,
+		["open", "leads"].includes(view.value) && (stage.value || "All stages"),
+		reaches.find((r) => r.value === reach.value)?.label,
+		person && firstName(person.full_name),
+	]
+		.filter(Boolean)
+		.join(" · ");
+});
+
+function clearFilters() {
+	view.value = "open";
+	stage.value = "";
+	reach.value = "mine";
+	owner.value = "";
+}
 
 async function load() {
 	loading.value = true;
@@ -243,9 +411,12 @@ function open(row) {
 const dealBoard = ref(null);
 // a mouse or trackpad drags straight away; a finger presses and holds first
 const finePointer = window.matchMedia("(pointer: fine)").matches;
-const hint = finePointer
-	? "Tap a card for a quick look. Drag it to another status, or focus it and press ← or →."
-	: "Tap a card for a quick look. To move it, press and hold, then drag it to another status.";
+const hint = computed(() => {
+	if (phone.value) return "Tap a card for a quick look. Open it to change its status.";
+	return finePointer
+		? "Tap a card for a quick look. Drag it to another status, or focus it and press ← or →."
+		: "Tap a card for a quick look. To move it, press and hold, then drag it to another status.";
+});
 
 async function move(row, to) {
 	const columns = (row.doctype === "CRM Lead" ? leads.value : deals.value).columns;
@@ -287,6 +458,7 @@ watch(reach, (value) => {
 watch(owner, (value) => {
 	if (!value) router.replace({ query: {} });
 });
+watch(view, () => (stage.value = ""));
 watch([view, reach, owner], () => {
 	loaded.value = false;
 	deals.value = null;
