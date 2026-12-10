@@ -1,216 +1,170 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
-			<HeroBand>
-				<div class="flex items-start gap-3">
-					<div class="flex min-w-0 flex-1 flex-col gap-1.5">
-						<p class="text-sm font-medium text-ink-gray-6">
-							{{ now.format("dddd, D MMMM") }}
-						</p>
-						<h1
-							class="text-[1.75rem] font-bold leading-9 tracking-tight text-title [text-wrap:balance]"
+			<div class="page-frame flex flex-col pb-10 pt-3">
+				<div class="page-col page-col-md flex flex-col gap-4">
+					<!-- signed in, but not a Sales One user -->
+					<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
+						<span
+							class="grid size-10 place-items-center rounded-field bg-surface-amber-2 text-ink-amber-8"
 						>
-							Today
-						</h1>
-						<p v-if="dayLine" class="text-base text-ink-gray-6">{{ dayLine }}</p>
-					</div>
-					<button
-						v-if="boot.can_use"
-						type="button"
-						class="tap grid size-10 shrink-0 place-items-center rounded-pill text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						aria-label="Refresh"
-						:disabled="loading"
-						@click="load"
-					>
-						<LucideRefreshCw
-							class="size-4"
-							:class="loading && data && 'animate-spin'"
-						/>
-					</button>
-				</div>
-				<StatTiles v-if="data" :tiles="tiles" @select="scrollTo" />
-				<div
-					v-else-if="boot.can_use && loading"
-					class="grid grid-cols-2 gap-2 sm:grid-cols-4"
-					aria-busy="true"
-					aria-label="Loading your day"
-				>
-					<div
-						v-for="n in 4"
-						:key="n"
-						class="h-[76px] animate-pulse rounded-field bg-surface-gray-2"
-					/>
-				</div>
-			</HeroBand>
+							<LucideLock class="size-5" />
+						</span>
+						<div class="flex flex-col gap-1">
+							<h1 class="text-lg font-semibold text-ink-gray-9">
+								You don't have access to Sales One yet
+							</h1>
+							<p class="text-base text-ink-gray-6">
+								Ask your manager to give your user the Sales One User role, then
+								sign in again.
+							</p>
+						</div>
+					</section>
 
-			<div class="page-frame flex flex-col gap-4 pb-10 pt-4">
-				<!-- signed in, but not a Sales One user -->
-				<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
-					<span
-						class="grid size-10 place-items-center rounded-field bg-surface-amber-2 text-ink-amber-8"
-					>
-						<LucideLock class="size-5" />
-					</span>
-					<div class="flex flex-col gap-1">
-						<h2 class="text-lg font-semibold text-ink-gray-9">
-							You don't have access to Sales One yet
-						</h2>
-						<p class="text-base text-ink-gray-6">
-							Ask your manager to give your user the Sales One User role, then sign
-							in again.
-						</p>
-					</div>
-				</section>
-
-				<template v-else>
-					<div
-						v-if="!data && loading"
-						class="flex flex-col gap-4"
-						aria-busy="true"
-						aria-label="Loading your day"
-					>
+					<template v-else>
+						<h1 class="sr-only">Today</h1>
 						<div
-							v-for="n in 2"
-							:key="n"
-							class="h-40 animate-pulse rounded-card bg-surface-gray-2"
-						/>
-					</div>
+							v-if="!data && loading"
+							class="flex flex-col gap-4"
+							aria-busy="true"
+							aria-label="Loading your day"
+						>
+							<div class="h-44 animate-pulse rounded-card bg-surface-gray-2" />
+							<div class="h-9 w-2/3 animate-pulse rounded-full bg-surface-gray-2" />
+							<div class="h-40 animate-pulse rounded-card bg-surface-gray-2" />
+						</div>
 
-					<div
-						v-else-if="!data && error"
-						class="panel flex flex-col items-start gap-3 p-5"
-					>
-						<p class="text-base text-ink-gray-8">{{ error }}</p>
-						<Button @click="load">Try again</Button>
-					</div>
+						<div
+							v-else-if="!data && error"
+							class="panel flex flex-col items-start gap-3 p-5"
+						>
+							<p class="text-base text-ink-gray-8">{{ error }}</p>
+							<Button @click="load">Try again</Button>
+						</div>
 
-					<template v-else-if="data">
-						<!-- on a laptop: follow-ups on the left, leads, deals and items on the right -->
-						<div class="grid items-start gap-4 md:grid-cols-2">
-							<div class="flex min-w-0 flex-col gap-4">
-								<SectionCard
-									:ref="(el) => (sections.tasks_today = el)"
-									title="Today's tasks"
-									:count="data.tasks_today.total"
-									subtitle="Due today"
-									:more="moreText(data.tasks_today)"
-								>
-									<FollowUpList
-										:rows="data.tasks_today.rows"
-										:now="now"
-										:busy="busyTask"
-										empty-text="No tasks due today."
-										@done="complete"
-										@move="move"
-										@open="openRecord"
-									/>
-								</SectionCard>
+						<template v-else-if="data">
+							<UpNextCard
+								v-if="upNext"
+								:task="upNext"
+								:now="now"
+								:busy="busyTask === upNext.name"
+								@open="openTask"
+								@message="message"
+								@log="logResult"
+							/>
+							<section
+								v-else
+								class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3.5 text-base text-brand-ink"
+							>
+								<LucideCircleCheck class="size-5 shrink-0" />
+								Nothing due today. A good day to call a new lead.
+							</section>
 
-								<SectionCard
-									v-if="data.overdue.total"
-									:ref="(el) => (sections.overdue = el)"
-									title="Overdue follow-ups"
-									:count="data.overdue.total"
-									subtitle="Past their due date, oldest first"
-									:more="moreText(data.overdue)"
-								>
-									<FollowUpList
-										:rows="data.overdue.rows"
-										:now="now"
-										:busy="busyTask"
-										@done="complete"
-										@move="move"
-										@open="openRecord"
-									/>
-								</SectionCard>
-							</div>
-							<div class="flex min-w-0 flex-col gap-4">
-								<SectionCard
-									v-if="data.new_leads.total"
-									:ref="(el) => (sections.new_leads = el)"
-									title="New leads waiting for you"
-									:count="data.new_leads.total"
-									subtitle="Nobody has called, written or noted anything yet"
-									:more="moreText(data.new_leads)"
-								>
+							<div class="flex flex-col gap-2.5">
+								<PillTabs v-model="tab" :tabs="tabs" />
+
+								<template v-if="tab === 'tasks'">
+									<div
+										v-if="data.overdue.total"
+										class="flex items-center gap-2 rounded-card bg-surface-amber-2 py-2 pl-3.5 pr-2"
+										role="status"
+									>
+										<p class="min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-amber-8">
+											{{ overdueText }}
+										</p>
+										<Button
+											size="sm"
+											class="shrink-0"
+											:loading="movingAll"
+											@click="moveOverdue"
+											>Move to tomorrow</Button
+										>
+									</div>
+									<div class="panel overflow-hidden">
+										<TaskList
+											:rows="taskRows"
+											:now="now"
+											:busy="busyTask"
+											empty-text="No tasks due today."
+											@done="complete"
+											@open="openTask"
+											@message="message"
+										/>
+										<p
+											v-if="hiddenTasks"
+											class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+										>
+											and {{ hiddenTasks }} more
+										</p>
+									</div>
+								</template>
+
+								<div v-else-if="tab === 'new'" class="panel overflow-hidden">
 									<RecordList
+										v-if="data.new_leads.total"
 										:rows="data.new_leads.rows"
 										kind="new"
 										:currency="data.currency"
 										@open="openRecord"
 									/>
-								</SectionCard>
+									<p v-else class="px-4 py-4 text-base text-ink-gray-6">
+										No new leads waiting for you.
+									</p>
+									<p
+										v-if="moreText(data.new_leads)"
+										class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+									>
+										{{ moreText(data.new_leads) }}
+									</p>
+								</div>
 
-								<SectionCard
-									v-if="data.past_closing.total"
-									:ref="(el) => (sections.past_closing = el)"
-									title="Deals past their closing date"
-									:count="data.past_closing.total"
-									subtitle="Still open: win, lose or move the date"
-									:more="moreText(data.past_closing)"
-								>
-									<RecordList
-										:rows="data.past_closing.rows"
-										kind="past"
-										:currency="data.currency"
-										@open="openRecord"
-									/>
-								</SectionCard>
-
-								<SectionCard
-									v-if="data.idle_leads.total"
-									:ref="(el) => (sections.idle_leads = el)"
-									title="Leads with no action"
-									:count="data.idle_leads.total"
-									:subtitle="`No call, note, task or message for ${data.idle_leads.days}+ days`"
-									:more="moreText(data.idle_leads)"
-								>
-									<RecordList
-										:rows="data.idle_leads.rows"
-										kind="idle"
-										:currency="data.currency"
-										@open="openRecord"
-									/>
-								</SectionCard>
-
-								<SectionCard
-									v-if="data.idle_deals.total"
-									:ref="(el) => (sections.idle_deals = el)"
-									title="Deals with no action"
-									:count="data.idle_deals.total"
-									:subtitle="`No call, note, task or message for ${data.idle_deals.days}+ days`"
-									:more="moreText(data.idle_deals)"
-								>
-									<RecordList
-										:rows="data.idle_deals.rows"
-										kind="idle"
-										:currency="data.currency"
-										@open="openRecord"
-									/>
-								</SectionCard>
-
-								<section
-									v-if="allClear"
-									class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-base text-ink-gray-8"
-								>
-									<LucideCircleCheck class="size-5 shrink-0 text-ink-green-7" />
-									No leads or deals are waiting on you. Nice work.
-								</section>
-
-								<SectionCard
-									title="Top-selling items"
-									:subtitle="`Most ordered across the company, last ${data.top_items.days} days`"
-								>
-									<TopItems
-										:rows="data.top_items.rows"
-										:days="data.top_items.days"
-										@open="(code) => (shownItem = code)"
-									/>
-								</SectionCard>
+								<template v-else>
+									<section
+										v-for="group in waitingGroups"
+										:key="group.key"
+										class="panel flex flex-col overflow-hidden"
+									>
+										<h2
+											class="px-4 pt-3 text-sm font-semibold text-ink-gray-6"
+										>
+											{{ group.title }}
+											<span class="tabular-nums text-ink-gray-5">{{
+												data[group.key].total
+											}}</span>
+										</h2>
+										<RecordList
+											:rows="data[group.key].rows"
+											:kind="group.kind"
+											:currency="data.currency"
+											@open="openRecord"
+										/>
+										<p
+											v-if="moreText(data[group.key])"
+											class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+										>
+											{{ moreText(data[group.key]) }}
+										</p>
+									</section>
+									<p
+										v-if="!waitingGroups.length"
+										class="panel flex items-center gap-3 px-4 py-4 text-base text-ink-gray-6"
+									>
+										<LucideCircleCheck
+											class="size-5 shrink-0 text-ink-green-7"
+										/>
+										No leads or deals are waiting on you. Nice work.
+									</p>
+								</template>
 							</div>
-						</div>
+
+							<SellingFast
+								:rows="data.top_items.rows"
+								:days="data.top_items.days"
+								@open="(code) => (shownItem = code)"
+							/>
+						</template>
 					</template>
-				</template>
+				</div>
 			</div>
 		</main>
 		<RecordSheet v-model="shown" :currency="data?.currency" @moved="load" />
@@ -220,75 +174,73 @@
 
 <script setup>
 import { Button } from "frappe-ui";
-import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import FollowUpList from "@/components/FollowUpList.vue";
-import HeroBand from "@/components/HeroBand.vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
-import SectionCard from "@/components/SectionCard.vue";
-import StatTiles from "@/components/StatTiles.vue";
+import SellingFast from "@/components/SellingFast.vue";
 import StockSheet from "@/components/StockSheet.vue";
-import TopItems from "@/components/TopItems.vue";
+import TaskList from "@/components/TaskList.vue";
+import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
+import { openCompose } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
+import { toast } from "@/utils/toast";
 
 const now = ref(dayjs());
 const data = ref(null);
 const loading = ref(false);
 const error = ref("");
 const busyTask = ref(null);
+const movingAll = ref(false);
 const shown = ref(null);
 const shownItem = ref(null);
-const sections = reactive({});
+const tab = ref("tasks");
 
-const needsAction = computed(() => {
-	const d = data.value;
-	return d.past_closing.total + d.idle_leads.total + d.idle_deals.total;
+// what waits on the user besides tasks and new leads
+const WAITING = [
+	{ key: "past_closing", title: "Deals past their closing date", kind: "past" },
+	{ key: "idle_leads", title: "Leads with no action", kind: "idle" },
+	{ key: "idle_deals", title: "Deals with no action", kind: "idle" },
+];
+const waitingGroups = computed(() => WAITING.filter((group) => data.value[group.key].total));
+const waitingTotal = computed(() =>
+	WAITING.reduce((sum, group) => sum + data.value[group.key].total, 0)
+);
+
+const tabs = computed(() => [
+	{
+		value: "tasks",
+		label: "Tasks",
+		count: data.value.overdue.total + data.value.tasks_today.total,
+	},
+	{ value: "new", label: "New leads", count: data.value.new_leads.total },
+	{ value: "waiting", label: "Waiting on me", count: waitingTotal.value },
+]);
+
+// overdue first, so they are cleared first
+const taskRows = computed(() => [...data.value.overdue.rows, ...data.value.tasks_today.rows]);
+const hiddenTasks = computed(
+	() => data.value.overdue.total + data.value.tasks_today.total - taskRows.value.length
+);
+
+// Up next: today's next task still to come, else the oldest overdue one, else today's first
+const upNext = computed(() => {
+	const today = data.value.tasks_today.rows;
+	return (
+		today.find((row) => !dayjs(row.due_date).isBefore(now.value)) ||
+		data.value.overdue.rows[0] ||
+		today[0] ||
+		null
+	);
 });
-const allClear = computed(() => !data.value.new_leads.total && !needsAction.value);
 
-const tiles = computed(() => {
-	const d = data.value;
-	return [
-		{
-			key: "overdue",
-			value: d.overdue.total,
-			label: "Overdue",
-			alert: true,
-		},
-		{
-			key: "tasks_today",
-			value: d.tasks_today.total,
-			label: "Today's tasks",
-		},
-		{
-			key: "new_leads",
-			value: d.new_leads.total,
-			label: "New leads",
-		},
-		{
-			key:
-				["past_closing", "idle_leads", "idle_deals"].find((k) => d[k].total) ||
-				"tasks_today",
-			value: needsAction.value,
-			label: "Needs action",
-		},
-	];
-});
-
-// Under the heading: what the day holds, in a few words ("7 overdue, 2 due today").
-const dayLine = computed(() => {
-	const d = data.value;
-	if (!d) return "";
-	const parts = [
-		d.overdue.total && `${d.overdue.total} overdue`,
-		d.tasks_today.total && `${d.tasks_today.total} due today`,
-		d.new_leads.total &&
-			`${d.new_leads.total} new ${d.new_leads.total === 1 ? "lead" : "leads"}`,
-	].filter(Boolean);
-	return parts.length ? `${parts.join(", ")}.` : "Nothing is due. A clear day.";
+const overdueText = computed(() => {
+	const count = data.value.overdue.total;
+	return count === 1
+		? "1 follow-up is overdue. Clear it first."
+		: `${count} follow-ups are overdue. Clear them first.`;
 });
 
 function moreText(section) {
@@ -313,35 +265,60 @@ async function load() {
 	}
 }
 
-async function changeTask(row, method, values, message) {
+async function complete(row) {
 	busyTask.value = row.name;
 	try {
 		Object.assign(
 			data.value,
-			await post(`sales_one.api.today.${method}`, { task: row.name, ...values })
+			await post("sales_one.api.today.complete_task", { task: row.name })
 		);
-		toast.success(message);
+		toast.success(`Done: ${row.title}`);
+		return true;
 	} catch (e) {
 		toast.error(errorText(e, "The task couldn't be changed. Try again."));
+		return false;
 	} finally {
 		busyTask.value = null;
 	}
 }
 
-function complete(row) {
-	changeTask(row, "complete_task", {}, `Done: ${row.title}`);
+async function moveOverdue() {
+	movingAll.value = true;
+	try {
+		Object.assign(data.value, await post("sales_one.api.today.move_overdue_to_tomorrow"));
+		toast.success("Overdue follow-ups moved to tomorrow");
+	} catch (e) {
+		toast.error(errorText(e, "The follow-ups couldn't be moved. Try again."));
+	} finally {
+		movingAll.value = false;
+	}
 }
 
-function move(row, day) {
-	changeTask(row, "move_task", { due_date: day }, `Moved to ${dayjs(day).format("ddd D MMM")}`);
+function recordOf(task) {
+	return task.reference_docname
+		? { doctype: task.reference_doctype, name: task.reference_docname }
+		: null;
+}
+
+function openTask(task) {
+	if (recordOf(task)) shown.value = recordOf(task);
 }
 
 function openRecord(record) {
 	shown.value = record;
 }
 
-function scrollTo(key) {
-	sections[key]?.$el?.scrollIntoView({ behavior: "smooth", block: "start" });
+function message(task) {
+	const record = recordOf(task);
+	openCompose("whatsapp", {
+		phone: task.mobile_no,
+		record: record && { ...record, title: task.reference_title },
+	});
+}
+
+// Log result: the task is done; its lead or deal opens to note where it now stands (status)
+async function logResult(task) {
+	if ((await complete(task)) && recordOf(task)) shown.value = recordOf(task);
 }
 
 // Fresh lists when the rep comes back to the app, and the clock moves on its own.

@@ -181,6 +181,19 @@ class TestToday(FrappeTestCase):
 		self.assertNotIn("Yarn-Old", codes)
 		self.assertNotIn("Yarn-Draft", codes)
 
+	def test_move_overdue_to_tomorrow_keeps_the_time(self):
+		late = make_task(REP, "Send sample swatches", add_days(self.today_noon, -2))
+		due_today = make_task(REP, "Call about the quote", self.today_noon)
+		frappe.set_user(REP)
+
+		result = api.move_overdue_to_tomorrow()
+		moved = get_datetime(frappe.db.get_value("CRM Task", late, "due_date"))
+		self.assertEqual((moved.date(), moved.hour), (add_days(getdate(), 1), 12))
+		self.assertEqual(
+			get_datetime(frappe.db.get_value("CRM Task", due_today, "due_date")), self.today_noon
+		)
+		self.assertEqual(result["overdue"]["total"], 0)
+
 	def test_complete_and_move_a_task(self):
 		task = make_task(REP, "Send revised quote", add_days(self.today_noon, -1))
 		frappe.set_user(REP)
