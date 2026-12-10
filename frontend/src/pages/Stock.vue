@@ -223,7 +223,7 @@
 							large
 							zoom
 							:alt="row.commercial_name || row.item_name || row.name"
-							class="absolute left-2.5 top-1/2 -translate-y-1/2"
+							class="absolute left-[calc(0.625rem+1px)] top-1/2 -translate-y-1/2"
 						/>
 					</li>
 				</ul>
