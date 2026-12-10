@@ -12,7 +12,7 @@ from bisect import bisect_right
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Count, Sum
+from frappe.query_builder.functions import Concat_ws, Count, Sum
 from frappe.utils import flt, strip_html
 from frappe.utils.caching import redis_cache
 
@@ -24,7 +24,9 @@ MAX_BATCH_MATCHES = 20
 QTY_PRECISION = 3
 ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no", "description"]
 # Pranera's own Item fields, read where the site has them: the name the item is sold under, and its HSN
-OPTIONAL_ITEM_FIELDS = ["commercial_name", "gst_hsn_code"]
+OPTIONAL_ITEM_FIELDS = ["commercial_name", "gst_hsn_code", "color", "width"]
+# what a Sales Person searches stock by, each word in any of them: "mars cuff z greige 14.5"
+SEARCH_FIELDS = ["name", "item_name", "commercial_name", "color", "width"]
 # a catalogue card shows the start of the description; the item's sheet shows all of it
 SHORT_DESCRIPTION = 140
 ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
@@ -69,16 +71,51 @@ def stock_list(text: str | None = None, start: int = 0) -> dict:
 	"""The Stock page: every stock item, or those matching the text, with stock free to sell first
 	(most first), then the rest by name, with totals over all warehouses. The text also finds a batch
 	number: its item is listed, with the batch it matched."""
-	pattern = _like_pattern(text or "")
-	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
-	found = _batches_matching(text) if pattern else {}
-	if found:
-		or_filters["name"] = ["in", list(found)]
-	names, more = _stock_first(ITEM_FILTERS, or_filters, start)
+	words = _search_words(text)
+	if words:
+		found = _batches_matching(text)
+		matches = _items_matching(words)
+		for code in found:
+			matches.setdefault(code, "")
+		names, more = _searched_page(matches, start)
+	else:
+		found = {}
+		names, more = _stock_first(ITEM_FILTERS, None, start)
 	rows = _with_stock_and_rate(_items_in_order(names))
 	for row in rows:
 		row.batch_no = found.get(row.name)
 	return {"rows": rows, "more": more}
+
+
+def _search_words(text: str | None) -> list[str]:
+	"""The typed words, ready for LIKE: invisible characters dropped, % and _ taken literally."""
+	words = [word.replace("%", "").replace("_", r"\_") for word in visible(text).split()]
+	return [word for word in words if word]
+
+
+def _items_matching(words: list[str]) -> dict[str, str]:
+	"""{item: item name} for the stock items with every word somewhere in their code, name, commercial
+	name, colour or width, in any order. One query over the joined fields; the caller checks Item
+	permission on the page."""
+	item = frappe.qb.DocType("Item")
+	meta = frappe.get_meta("Item")
+	searched = Concat_ws(" ", *[item[f] for f in SEARCH_FIELDS if f == "name" or meta.has_field(f)])
+	query = frappe.qb.from_(item).select(item.name, item.item_name)
+	for field, value in ITEM_FILTERS.items():
+		query = query.where(item[field] == value)
+	for word in words:
+		query = query.where(searched.like(f"%{word}%"))
+	return dict(query.run())
+
+
+def _searched_page(matches: dict[str, str], start: int) -> tuple[list[str], bool]:
+	"""One page of the matches ({item: item name}): stock free to sell first, most first, then the
+	rest by name, checked against the user's Item permissions a chunk at a time."""
+	position = {code: index for index, code in enumerate(in_stock_order())}
+	stocked = sorted((code for code in matches if code in position), key=position.get)
+	rest = sorted((code for code in matches if code not in position), key=lambda c: matches[c].lower())
+	page, _passed = _ranked_page(ITEM_FILTERS, stocked + rest, start)
+	return page[:PAGE], len(page) > PAGE
 
 
 def _batches_matching(text: str) -> dict:
@@ -155,8 +192,8 @@ def _matches_stock_first(filters: dict, or_filters: dict, ranked: list[str], sta
 
 
 def _ranked_page(filters: dict, ranked: list[str], start: int) -> tuple[list[str], int]:
-	"""The unfiltered list: walks the ranking a chunk at a time until the page is full, instead of
-	checking every ranked item. Returns the page and how many in-stock items it passed."""
+	"""Walks the ordered item names a chunk at a time, keeping those the user may see, until the page
+	is full, instead of checking every name. Returns the page and how many names it kept."""
 	allowed = []
 	for offset in range(0, len(ranked), RANKED_CHUNK):
 		chunk = ranked[offset : offset + RANKED_CHUNK]
