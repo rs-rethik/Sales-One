@@ -46,7 +46,10 @@
 							:type="item.has_batch_no ? 'button' : undefined"
 							role="row"
 							class="grid w-full grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] items-center gap-2 px-3 py-2.5 text-left text-sm"
-							:class="item.has_batch_no && 'hover:bg-surface-gray-1'"
+							:class="[
+								item.has_batch_no && 'hover:bg-surface-gray-1',
+								expanded === row.warehouse && 'bg-surface-gray-1 font-medium',
+							]"
 							:aria-expanded="
 								item.has_batch_no ? expanded === row.warehouse : undefined
 							"
@@ -124,7 +127,7 @@ import BatchList from "@/components/BatchList.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import { errorText, get } from "@/utils/api";
-import { quantity } from "@/utils/format";
+import { breakable, quantity } from "@/utils/format";
 
 // v-model holds the item code to show, or null.
 const itemCode = defineModel({ type: String, default: null });
@@ -146,9 +149,6 @@ const subtitle = computed(() => {
 	if (!count) return item.value?.name || "";
 	return `Stocked in ${count} warehouse${count === 1 ? "" : "s"}`;
 });
-
-// a warehouse code ("NAP_E1/GF/D01") wraps after a "/" or "_", not in the middle of a part
-const breakable = (name) => (name || "").replace(/([/_])/g, "$1\u200b");
 
 function toggle(warehouse) {
 	expanded.value = expanded.value === warehouse ? null : warehouse;
