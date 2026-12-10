@@ -19,6 +19,8 @@
 						<span class="h-1 w-10 rounded-full bg-surface-gray-4" />
 					</div>
 					<header class="flex shrink-0 items-start gap-3 px-5 pb-2 pt-3">
+						<!-- e.g. the item's photo before its name -->
+						<slot name="lead" />
 						<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 							<h2 class="text-lg font-semibold text-ink-gray-9">{{ title }}</h2>
 							<p v-if="subtitle" class="truncate text-sm text-ink-gray-6">

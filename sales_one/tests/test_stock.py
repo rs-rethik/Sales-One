@@ -140,3 +140,25 @@ class TestStock(FrappeTestCase):
 		self.assertEqual([r.name for r in by_name], [empty, few, many, held])
 		with self.assertRaisesRegex(frappe.ValidationError, "by stock or by name"):
 			api.get_catalogue("sotestcat", sort="price")
+
+	def test_stock_list_shows_every_stock_item_free_to_sell_first(self):
+		from sales_one import stock
+
+		empty = make_stock_item("SO-TEST-LIST-A", "SOTESTLIST A EMPTY")
+		many = make_stock_item("SO-TEST-LIST-B", "SOTESTLIST B MANY")
+		# not a sales item: the Stock page still lists it, the catalogue doesn't
+		few = make_stock_item("SO-TEST-LIST-C", "SOTESTLIST C FEW", is_sales_item=0)
+		receive(few, 5, STORES)
+		receive(many, 50, STORES)
+		stock.in_stock_order.clear_cache()
+
+		frappe.set_user(REP)
+		rows = api.get_stock_list("sotestlist")["rows"]
+		self.assertEqual([r.name for r in rows], [many, few, empty])
+		self.assertEqual((rows[0].in_stock, rows[0].available), (50, 50))
+		# no text: every stock item, so the page has a list before anything is typed
+		self.assertTrue(api.get_stock_list()["rows"])
+
+		frappe.set_user(NO_STOCK)
+		with self.assertRaises(frappe.PermissionError):
+			api.get_stock_list()
