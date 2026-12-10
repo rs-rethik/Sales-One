@@ -12,7 +12,7 @@ from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
 from sales_one.pipeline import OPEN_TASK
-from sales_one.stage import deal_of, lost_reasons
+from sales_one.stage import deal_of, lost_reasons, stage_names
 
 FIELDS = {
 	DEAL: [
@@ -75,7 +75,7 @@ def get(doctype: str, name: str) -> dict:
 			"doctype": doctype,
 			"title": next((doc.get(f) for f in SPEC[doctype]["title"] if doc.get(f)), None) or name,
 			"owner_name": frappe.utils.get_fullname(owner) if owner else None,
-			"stages": _stage_names(doctype),
+			"stages": stage_names(doctype),
 			"tasks": tasks,
 			"next_task": tasks[0] if tasks else None,
 			"timeline": timeline(doctype, name),
@@ -184,10 +184,6 @@ def _item(kind: str, title: str, text, row) -> dict:
 		"time": str(row.get("creation") or row.get("modified") or ""),
 		"by": frappe.utils.get_fullname(by) if by else None,
 	}
-
-
-def _stage_names(doctype: str) -> list[dict]:
-	return frappe.get_all(f"{doctype} Status", fields=["name", "type"], order_by="position asc, creation asc")
 
 
 def _products(doc) -> list[dict]:

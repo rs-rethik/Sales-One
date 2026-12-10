@@ -276,7 +276,7 @@
 			/>
 			<p class="text-sm text-ink-gray-5">{{ hint }}</p>
 		</template>
-		<RecordSheet v-model="shown" />
+		<RecordSheet v-model="shown" @moved="load" />
 	</PageBody>
 </template>
 
