@@ -4,7 +4,7 @@
 		:is="canZoom ? 'button' : 'span'"
 		:type="canZoom ? 'button' : undefined"
 		class="grid shrink-0 place-items-center overflow-hidden rounded-field bg-surface-gray-2 text-ink-gray-5"
-		:class="[large ? 'size-12' : 'size-10', canZoom && 'tap']"
+		:class="large ? 'size-12' : 'size-10'"
 		:aria-label="canZoom ? `Zoom photo${alt ? ` of ${alt}` : ''}` : undefined"
 		@click.stop="canZoom && showPhoto(image, alt)"
 	>
