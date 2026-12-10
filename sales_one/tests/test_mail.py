@@ -148,6 +148,38 @@ class TestMail(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			api.reply(first, text="Not mine")
 
+	def test_a_new_email_goes_from_the_mailbox_in_a_thread_of_its_own(self):
+		from sales_one.api import mail as api
+
+		frappe.set_user(REP)
+		with patch("frappe.core.doctype.communication.communication.Communication.send_email"):
+			made = api.send_new(
+				ACCOUNT, "buyer@example.com, purchase@example.com", "Rate for 30s", "Dear Sir,\nRates below."
+			)
+		row = frappe.db.get_value(
+			"Communication",
+			made["thread"],
+			["sender", "recipients", "subject", "email_account", "sales_one_thread", "content"],
+			as_dict=True,
+		)
+		self.assertEqual((row.sender, row.subject), (ADDRESS, "Rate for 30s"))
+		self.assertEqual(row.recipients, "buyer@example.com, purchase@example.com")
+		self.assertEqual((row.email_account, row.sales_one_thread), (ACCOUNT, made["thread"]))
+		self.assertIn("Dear Sir,<br>Rates below.", row.content)
+		self.assertEqual(api.get_thread(made["thread"])["subject"], "Rate for 30s")
+
+	def test_a_new_email_needs_the_users_mailbox_and_good_addresses(self):
+		from sales_one.api import mail as api
+
+		frappe.set_user(REP)
+		with self.assertRaises(frappe.InvalidEmailAddressError):
+			api.send_new(ACCOUNT, "not an address", "Rate", "Hello")
+		with self.assertRaisesRegex(frappe.ValidationError, "subject"):
+			api.send_new(ACCOUNT, CUSTOMER, " ", "Hello")
+		frappe.set_user(OTHER)
+		with self.assertRaises(frappe.PermissionError):
+			api.send_new(ACCOUNT, CUSTOMER, "Rate", "Hello")
+
 	def test_a_reply_can_answer_an_earlier_mail(self):
 		first = self._mail("Sample request", cc="purchase@example.com")
 		ours = self._mail("Re: Sample request", minutes=3, in_reply_to=first, received=False)

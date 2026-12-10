@@ -56,6 +56,24 @@ def reply(
 	return mail_send.reply(thread, text, bool(reply_all), files, mail=mail)
 
 
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60)
+def send_new(
+	account: str,
+	to: str,
+	subject: str,
+	text: str = "",
+	cc: str | None = None,
+	files: list[str] | None = None,
+	doctype: str | None = None,
+	name: str | None = None,
+) -> dict:
+	"""A new email from one of the user's mailboxes, kept on the lead or deal it is about, if any.
+	Returns its thread."""
+	access.require_user()
+	return mail_send.compose(account, to, subject, text, cc, files, (doctype, name) if doctype else None)
+
+
 @frappe.whitelist(methods=["GET"])
 def attachment(file: str):
 	access.require_user()

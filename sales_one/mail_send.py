@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import split_emails
 
-from sales_one.mail import COMM, THREAD, clean_subject, thread_mails
+from sales_one.mail import COMM, THREAD, accounts_of, clean_subject, thread_mails
 from sales_one.mail_threads import tell
 
 
@@ -54,6 +54,72 @@ def reply(
 	)
 	tell(last.email_account, name)
 	return {"name": made["name"]}
+
+
+def compose(
+	account: str,
+	to: str,
+	subject: str,
+	text: str = "",
+	cc: str | None = None,
+	files: list[str] | None = None,
+	record: tuple[str, str] | None = None,
+) -> dict:
+	"""Write a new email from one of the user's mailboxes. It starts its own thread; with `record`
+	(a lead or deal the user reaches) the mail is kept on that record's timeline."""
+	from frappe.core.doctype.communication.email import _make
+
+	if account not in accounts_of():
+		frappe.throw(_("You can't send from the mailbox {0}.").format(account), frappe.PermissionError)
+	sender = frappe.db.get_value("Email Account", account, ["email_id", "enable_outgoing"], as_dict=True)
+	if not sender or not sender.enable_outgoing:
+		frappe.throw(_("The mailbox {0} can't send mail.").format(account))
+	recipients, copies = _addresses(to), _addresses(cc)
+	if not recipients:
+		frappe.throw(_("Add who the email is to."))
+	subject = (subject or "").strip()
+	if not subject:
+		frappe.throw(_("Add a subject."))
+	if not (text or "").strip() and not files:
+		frappe.throw(_("Write the email or attach a file."))
+	doctype, name = record or (None, None)
+	if doctype:
+		_check_record(doctype, name)
+	# _make skips Communication permissions on purpose: access here is the mailbox, checked above
+	made = _make(
+		doctype=doctype,
+		name=name,
+		content=_html(text),
+		subject=subject,
+		sender=sender.email_id,
+		sender_full_name=frappe.utils.get_fullname(frappe.session.user),
+		recipients=recipients,
+		cc=copies,
+		send_email=True,
+		attachments=_own_files(files),
+	)
+	# Frappe sets no account on a mail it sends; this one belongs to the mailbox, in a thread of its own
+	frappe.db.set_value(
+		COMM, made["name"], {"email_account": account, THREAD: made["name"]}, update_modified=False
+	)
+	tell(account, made["name"])
+	return {"thread": made["name"]}
+
+
+def _addresses(value: str | None) -> list[str]:
+	"""Typed addresses, each checked: "a@x.com, b@y.com" or one per line."""
+	addresses = _unique(split_emails((value or "").replace("\n", ",")))
+	for address in addresses:
+		frappe.utils.validate_email_address(address, throw=True)
+	return addresses
+
+
+def _check_record(doctype: str, name: str):
+	from sales_one import scope
+
+	if doctype not in ("CRM Lead", "CRM Deal") or not name:
+		frappe.throw(_("An email can be kept on a lead or a deal, not on {0}.").format(doctype))
+	scope.check_access(doctype, name, "read")
 
 
 def _answered(mails: list[dict], mail: str | None) -> dict:

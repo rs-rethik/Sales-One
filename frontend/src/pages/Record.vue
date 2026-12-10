@@ -26,7 +26,7 @@
 					<button
 						type="button"
 						class="tap grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-surface-gray-9 active:scale-[0.97] sm:flex sm:w-auto sm:gap-1.5 sm:pl-3 sm:pr-3.5 sm:text-sm sm:font-medium"
-						aria-label="Actions: call, chat, visit, quote"
+						aria-label="Actions: call, chat, email, visit, quote"
 						title="Actions"
 						@click="acting = true"
 					>
@@ -353,11 +353,7 @@
 			</section>
 			<!-- call, chat, visit, quote, order: one tap away in a sheet, so the page opens on its tabs -->
 			<BottomSheet v-model="acting" title="Actions" :subtitle="record.title">
-				<div
-					class="grid gap-2 px-5 pb-5 pt-2"
-					:class="doctype === 'CRM Deal' ? 'grid-cols-5' : 'grid-cols-4'"
-					@click="acting = false"
-				>
+				<div class="grid grid-cols-3 gap-2 px-5 pb-5 pt-2" @click="acting = false">
 					<a
 						v-if="record.mobile_no"
 						:href="`tel:${record.mobile_no}`"
@@ -376,12 +372,31 @@
 					>
 						<LucideMessageCircle class="size-5" /> Chat
 					</router-link>
+					<!-- no chat yet: start one, to the record's mobile, linked to the record -->
+					<button
+						v-else-if="boot.has_inbox"
+						type="button"
+						class="action"
+						@click="startChat"
+					>
+						<LucideMessageCirclePlus class="size-5" /> Chat
+					</button>
 					<span
 						v-else
 						class="action action-off"
 						aria-disabled="true"
-						title="No WhatsApp chat linked"
+						title="You have no WhatsApp number"
 						><LucideMessageCircle class="size-5" /> Chat</span
+					>
+					<button v-if="boot.has_mail" type="button" class="action" @click="startMail">
+						<LucideMail class="size-5" /> Email
+					</button>
+					<span
+						v-else
+						class="action action-off"
+						aria-disabled="true"
+						title="You have no mailbox"
+						><LucideMail class="size-5" /> Email</span
 					>
 					<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
 						<LucideMapPin class="size-5" /> Visit
@@ -441,6 +456,7 @@ import StageSheet from "@/components/StageSheet.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
 import { markRead, notes } from "@/notifications";
+import { openCompose } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, exactMoney, money, quantity } from "@/utils/format";
@@ -469,6 +485,15 @@ const primary = computed(() => {
 });
 
 // A quote or order for a deal goes to its ERPNext customer: a deal without one sets it up first.
+// write first to the lead or deal's contact: the new chat or email is kept on this record
+function startChat() {
+	openCompose("whatsapp", { phone: record.value.mobile_no || "", record: context.value });
+}
+
+function startMail() {
+	openCompose("email", { email: record.value.email || "", record: context.value });
+}
+
 function sellTo(kind) {
 	const form = kind === "order" ? "NewOrder" : "NewQuotation";
 	if (doctype === "CRM Deal" && !record.value?.customer && boot.customer_wizard)
