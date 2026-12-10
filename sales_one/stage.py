@@ -39,6 +39,11 @@ def _check_reason(lost_reason: str | None, lost_notes: str | None):
 		frappe.throw(_("Type why it was lost, since the reason is Other."))
 
 
+def stage_names(doctype: str) -> list[dict]:
+	"""The statuses a lead or deal moves through, in CRM's order, each with its type (Open, Won...)."""
+	return frappe.get_all(f"{doctype} Status", fields=["name", "type"], order_by="position asc, creation asc")
+
+
 def lost_reasons() -> list[str]:
 	# a master list every Sales One user needs for the Move sheet, whatever their Desk roles: read as
 	# CRM's own statuses are (the caller has passed Sales One's role gate)

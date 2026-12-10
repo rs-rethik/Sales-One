@@ -213,7 +213,7 @@
 				</template>
 			</div>
 		</main>
-		<RecordSheet v-model="shown" :currency="data?.currency" />
+		<RecordSheet v-model="shown" :currency="data?.currency" @moved="load" />
 		<StockSheet v-model="shownItem" />
 	</div>
 </template>

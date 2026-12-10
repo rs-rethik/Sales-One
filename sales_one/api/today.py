@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-from sales_one import access, assignment, scope, today
+from sales_one import access, assignment, scope, stage, today
 from sales_one.attention import SPEC
 
 RECORD_FIELDS = {
@@ -87,6 +87,11 @@ def get_record(doctype: str, name: str) -> dict:
 		limit_page_length=10,
 	)
 	record["people"] = assignment.people(doctype, name)
+	# the status can be changed from the quick view, as on the full record
+	record["can_edit"] = scope.can(doctype, name, "write")
+	if record["can_edit"]:
+		record["stages"] = stage.stage_names(doctype)
+		record["lost_reasons"] = stage.lost_reasons()
 	return record
 
 

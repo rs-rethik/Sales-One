@@ -21,8 +21,22 @@
 					>
 						<template v-if="isDeal">{{ valueText }}</template>
 					</p>
+					<!-- tap to change the status here, as on the full record -->
+					<button
+						v-if="record.can_edit"
+						type="button"
+						class="tap flex shrink-0 items-center gap-1 rounded-full py-1 pl-2.5 pr-2 text-sm font-semibold"
+						:class="stageTone"
+						:aria-label="`Status: ${record.status}. Change status`"
+						@click="moving = true"
+					>
+						{{ record.status }}
+						<LucideChevronDown class="size-4" />
+					</button>
 					<span
-						class="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand-ink"
+						v-else
+						class="shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold"
+						:class="stageTone"
 						>{{ record.status }}</span
 					>
 				</div>
@@ -123,6 +137,16 @@
 				</router-link>
 			</div>
 		</template>
+		<StageSheet
+			v-if="record?.can_edit"
+			v-model="moving"
+			:doctype="record.doctype"
+			:name="target?.name || record.name"
+			:status="record.status"
+			:stages="record.stages"
+			:reasons="record.lost_reasons"
+			@moved="moved"
+		/>
 	</BottomSheet>
 </template>
 
@@ -133,14 +157,18 @@ import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import StageSheet from "@/components/StageSheet.vue";
 import { errorText, get } from "@/utils/api";
 import { dueText, money } from "@/utils/format";
 
 // v-model holds { doctype, name } of the record to show, or null.
 const target = defineModel({ type: Object, default: null });
 const props = defineProps({ currency: { type: String, default: "INR" } });
+// the status changed: the list behind refreshes
+const emit = defineEmits(["moved"]);
 
 const record = ref(null);
+const moving = ref(false);
 const loading = ref(false);
 const error = ref("");
 
@@ -192,7 +220,31 @@ const facts = computed(() => {
 	return list;
 });
 
-watch(target, async (value) => {
+const stageType = computed(
+	() => record.value?.stages?.find((s) => s.name === record.value.status)?.type
+);
+const stageTone = computed(
+	() =>
+		({
+			Won: "bg-surface-green-2 text-ink-green-8",
+			Lost: "bg-surface-red-2 text-ink-red-8",
+			"On Hold": "bg-surface-amber-2 text-ink-amber-8",
+		}[stageType.value] || "bg-brand-soft text-brand-ink")
+);
+
+// read again in place, so the sheet shows the new status without flashing back to loading
+async function moved() {
+	emit("moved");
+	try {
+		record.value = await get("sales_one.api.today.get_record", target.value);
+	} catch {
+		// the change is saved; the sheet keeps what it had
+	}
+}
+
+watch(target, load);
+
+async function load(value) {
 	if (!value) return;
 	loading.value = true;
 	error.value = "";
@@ -207,5 +259,5 @@ watch(target, async (value) => {
 	} finally {
 		loading.value = false;
 	}
-});
+}
 </script>
