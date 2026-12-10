@@ -8,38 +8,85 @@
 			<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
 
 			<template v-else-if="record">
-				<!-- the figure that matters, and where it stands -->
-				<div class="flex items-center gap-3">
-					<!-- a deal leads with its value; a lead has none, so only its status shows -->
-					<p
-						class="min-w-0 flex-1 truncate font-bold leading-tight tracking-tight tabular-nums"
-						:class="
-							record.deal_value
-								? 'text-[2rem] text-ink-gray-9'
-								: 'text-lg text-ink-gray-5'
-						"
-					>
-						<template v-if="isDeal">{{ valueText }}</template>
-					</p>
-					<!-- tap to change the status here, as on the full record -->
-					<button
-						v-if="record.can_edit"
-						type="button"
-						class="tap flex shrink-0 items-center gap-1 rounded-full py-1 pl-2.5 pr-2 text-sm font-semibold"
-						:class="stageTone"
-						:aria-label="`Status: ${record.status}. Change status`"
-						@click="moving = true"
-					>
-						{{ record.status }}
-						<LucideChevronDown class="size-4" />
-					</button>
-					<span
-						v-else
-						class="shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold"
-						:class="stageTone"
-						>{{ record.status }}</span
-					>
-				</div>
+				<!-- a deal leads with its value; a lead has none -->
+				<p
+					v-if="isDeal"
+					class="truncate font-bold leading-tight tracking-tight tabular-nums"
+					:class="
+						record.deal_value
+							? 'text-[2rem] text-ink-gray-9'
+							: 'text-lg text-ink-gray-5'
+					"
+				>
+					{{ valueText }}
+				</p>
+
+				<!-- where it stands: a big target to change it, as on the full record -->
+				<button
+					v-if="record.can_edit"
+					type="button"
+					class="tap flex min-h-12 w-full items-center gap-3 rounded-field px-4 py-2.5 text-left"
+					:class="stageTone"
+					:aria-label="`Status: ${record.status}. Change status`"
+					@click="moving = true"
+				>
+					<span class="size-2.5 shrink-0 rounded-full" :class="stageDot" />
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="text-xs font-medium opacity-75">Status</span>
+						<span class="truncate text-base font-semibold">{{ record.status }}</span>
+					</span>
+					<span class="flex shrink-0 items-center gap-1 text-sm font-medium">
+						Change <LucideChevronDown class="size-4" />
+					</span>
+				</button>
+				<p
+					v-else
+					class="flex min-h-12 items-center gap-3 rounded-field px-4 py-2.5"
+					:class="stageTone"
+				>
+					<span class="size-2.5 shrink-0 rounded-full" :class="stageDot" />
+					<span class="text-base font-semibold">{{ record.status }}</span>
+				</p>
+
+				<!-- the customer's contact person: who to call or message -->
+				<section
+					class="flex flex-col gap-3 rounded-card border border-outline-gray-2 p-3.5"
+					aria-label="Contact"
+				>
+					<div class="flex items-center gap-3">
+						<InitialsAvatar :name="contactName" />
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span class="truncate text-base font-semibold text-ink-gray-9">{{
+								contactName
+							}}</span>
+							<a
+								v-if="record.mobile_no"
+								:href="`tel:${record.mobile_no}`"
+								class="truncate text-sm tabular-nums text-ink-gray-7"
+								>{{ record.mobile_no }}</a
+							>
+							<span v-else class="text-sm text-ink-gray-5">No mobile number</span>
+						</span>
+					</div>
+					<div v-if="record.mobile_no" class="grid grid-cols-2 gap-2">
+						<a
+							:href="`tel:${record.mobile_no}`"
+							class="tap flex h-11 items-center justify-center gap-2 rounded-pill bg-surface-gray-2 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+							:aria-label="`Call ${contactName}`"
+						>
+							<LucidePhone class="size-4" /> Call
+						</a>
+						<button
+							v-if="canMessage"
+							type="button"
+							class="tap flex h-11 items-center justify-center gap-2 rounded-pill bg-[#25D366]/15 text-base font-medium text-[#0b7a3a] hover:bg-[#25D366]/25"
+							:aria-label="`WhatsApp ${contactName}`"
+							@click="message"
+						>
+							<LucideMessageCircle class="size-4" /> WhatsApp
+						</button>
+					</div>
+				</section>
 
 				<dl
 					v-if="facts.length"
@@ -54,26 +101,7 @@
 				</dl>
 
 				<section class="flex flex-col gap-1">
-					<h3 class="pb-1 text-sm font-semibold text-ink-gray-6">People</h3>
-					<div v-if="contactName" class="flex items-center gap-3 py-1.5">
-						<InitialsAvatar :name="contactName" />
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base font-medium text-ink-gray-9">{{
-								contactName
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6">{{
-								["Contact", record.organization].filter(Boolean).join(" · ")
-							}}</span>
-						</span>
-						<a
-							v-if="record.mobile_no"
-							:href="`tel:${record.mobile_no}`"
-							class="tap grid size-10 shrink-0 place-items-center rounded-full bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3"
-							:aria-label="`Call ${contactName}`"
-						>
-							<LucidePhone class="size-4" />
-						</a>
-					</div>
+					<h3 class="pb-1 text-sm font-semibold text-ink-gray-6">Our team</h3>
 					<div
 						v-for="person in record.people"
 						:key="person.name"
@@ -89,10 +117,7 @@
 							}}</span>
 						</span>
 					</div>
-					<p
-						v-if="!contactName && !record.people.length"
-						class="text-base text-ink-gray-6"
-					>
+					<p v-if="!record.people.length" class="text-base text-ink-gray-6">
 						Nobody is on it yet.
 					</p>
 				</section>
@@ -120,8 +145,16 @@
 		</div>
 		<template v-if="record" #footer>
 			<div class="flex shrink-0 gap-2 border-t border-outline-gray-1 px-5 py-3">
+				<button
+					v-if="record.email && boot.has_mail"
+					type="button"
+					class="flex h-11 items-center gap-2 rounded-pill bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+					@click="email"
+				>
+					<LucideMail class="size-4" /> Email
+				</button>
 				<a
-					v-if="record.email"
+					v-else-if="record.email"
 					:href="`mailto:${record.email}`"
 					class="flex h-11 items-center gap-2 rounded-pill bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3"
 				>
@@ -155,9 +188,12 @@
 // its open follow-ups, with a way into the full record.
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import StageSheet from "@/components/StageSheet.vue";
+import { boot } from "@/boot";
+import { openCompose } from "@/ui";
 import { errorText, get } from "@/utils/api";
 import { dueText, money } from "@/utils/format";
 
@@ -167,6 +203,7 @@ const props = defineProps({ currency: { type: String, default: "INR" } });
 // the status changed: the list behind refreshes
 const emit = defineEmits(["moved"]);
 
+const router = useRouter();
 const record = ref(null);
 const moving = ref(false);
 const loading = ref(false);
@@ -193,10 +230,27 @@ const valueText = computed(() =>
 		? money(record.value.deal_value, record.value.currency || props.currency)
 		: "No value yet"
 );
-const contactName = computed(() => {
-	const r = record.value;
-	return r.lead_name && r.lead_name !== r.title ? r.lead_name : "";
-});
+const contactName = computed(() => record.value.lead_name || record.value.title);
+const context = computed(() => ({
+	doctype: record.value.doctype,
+	name: record.value.name,
+	title: record.value.title,
+}));
+// WhatsApp: the linked chat, or a new one to the contact's mobile
+const canMessage = computed(() => boot.has_inbox);
+
+function message() {
+	open.value = false;
+	if (record.value.chat)
+		router.push({ name: "ChatThread", params: { name: record.value.chat } });
+	else openCompose("whatsapp", { phone: record.value.mobile_no, record: context.value });
+}
+
+function email() {
+	const to = record.value.email;
+	open.value = false;
+	openCompose("email", { email: to, record: context.value });
+}
 
 const facts = computed(() => {
 	const r = record.value;
@@ -222,6 +276,11 @@ const facts = computed(() => {
 
 const stageType = computed(
 	() => record.value?.stages?.find((s) => s.name === record.value.status)?.type
+);
+const stageDot = computed(
+	() =>
+		({ Won: "bg-success", Lost: "bg-danger", "On Hold": "bg-warning" }[stageType.value] ||
+		"bg-brand")
 );
 const stageTone = computed(
 	() =>

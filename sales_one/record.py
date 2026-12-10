@@ -86,7 +86,7 @@ def get(doctype: str, name: str) -> dict:
 			# a customer the wizard made stays disabled until the office checks and enables it
 			"customer_disabled": bool(customer and frappe.db.get_value("Customer", customer, "disabled")),
 			"quotes": _quotes(customer),
-			"chat": _chat(doctype, name),
+			"chat": linked_chat(doctype, name),
 			"can_edit": scope.can(doctype, name, "write"),
 			# converting and the customer set-up run in CRM's own code: for the owner or an assignee
 			"is_mine": scope.get().everything or scope.is_mine(doctype, name),
@@ -286,7 +286,7 @@ def _quotes(customer: str | None) -> list[dict]:
 	return rows
 
 
-def _chat(doctype: str, name: str) -> str | None:
+def linked_chat(doctype: str, name: str) -> str | None:
 	"""The Pranera Connect chat linked to the record, if any. Opening it checks the user's chat access."""
 	if "periskope_connector" not in frappe.get_installed_apps():
 		return None
