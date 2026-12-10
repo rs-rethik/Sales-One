@@ -10,9 +10,16 @@
 			</div>
 			<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
 			<template v-else-if="item">
+				<PillTabs
+					v-if="item.has_batch_no && item.warehouses.length"
+					v-model="view"
+					:tabs="VIEWS"
+					aria-label="Show stock by"
+				/>
 				<p v-if="!item.warehouses.length" class="text-base text-ink-gray-6">
 					No stock of this item in any warehouse.
 				</p>
+				<ItemBatches v-else-if="view === 'batch'" :item-code="item.name" />
 				<div
 					v-else
 					class="overflow-hidden rounded-card border border-outline-gray-2"
@@ -104,12 +111,12 @@
 						>
 					</div>
 				</div>
-				<p v-if="item.reserved" class="text-sm text-ink-gray-6">
+				<p v-if="view === 'warehouse' && item.reserved" class="text-sm text-ink-gray-6">
 					{{ quantity(item.reserved, item.stock_uom) }} is held for sales orders, so less
 					is available than in stock.
 				</p>
 				<p
-					v-if="item.has_batch_no && item.warehouses.length"
+					v-if="view === 'warehouse' && item.has_batch_no && item.warehouses.length"
 					class="text-sm text-ink-gray-5"
 				>
 					Tap a warehouse to see its batches.
@@ -121,11 +128,13 @@
 
 <script setup>
 // One item's stock: a table of the warehouses that hold it (in stock and available) with the
-// total. A batch item's warehouse opens its batches.
+// total. A batch item's warehouse opens its batches, and By batch lists all its batches at once.
 import { computed, ref, watch } from "vue";
 import BatchList from "@/components/BatchList.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import ItemBatches from "@/components/ItemBatches.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
+import PillTabs from "@/components/PillTabs.vue";
 import { errorText, get } from "@/utils/api";
 import { breakable, quantity } from "@/utils/format";
 
@@ -136,6 +145,11 @@ const item = ref(null);
 const loading = ref(false);
 const error = ref("");
 const expanded = ref(null);
+const VIEWS = [
+	{ value: "warehouse", label: "By warehouse" },
+	{ value: "batch", label: "By batch" },
+];
+const view = ref("warehouse");
 
 const open = computed({
 	get: () => !!itemCode.value,
@@ -162,6 +176,7 @@ watch(
 		error.value = "";
 		item.value = null;
 		expanded.value = null;
+		view.value = "warehouse";
 		try {
 			item.value = await get("sales_one.api.stock.get_item_stock", { item_code: code });
 		} catch (e) {

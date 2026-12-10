@@ -305,25 +305,57 @@ def item_stock(item_code: str) -> dict:
 	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
 
 
-def batches(item_code: str, warehouse: str) -> dict:
-	"""The batches of the item in the warehouse that hold stock, most first."""
+def batches(item_code: str, warehouse: str | None = None) -> dict:
+	"""The batches of the item that hold stock, most first: in the one warehouse, or in all of them
+	with what each warehouse holds of each batch."""
 	item = _item(item_code)
 	if not item.has_batch_no:
 		frappe.throw(_("Item {0} isn't kept in batches.").format(item_code))
 	from erpnext.stock.doctype.batch.batch import get_batch_qty
 
 	# Batch read is not given to sales roles; the caller may read stock levels (checked in the API),
-	# and only batch numbers and quantities leave this function.
-	qty = {}
+	# and only batch numbers, warehouses and quantities leave this function.
+	held = {}
 	for row in get_batch_qty(item_code=item_code, warehouse=warehouse) or []:
-		qty[row.get("batch_no")] = qty.get(row.get("batch_no"), 0) + flt(row.get("qty"))
-	rows = [
-		{"batch_no": batch_no, "qty": flt(value, QTY_PRECISION)}
-		for batch_no, value in qty.items()
-		if batch_no and flt(value, QTY_PRECISION) > 0
-	]
+		batch_no, qty = row.get("batch_no"), flt(row.get("qty"))
+		if batch_no:
+			places = held.setdefault(batch_no, {})
+			places[row.get("warehouse")] = places.get(row.get("warehouse"), 0) + qty
+	rows = [_batch_row(batch_no, places) for batch_no, places in held.items()]
+	rows = [row for row in rows if row["qty"] > 0]
 	rows.sort(key=lambda r: (-r["qty"], r["batch_no"]))
-	return {"rows": rows[:MAX_BATCHES], "total": len(rows), "stock_uom": item.stock_uom}
+	shown = rows[:MAX_BATCHES]
+	if not warehouse:
+		_name_warehouses(shown)
+	return {"rows": shown, "total": len(rows), "stock_uom": item.stock_uom}
+
+
+def _batch_row(batch_no: str, places: dict) -> dict:
+	warehouses = [
+		{"warehouse": name, "qty": flt(qty, QTY_PRECISION)}
+		for name, qty in places.items()
+		if name and flt(qty, QTY_PRECISION) > 0
+	]
+	warehouses.sort(key=lambda w: -w["qty"])
+	return {"batch_no": batch_no, "qty": flt(sum(places.values()), QTY_PRECISION), "warehouses": warehouses}
+
+
+def _name_warehouses(rows: list[dict]):
+	"""Adds each warehouse's display name, in one query."""
+	codes = {w["warehouse"] for row in rows for w in row["warehouses"]}
+	if not codes:
+		return
+	names = dict(
+		frappe.get_all(
+			"Warehouse",
+			filters={"name": ["in", list(codes)]},
+			fields=["name", "warehouse_name"],
+			as_list=True,
+		)
+	)
+	for row in rows:
+		for place in row["warehouses"]:
+			place["warehouse_name"] = names.get(place["warehouse"]) or place["warehouse"]
 
 
 def _item(item_code: str) -> frappe._dict:

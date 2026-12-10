@@ -94,6 +94,24 @@ class TestStock(FrappeTestCase):
 		self.assertEqual([(b["batch_no"], b["qty"]) for b in batches["rows"]], [(big, 25), (small, 8)])
 		self.assertEqual(api.get_batches(item, FINISHED)["rows"], [])
 
+	def test_batches_of_every_warehouse(self):
+		item = make_stock_item("SO-TEST-LOT-ALL", "FLOH NAVY 180 GSM", has_batch_no=1)
+		spread, single = make_batch(item, "SO-TEST-LOT-C"), make_batch(item, "SO-TEST-LOT-D")
+		receive(item, 25, STORES, spread)
+		receive(item, 10, FINISHED, spread)
+		receive(item, 8, STORES, single)
+
+		frappe.set_user(REP)
+		batches = api.get_batches(item)
+
+		self.assertEqual([(b["batch_no"], b["qty"]) for b in batches["rows"]], [(spread, 35), (single, 8)])
+		self.assertEqual(
+			[(w["warehouse"], w["qty"]) for w in batches["rows"][0]["warehouses"]],
+			[(STORES, 25), (FINISHED, 10)],
+		)
+		self.assertTrue(batches["rows"][0]["warehouses"][0]["warehouse_name"])
+		self.assertEqual(batches["total"], 2)
+
 	def test_batches_only_for_batch_items(self):
 		item = make_stock_item("SO-TEST-PLAIN", "POLYBAG 12X16")
 		frappe.set_user(REP)
