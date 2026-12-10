@@ -63,12 +63,6 @@ export function dueText(value, now = dayjs()) {
 const qtyFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 // "1,250.5 Kgs": stock quantities with the item's unit.
-// A code like "NAP_E1/GF/D01" or "JV/A101(INWARD)" wraps after a "/" or "_" or before a "(",
-// not in the middle of a part.
-export function breakable(code) {
-	return (code || "").replace(/([/_])/g, "$1\u200b").replace(/(\S)\(/g, "$1\u200b(");
-}
-
 export function quantity(value, uom = "") {
 	const number = qtyFormat.format(Number(value) || 0);
 	return uom ? `${number} ${uom}` : number;

@@ -6,6 +6,7 @@ shown (the user's choice). Two numbers per warehouse:
 - available: in stock minus what submitted Sales Orders still hold (Bin.reserved_qty), never below 0.
 """
 
+import unicodedata
 from bisect import bisect_right
 
 import frappe
@@ -85,7 +86,7 @@ def _batches_matching(text: str) -> dict:
 	from its start, and a prefix uses the index where a match anywhere scans every batch. Batch read is
 	not given to sales roles; only batch numbers and their item leave here, and the items still go
 	through get_list."""
-	prefix = text.strip().replace("%", "").replace("_", r"\_")
+	prefix = visible(text).strip().replace("%", "").replace("_", r"\_")
 	if not prefix:
 		return {}
 	found = {}
@@ -500,8 +501,14 @@ def _has_stock(actual: float, reserved: float) -> bool:
 	return bool(flt(actual, QTY_PRECISION) or flt(reserved, QTY_PRECISION))
 
 
+def visible(text: str | None) -> str:
+	"""The text without invisible format characters (zero-width spaces and the like), which a code
+	copied from a web page or a chat can carry, so a pasted batch number still matches."""
+	return "".join(char for char in (text or "") if unicodedata.category(char) != "Cf")
+
+
 def _like_pattern(text: str) -> str:
 	"""'pc matte navy' matches 'PC MATTE COLLAR NAVY': the words in order, anything between."""
-	words = [word.replace("%", "").replace("_", r"\_") for word in (text or "").split()]
+	words = [word.replace("%", "").replace("_", r"\_") for word in visible(text).split()]
 	words = [word for word in words if word]
 	return f"%{'%'.join(words)}%" if words else ""

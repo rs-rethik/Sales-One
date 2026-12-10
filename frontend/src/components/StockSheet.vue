@@ -66,9 +66,9 @@
 								role="cell"
 								class="flex min-w-0 items-center gap-1 text-ink-gray-9"
 							>
-								<span class="min-w-0 break-words">{{
-									breakable(row.warehouse_name || row.warehouse)
-								}}</span>
+								<span class="min-w-0 break-words"
+									><CodeText :text="row.warehouse_name || row.warehouse"
+								/></span>
 								<LucideChevronDown
 									v-if="item.has_batch_no"
 									class="size-3.5 shrink-0 text-ink-gray-5 transition-transform"
@@ -132,11 +132,12 @@
 import { computed, ref, watch } from "vue";
 import BatchList from "@/components/BatchList.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import CodeText from "@/components/CodeText.vue";
 import ItemBatches, { prefetchBatches } from "@/components/ItemBatches.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { errorText, get } from "@/utils/api";
-import { breakable, quantity } from "@/utils/format";
+import { quantity } from "@/utils/format";
 
 // v-model holds the item code to show, or null.
 const itemCode = defineModel({ type: String, default: null });

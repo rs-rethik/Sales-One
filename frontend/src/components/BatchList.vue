@@ -15,9 +15,9 @@
 						:key="row.batch_no"
 						class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5 pl-3 text-sm"
 					>
-						<span class="min-w-0 break-words text-ink-gray-7">{{
-							breakable(row.batch_no)
-						}}</span>
+						<span class="min-w-0 break-words text-ink-gray-7"
+							><CodeText :text="row.batch_no"
+						/></span>
 						<span class="whitespace-nowrap tabular-nums font-medium text-ink-gray-9">{{
 							quantity(row.qty)
 						}}</span>
@@ -36,7 +36,8 @@
 // The batches of one item in one warehouse, most first. The unit is in the stock table's headings.
 import { onMounted, ref } from "vue";
 import { errorText, get } from "@/utils/api";
-import { breakable, quantity } from "@/utils/format";
+import CodeText from "@/components/CodeText.vue";
+import { quantity } from "@/utils/format";
 
 const props = defineProps({
 	itemCode: { type: String, required: true },
