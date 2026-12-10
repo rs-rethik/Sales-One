@@ -21,6 +21,25 @@
 					class="flex h-9 max-w-[13rem] items-center rounded-full bg-wa-chip px-3.5 text-sm font-medium text-wa-text"
 					><span class="truncate">{{ pickText }}</span></span
 				>
+				<!-- write first: a new WhatsApp chat or email (one tap when there is only one kind) -->
+				<Dropdown v-if="newMenu.length > 1" :options="newMenu" placement="right">
+					<button
+						type="button"
+						class="tap grid size-9 shrink-0 place-items-center rounded-full bg-wa-green text-white"
+						aria-label="New chat or email"
+					>
+						<LucideSquarePen class="size-[1.125rem]" />
+					</button>
+				</Dropdown>
+				<button
+					v-else-if="newMenu.length"
+					type="button"
+					class="tap grid size-9 shrink-0 place-items-center rounded-full bg-wa-green text-white"
+					:aria-label="newMenu[0].label"
+					@click="newMenu[0].onClick()"
+				>
+					<LucideSquarePen class="size-[1.125rem]" />
+				</button>
 			</div>
 
 			<ChannelChips />
@@ -104,6 +123,7 @@ import MailRow from "@/components/MailRow.vue";
 import { boot } from "@/boot";
 import { chats, loadChats, reloadAll, setFilter, setUnread } from "@/chats";
 import { loadMail, mail, reloadMail, setMailFilter } from "@/mail";
+import { openCompose } from "@/ui";
 import { CHIP_TAGS, TAGS } from "@/utils/chat";
 
 defineProps({
@@ -179,6 +199,13 @@ const pickText = computed(() => {
 	const all = onlyMail.value ? "All mailboxes" : "All inboxes";
 	return pickFrom.value.length ? `${all} · ${pickFrom.value.length}` : all;
 });
+const newMenu = computed(() =>
+	[
+		boot.has_inbox && { label: "New WhatsApp chat", onClick: () => openCompose("whatsapp") },
+		boot.has_mail && { label: "New email", onClick: () => openCompose("email") },
+	].filter(Boolean)
+);
+
 const pickMenu = computed(() => {
 	const pick = onlyMail.value
 		? (name) => setMailFilter({ account: name })

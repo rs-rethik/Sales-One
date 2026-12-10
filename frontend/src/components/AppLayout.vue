@@ -10,6 +10,8 @@
 			<BottomBar v-if="!route.meta.form" class="md:hidden" />
 		</div>
 		<NewSheet />
+		<NewChatSheet v-if="boot.has_inbox" />
+		<NewMailSheet v-if="boot.has_mail" />
 		<NavDrawer v-if="MENU_DRAWER" />
 		<SearchDialog />
 		<ConnectTransition />
@@ -20,10 +22,13 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue";
 import { useRoute } from "vue-router";
+import { boot } from "@/boot";
 import AppHeader from "@/components/AppHeader.vue";
 import BottomBar from "@/components/BottomBar.vue";
 import ConnectTransition from "@/components/ConnectTransition.vue";
 import NavDrawer from "@/components/NavDrawer.vue";
+import NewChatSheet from "@/components/NewChatSheet.vue";
+import NewMailSheet from "@/components/NewMailSheet.vue";
 import NewSheet from "@/components/NewSheet.vue";
 import PasskeyOffer from "@/components/PasskeyOffer.vue";
 import SearchDialog from "@/components/SearchDialog.vue";

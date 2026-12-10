@@ -12,7 +12,15 @@ export const ui = reactive({
 	// where the opening animation for Pranera Connect starts ({ x, y }), while it plays
 	connecting: null,
 	counts: { deals: 0, leads: 0, unread: 0, mail: 0 },
+	// a new WhatsApp chat or email being written (NewChatSheet, NewMailSheet):
+	// { kind: "whatsapp" | "email", phone, email, record: { doctype, name, title } }
+	compose: null,
 });
+
+// Start a new chat or email, filled in for the lead or deal it is about, if any.
+export function openCompose(kind, { phone = "", email = "", record = null } = {}) {
+	ui.compose = { kind, phone, email, record };
+}
 
 export function openNew(context = null) {
 	ui.newContext = context;
