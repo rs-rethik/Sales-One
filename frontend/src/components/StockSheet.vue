@@ -21,11 +21,20 @@
 				>
 					<div
 						role="row"
-						class="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 bg-surface-gray-1 px-3 py-2 text-xs font-semibold text-ink-gray-6"
+						class="grid grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] gap-2 bg-surface-gray-1 px-3 py-2 text-xs font-semibold text-ink-gray-6"
 					>
 						<span role="columnheader">Warehouse</span>
-						<span role="columnheader" class="text-right">In stock</span>
-						<span role="columnheader" class="text-right">Available</span>
+						<!-- the unit once, up here: a cell with "10,259.03 Kgs" doesn't fit a phone -->
+						<span role="columnheader" class="text-right"
+							>In stock<span class="block font-normal">{{
+								item.stock_uom
+							}}</span></span
+						>
+						<span role="columnheader" class="text-right"
+							>Available<span class="block font-normal">{{
+								item.stock_uom
+							}}</span></span
+						>
 					</div>
 					<div
 						v-for="row in item.warehouses"
@@ -36,7 +45,7 @@
 							:is="item.has_batch_no ? 'button' : 'div'"
 							:type="item.has_batch_no ? 'button' : undefined"
 							role="row"
-							class="grid w-full grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 px-3 py-2.5 text-left text-sm"
+							class="grid w-full grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] items-center gap-2 px-3 py-2.5 text-left text-sm"
 							:class="item.has_batch_no && 'hover:bg-surface-gray-1'"
 							:aria-expanded="
 								item.has_batch_no ? expanded === row.warehouse : undefined
@@ -47,8 +56,8 @@
 								role="cell"
 								class="flex min-w-0 items-center gap-1 text-ink-gray-9"
 							>
-								<span class="break-words">{{
-									row.warehouse_name || row.warehouse
+								<span class="min-w-0 break-words">{{
+									breakable(row.warehouse_name || row.warehouse)
 								}}</span>
 								<LucideChevronDown
 									v-if="item.has_batch_no"
@@ -57,14 +66,16 @@
 									aria-hidden="true"
 								/>
 							</span>
-							<span role="cell" class="text-right tabular-nums text-ink-gray-8">{{
-								quantity(row.in_stock, item.stock_uom)
-							}}</span>
 							<span
 								role="cell"
-								class="text-right font-semibold tabular-nums"
+								class="whitespace-nowrap text-right tabular-nums text-ink-gray-8"
+								>{{ quantity(row.in_stock) }}</span
+							>
+							<span
+								role="cell"
+								class="whitespace-nowrap text-right font-semibold tabular-nums"
 								:class="row.available ? 'text-ink-blue-8' : 'text-ink-gray-5'"
-								>{{ quantity(row.available, item.stock_uom) }}</span
+								>{{ quantity(row.available) }}</span
 							>
 						</component>
 						<BatchList
@@ -75,15 +86,19 @@
 					</div>
 					<div
 						role="row"
-						class="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-3 py-2.5 text-sm font-semibold"
+						class="grid grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-3 py-2.5 text-sm font-semibold"
 					>
 						<span role="cell" class="text-ink-gray-9">Total</span>
-						<span role="cell" class="text-right tabular-nums text-ink-gray-9">{{
-							quantity(item.in_stock, item.stock_uom)
-						}}</span>
-						<span role="cell" class="text-right tabular-nums text-ink-blue-8">{{
-							quantity(item.available, item.stock_uom)
-						}}</span>
+						<span
+							role="cell"
+							class="whitespace-nowrap text-right tabular-nums text-ink-gray-9"
+							>{{ quantity(item.in_stock) }}</span
+						>
+						<span
+							role="cell"
+							class="whitespace-nowrap text-right tabular-nums text-ink-blue-8"
+							>{{ quantity(item.available) }}</span
+						>
 					</div>
 				</div>
 				<p v-if="item.reserved" class="text-sm text-ink-gray-6">
@@ -131,6 +146,9 @@ const subtitle = computed(() => {
 	if (!count) return item.value?.name || "";
 	return `Stocked in ${count} warehouse${count === 1 ? "" : "s"}`;
 });
+
+// a warehouse code ("NAP_E1/GF/D01") wraps after a "/" or "_", not in the middle of a part
+const breakable = (name) => (name || "").replace(/([/_])/g, "$1\u200b");
 
 function toggle(warehouse) {
 	expanded.value = expanded.value === warehouse ? null : warehouse;
