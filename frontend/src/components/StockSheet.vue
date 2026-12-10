@@ -19,7 +19,7 @@
 				<p v-if="!item.warehouses.length" class="text-base text-ink-gray-6">
 					No stock of this item in any warehouse.
 				</p>
-				<ItemBatches v-else-if="view === 'batch'" :item-code="item.name" />
+				<ItemBatches v-else-if="view === 'batch'" :item-code="item.name" :first="batch" />
 				<div
 					v-else
 					class="overflow-hidden rounded-card border border-outline-gray-2"
@@ -140,6 +140,8 @@ import { breakable, quantity } from "@/utils/format";
 
 // v-model holds the item code to show, or null.
 const itemCode = defineModel({ type: String, default: null });
+// a batch searched for: the drawer opens By batch with it first
+const props = defineProps({ batch: { type: String, default: null } });
 
 const item = ref(null);
 const loading = ref(false);
@@ -176,7 +178,7 @@ watch(
 		error.value = "";
 		item.value = null;
 		expanded.value = null;
-		view.value = "warehouse";
+		view.value = props.batch ? "batch" : "warehouse";
 		try {
 			item.value = await get("sales_one.api.stock.get_item_stock", { item_code: code });
 		} catch (e) {

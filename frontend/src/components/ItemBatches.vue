@@ -26,6 +26,8 @@
 			:key="row.batch_no"
 			role="row"
 			class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-t border-outline-gray-1 px-3 py-2.5"
+			:class="row.batch_no === first && 'bg-surface-blue-1'"
+			:aria-current="row.batch_no === first ? 'true' : undefined"
 		>
 			<span role="cell" class="flex min-w-0 flex-col gap-0.5">
 				<span class="break-words text-sm font-medium text-ink-gray-9">{{
@@ -65,6 +67,8 @@ import { breakable, quantity } from "@/utils/format";
 
 const props = defineProps({
 	itemCode: { type: String, required: true },
+	// the batch searched for: listed first and marked
+	first: { type: String, default: null },
 });
 
 const batches = ref(null);
@@ -75,6 +79,7 @@ onMounted(async () => {
 	try {
 		batches.value = await get("sales_one.api.stock.get_batches", {
 			item_code: props.itemCode,
+			first: props.first || undefined,
 		});
 	} catch (e) {
 		error.value = errorText(e, "The batches couldn't be loaded. Try again.");

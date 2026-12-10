@@ -41,12 +41,12 @@ def get_item_stock(item_code: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_batches(item_code: str, warehouse: str | None = None) -> dict:
-	"""The item's batches in the warehouse, or in every warehouse when none is given."""
+def get_batches(item_code: str, warehouse: str | None = None, first: str | None = None) -> dict:
+	"""The item's batches in the warehouse, or in every warehouse when none is given; `first` leads."""
 	_require_stock_access()
 	if warehouse:
 		frappe.has_permission("Warehouse", "read", doc=warehouse, throw=True)
-	return stock.batches(item_code, warehouse)
+	return stock.batches(item_code, warehouse, first)
 
 
 def _require_stock_access():

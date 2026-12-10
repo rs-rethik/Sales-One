@@ -112,6 +112,19 @@ class TestStock(FrappeTestCase):
 		self.assertTrue(batches["rows"][0]["warehouses"][0]["warehouse_name"])
 		self.assertEqual(batches["total"], 2)
 
+	def test_stock_list_finds_an_item_by_batch_number(self):
+		item = make_stock_item("SO-TEST-LOT-FIND", "MARS CUFF Z", has_batch_no=1)
+		wanted, other = make_batch(item, "26PTIN1733/WO/26/12317"), make_batch(item, "26PTIN1733/WO/26/99")
+		receive(item, 5, STORES, wanted)
+		receive(item, 40, STORES, other)
+
+		frappe.set_user(REP)
+		rows = api.get_stock_list("26PTIN1733/WO/26/12317")["rows"]
+		self.assertEqual([(r["name"], r["batch_no"]) for r in rows], [(item, wanted)])
+
+		batches = api.get_batches(item, first=wanted)["rows"]
+		self.assertEqual([b["batch_no"] for b in batches], [wanted, other])
+
 	def test_batches_only_for_batch_items(self):
 		item = make_stock_item("SO-TEST-PLAIN", "POLYBAG 12X16")
 		frappe.set_user(REP)

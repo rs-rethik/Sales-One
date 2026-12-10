@@ -17,6 +17,8 @@ from frappe.utils.caching import redis_cache
 
 PAGE = 20
 MAX_BATCHES = 50
+# items a batch-number search adds to the Stock list
+MAX_BATCH_MATCHES = 20
 # Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
 QTY_PRECISION = 3
 ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no", "description"]
@@ -61,11 +63,33 @@ def search(text: str, start: int = 0) -> dict:
 
 def stock_list(text: str | None = None, start: int = 0) -> dict:
 	"""The Stock page: every stock item, or those matching the text, with stock free to sell first
-	(most first), then the rest by name, with totals over all warehouses."""
+	(most first), then the rest by name, with totals over all warehouses. The text also finds a batch
+	number: its item is listed, with the batch it matched."""
 	pattern = _like_pattern(text or "")
 	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
+	found = _batches_matching(pattern) if pattern else {}
+	if found:
+		or_filters["name"] = ["in", list(found)]
 	names, more = _stock_first(ITEM_FILTERS, or_filters, start)
-	return {"rows": _with_stock_and_rate(_items_in_order(names)), "more": more}
+	rows = _with_stock_and_rate(_items_in_order(names))
+	for row in rows:
+		row.batch_no = found.get(row.name)
+	return {"rows": rows, "more": more}
+
+
+def _batches_matching(pattern: str) -> dict:
+	"""{item: batch number} for the batches whose number matches. Batch read is not given to sales
+	roles; only batch numbers and their item leave here, and the items still go through get_list."""
+	found = {}
+	for batch in frappe.get_all(
+		"Batch",
+		filters={"name": ["like", pattern], "disabled": 0},
+		fields=["name", "item"],
+		order_by="name asc",
+		limit=MAX_BATCH_MATCHES,
+	):
+		found.setdefault(batch.item, batch.name)
+	return found
 
 
 def catalogue(
@@ -305,9 +329,9 @@ def item_stock(item_code: str) -> dict:
 	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
 
 
-def batches(item_code: str, warehouse: str | None = None) -> dict:
+def batches(item_code: str, warehouse: str | None = None, first: str | None = None) -> dict:
 	"""The batches of the item that hold stock, most first: in the one warehouse, or in all of them
-	with what each warehouse holds of each batch."""
+	with what each warehouse holds of each batch. The batch `first` (one searched for) leads."""
 	item = _item(item_code)
 	if not item.has_batch_no:
 		frappe.throw(_("Item {0} isn't kept in batches.").format(item_code))
@@ -323,7 +347,7 @@ def batches(item_code: str, warehouse: str | None = None) -> dict:
 			places[row.get("warehouse")] = places.get(row.get("warehouse"), 0) + qty
 	rows = [_batch_row(batch_no, places) for batch_no, places in held.items()]
 	rows = [row for row in rows if row["qty"] > 0]
-	rows.sort(key=lambda r: (-r["qty"], r["batch_no"]))
+	rows.sort(key=lambda r: (r["batch_no"] != first, -r["qty"], r["batch_no"]))
 	shown = rows[:MAX_BATCHES]
 	if not warehouse:
 		_name_warehouses(shown)
