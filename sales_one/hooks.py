@@ -63,4 +63,8 @@ doc_events = {
 	"Communication": {"after_insert": "sales_one.mail_threads.on_communication_insert"},
 }
 
-scheduler_events = {"daily": ["sales_one.notify.delete_old"]}
+scheduler_events = {
+	"daily": ["sales_one.notify.delete_old"],
+	# keeps the Stock page's in-stock order ready (stock.STOCK_ORDER_TTL)
+	"cron": {"*/5 * * * *": ["sales_one.stock.refresh_stock_order"]},
+}

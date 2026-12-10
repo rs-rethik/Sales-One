@@ -132,7 +132,7 @@
 import { computed, ref, watch } from "vue";
 import BatchList from "@/components/BatchList.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
-import ItemBatches from "@/components/ItemBatches.vue";
+import ItemBatches, { prefetchBatches } from "@/components/ItemBatches.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { errorText, get } from "@/utils/api";
@@ -181,6 +181,9 @@ watch(
 		view.value = props.batch ? "batch" : "warehouse";
 		try {
 			item.value = await get("sales_one.api.stock.get_item_stock", { item_code: code });
+			if (item.value.has_batch_no && item.value.warehouses.length) {
+				prefetchBatches(code, props.batch).catch(() => {}); // ItemBatches shows the error
+			}
 		} catch (e) {
 			error.value = errorText(e, "The stock of this item couldn't be loaded. Try again.");
 		} finally {

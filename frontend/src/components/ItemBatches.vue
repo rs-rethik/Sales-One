@@ -58,11 +58,34 @@
 	</div>
 </template>
 
+<script>
+import { get } from "@/utils/api";
+
+// Started when the stock drawer opens, so By batch is ready when it is tapped.
+const loads = new Map();
+
+export function prefetchBatches(itemCode, first = null) {
+	const key = `${itemCode}|${first || ""}`;
+	const load = get("sales_one.api.stock.get_batches", {
+		item_code: itemCode,
+		first: first || undefined,
+	});
+	loads.clear(); // one item's drawer at a time
+	loads.set(key, load);
+	load.catch(() => loads.delete(key));
+	return load;
+}
+
+function loadBatches(itemCode, first) {
+	return loads.get(`${itemCode}|${first || ""}`) || prefetchBatches(itemCode, first);
+}
+</script>
+
 <script setup>
 // Every batch of one item that holds stock, most first, and the warehouses it sits in
 // (with what each holds when a batch is split).
 import { onMounted, ref } from "vue";
-import { errorText, get } from "@/utils/api";
+import { errorText } from "@/utils/api";
 import { breakable, quantity } from "@/utils/format";
 
 const props = defineProps({
@@ -77,10 +100,7 @@ const error = ref("");
 
 onMounted(async () => {
 	try {
-		batches.value = await get("sales_one.api.stock.get_batches", {
-			item_code: props.itemCode,
-			first: props.first || undefined,
-		});
+		batches.value = await loadBatches(props.itemCode, props.first);
 	} catch (e) {
 		error.value = errorText(e, "The batches couldn't be loaded. Try again.");
 	} finally {
