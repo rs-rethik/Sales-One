@@ -15,7 +15,13 @@ export const ui = reactive({
 	// a new WhatsApp chat or email being written (NewChatSheet, NewMailSheet):
 	// { kind: "whatsapp" | "email", phone, email, record: { doctype, name, title } }
 	compose: null,
+	// a photo shown full screen to zoom into (PhotoViewer): { src, alt }
+	photo: null,
 });
+
+export function showPhoto(src, alt = "") {
+	if (src) ui.photo = { src, alt };
+}
 
 // Start a new chat or email, filled in for the lead or deal it is about, if any.
 export function openCompose(kind, { phone = "", email = "", record = null } = {}) {

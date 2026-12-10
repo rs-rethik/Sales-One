@@ -12,6 +12,7 @@
 		<NewSheet />
 		<NewChatSheet v-if="boot.has_inbox" />
 		<NewMailSheet v-if="boot.has_mail" />
+		<PhotoViewer />
 		<NavDrawer v-if="MENU_DRAWER" />
 		<SearchDialog />
 		<ConnectTransition />
@@ -29,6 +30,7 @@ import ConnectTransition from "@/components/ConnectTransition.vue";
 import NavDrawer from "@/components/NavDrawer.vue";
 import NewChatSheet from "@/components/NewChatSheet.vue";
 import NewMailSheet from "@/components/NewMailSheet.vue";
+import PhotoViewer from "@/components/PhotoViewer.vue";
 import NewSheet from "@/components/NewSheet.vue";
 import PasskeyOffer from "@/components/PasskeyOffer.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
