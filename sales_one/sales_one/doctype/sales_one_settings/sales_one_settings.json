@@ -16,6 +16,8 @@
   "meeting_source",
   "event_name",
   "requirement_status",
+  "items_section",
+  "item_code_prefix",
   "email_section",
   "mailboxes",
   "ai_section",
@@ -95,6 +97,17 @@
    "description": "A lead moves to this status when a bulk enquiry is captured. Empty: the status stays."
   },
   {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "item_code_prefix",
+   "fieldtype": "Data",
+   "label": "Show Items Whose Code Starts With",
+   "description": "Sales One's Stock page, product catalogue and search show only items whose item code starts with this, such as SKF. Leave empty to show every item."
+  },
+  {
    "fieldname": "email_section",
    "fieldtype": "Section Break",
    "label": "Email in Chat",
@@ -157,7 +170,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 17:00:00.000000",
+ "modified": "2026-12-10 17:10:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",

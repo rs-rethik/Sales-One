@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from sales_one import mail
+from sales_one import mail, stock
 
 
 class SalesOneSettings(Document):
@@ -33,3 +33,5 @@ class SalesOneSettings(Document):
 	def on_update(self):
 		# who reads which mailbox is cached (sales_one/mail.py)
 		mail.clear_access()
+		# the catalogue's group counts follow the item code prefix
+		frappe.cache.delete_value(stock.GROUP_COUNT_KEY)

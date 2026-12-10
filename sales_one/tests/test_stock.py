@@ -148,6 +148,23 @@ class TestStock(FrappeTestCase):
 		self.assertEqual([r["name"] for r in rows], [wanted])
 		self.assertEqual((rows[0]["color"], rows[0]["width"]), ("GREIGE", "14.5X1.5"))
 
+	def test_item_code_prefix_limits_every_list(self):
+		shown = make_stock_item("SKFTEST-CUFF", "Prefix Test Cuff")
+		hidden = make_stock_item("GKFTEST-CUFF", "Prefix Test Cuff")
+		frappe.db.set_single_value("Sales One Settings", "item_code_prefix", "SKFTEST")
+		frappe.clear_document_cache("Sales One Settings", "Sales One Settings")
+		self.addCleanup(frappe.clear_document_cache, "Sales One Settings", "Sales One Settings")
+
+		frappe.set_user(REP)
+		for rows in (
+			api.get_stock_list("prefix test cuff")["rows"],
+			api.get_stock_list()["rows"],
+			api.search_items("prefix test cuff")["rows"],
+		):
+			names = [r["name"] for r in rows]
+			self.assertIn(shown, names)
+			self.assertNotIn(hidden, names)
+
 	def test_batches_only_for_batch_items(self):
 		item = make_stock_item("SO-TEST-PLAIN", "POLYBAG 12X16")
 		frappe.set_user(REP)

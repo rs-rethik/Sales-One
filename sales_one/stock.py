@@ -49,6 +49,20 @@ STOCK_ORDER_TTL = 900
 RANKED_CHUNK = 200
 
 
+def item_code_prefix() -> str:
+	"""Sales One lists only the items whose code starts with this (Sales One Settings; empty: all)."""
+	return (frappe.get_cached_doc("Sales One Settings").get("item_code_prefix") or "").strip()
+
+
+def shown(filters: dict) -> dict:
+	"""The filters with the item code prefix added. Keyed on item_code (the same value as name), so
+	callers can still add their own name filter."""
+	prefix = item_code_prefix()
+	if not prefix:
+		return filters
+	return {**filters, "item_code": ["like", _escaped(prefix) + "%"]}
+
+
 def search(text: str, start: int = 0) -> dict:
 	"""Stock items whose code or name matches the text, with their totals over all warehouses."""
 	pattern = _like_pattern(text)
@@ -56,7 +70,7 @@ def search(text: str, start: int = 0) -> dict:
 		return {"rows": [], "more": False}
 	rows = frappe.get_list(
 		"Item",
-		filters=ITEM_FILTERS,
+		filters=shown(ITEM_FILTERS),
 		or_filters={"item_code": ["like", pattern], "item_name": ["like", pattern]},
 		fields=item_fields(),
 		order_by="item_name asc",
@@ -80,7 +94,7 @@ def stock_list(text: str | None = None, start: int = 0) -> dict:
 		names, more = _searched_page(matches, start)
 	else:
 		found = {}
-		names, more = _stock_first(ITEM_FILTERS, None, start)
+		names, more = _stock_first(shown(ITEM_FILTERS), None, start)
 	rows = _with_stock_and_rate(_items_in_order(names))
 	for row in rows:
 		row.batch_no = found.get(row.name)
@@ -105,6 +119,9 @@ def _items_matching(words: list[str]) -> dict[str, str]:
 		query = query.where(item[field] == value)
 	for word in words:
 		query = query.where(searched.like(f"%{word}%"))
+	prefix = item_code_prefix()
+	if prefix:
+		query = query.where(item.item_code.like(_escaped(prefix) + "%"))
 	return dict(query.run())
 
 
@@ -114,7 +131,7 @@ def _searched_page(matches: dict[str, str], start: int) -> tuple[list[str], bool
 	position = {code: index for index, code in enumerate(in_stock_order())}
 	stocked = sorted((code for code in matches if code in position), key=position.get)
 	rest = sorted((code for code in matches if code not in position), key=lambda c: matches[c].lower())
-	page, _passed = _ranked_page(ITEM_FILTERS, stocked + rest, start)
+	page, _passed = _ranked_page(shown(ITEM_FILTERS), stocked + rest, start)
 	return page[:PAGE], len(page) > PAGE
 
 
@@ -146,7 +163,7 @@ def catalogue(
 	sort "stock": the items with stock free to sell first, most first, then the rest by name."""
 	if sort not in SORTS:
 		frappe.throw(_("Sort the catalogue by stock or by name, not {0}.").format(sort))
-	filters = {**CATALOGUE_FILTERS}
+	filters = shown(CATALOGUE_FILTERS)
 	if item_group:
 		filters["item_group"] = ["descendants of (inclusive)", item_group]
 	pattern = _like_pattern(text or "")
@@ -322,15 +339,17 @@ def _group_totals() -> dict:
 	if cached is not None:
 		return cached
 	item = frappe.qb.DocType("Item")
-	direct = dict(
-		(
-			frappe.qb.from_(item)
-			.select(item.item_group, Count(item.name))
-			.where((item.disabled == 0) & (item.is_stock_item == 1) & (item.has_variants == 0))
-			.where(item.is_sales_item == 1)
-			.groupby(item.item_group)
-		).run()
+	query = (
+		frappe.qb.from_(item)
+		.select(item.item_group, Count(item.name))
+		.where((item.disabled == 0) & (item.is_stock_item == 1) & (item.has_variants == 0))
+		.where(item.is_sales_item == 1)
+		.groupby(item.item_group)
 	)
+	prefix = item_code_prefix()
+	if prefix:
+		query = query.where(item.item_code.like(_escaped(prefix) + "%"))
+	direct = dict(query.run())
 	group = frappe.qb.DocType(ITEM_GROUP)
 	nodes = frappe.qb.from_(group).select(group.name, group.lft, group.rgt).orderby(group.lft).run()
 	lfts = [lft for _name, lft, _rgt in nodes]
@@ -542,6 +561,11 @@ def visible(text: str | None) -> str:
 	"""The text without invisible format characters (zero-width spaces and the like), which a code
 	copied from a web page or a chat can carry, so a pasted batch number still matches."""
 	return "".join(char for char in (text or "") if unicodedata.category(char) != "Cf")
+
+
+def _escaped(text: str) -> str:
+	"""The text for LIKE, taken literally: % dropped, _ escaped."""
+	return visible(text).replace("%", "").replace("_", r"\_")
 
 
 def _like_pattern(text: str) -> str:

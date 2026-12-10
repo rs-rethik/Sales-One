@@ -9,7 +9,7 @@ read are left out.
 import frappe
 from frappe.query_builder import Criterion
 
-from sales_one import chat, mail, scope
+from sales_one import chat, mail, scope, stock
 from sales_one.customers import gstin_fields
 
 PER_KIND = 5
@@ -61,6 +61,8 @@ def everything(text: str) -> dict:
 			continue
 		if key == "customers":
 			searched = [*searched, *gstin_fields()]
+		if key == "items":
+			filters = stock.shown(filters)
 		result[key] = frappe.get_list(
 			doctype,
 			filters=filters,
