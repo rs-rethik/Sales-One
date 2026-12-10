@@ -1,22 +1,32 @@
 <template>
 	<main ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @scroll.passive="remember">
-		<HeroBand v-if="hero" :column="widths[width]">
-			<PageHeader
-				v-if="title"
-				:title="title"
-				:subtitle="subtitle"
-				:overline="overline"
-				:plain-overline="plainOverline"
-				:create="create"
-				:back="back"
-				hero
-				@back="goBack"
-			>
-				<template v-if="$slots.actions" #actions><slot name="actions" /></template>
-			</PageHeader>
+		<!-- a main page's title and actions sit in the top bar (AppHeader), as on WhatsApp's tabs -->
+		<Teleport v-if="inBar" to="#page-title" defer>
+			<div class="flex min-w-0 flex-1 flex-col">
+				<h1 class="truncate text-lg font-bold leading-tight tracking-tight text-title">
+					{{ title }}
+				</h1>
+				<p v-if="barLine" class="truncate text-xs leading-snug text-ink-gray-6">
+					{{ barLine }}
+				</p>
+			</div>
+			<div v-if="$slots.actions || create" class="flex shrink-0 items-center gap-1">
+				<slot name="actions" />
+				<router-link
+					v-if="create"
+					:to="create.to"
+					:aria-label="create.label"
+					:title="create.label"
+					class="grid size-9 shrink-0 place-items-center rounded-pill bg-brand text-white transition-transform hover:bg-surface-gray-9 active:scale-95"
+				>
+					<LucidePlus class="size-5" />
+				</router-link>
+			</div>
+		</Teleport>
+		<HeroBand v-if="hero && $slots.hero" :column="widths[width]">
 			<slot name="hero" />
 		</HeroBand>
-		<div class="page-frame" :class="hero && 'pt-4'">
+		<div class="page-frame" :class="hero && $slots.hero ? 'pt-4' : hero && 'pt-3'">
 			<div
 				ref="content"
 				class="page-col flex flex-col gap-4 pb-10"
@@ -45,10 +55,11 @@ const positions = new Map();
 </script>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import HeroBand from "@/components/HeroBand.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { ui } from "@/ui";
 import { goBack as goBackTo } from "@/utils/back";
 
 const props = defineProps({
@@ -91,6 +102,12 @@ onMounted(() => {
 	setTimeout(() => observer?.disconnect(), 3000);
 });
 onBeforeUnmount(() => observer?.disconnect());
+
+// a main page with a title shows it in the top bar, in place of the brand
+const inBar = computed(() => props.hero && Boolean(props.title));
+const barLine = computed(() => [props.overline, props.subtitle].filter(Boolean).join(" · "));
+onMounted(() => inBar.value && ui.barTitles++);
+onBeforeUnmount(() => inBar.value && ui.barTitles--);
 
 function goBack() {
 	goBackTo(router, props.backTo || { name: "Today" });

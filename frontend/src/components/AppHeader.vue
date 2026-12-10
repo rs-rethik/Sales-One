@@ -21,11 +21,17 @@
 			<LucideChevronDown class="size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
 		</button>
 		<!-- the brand only: outside the app (no access yet), or on a phone while the drawer is off -->
-		<div v-else class="flex items-center gap-2" :class="showSearch && 'md:hidden'">
+		<div
+			v-else-if="!ui.barTitles"
+			class="flex items-center gap-2"
+			:class="showSearch && 'md:hidden'"
+		>
 			<BrandLogo class="size-6 shrink-0" />
 			<BrandName />
 		</div>
-		<div class="ml-auto flex items-center gap-1">
+		<!-- a main page's title and actions (PageBody) -->
+		<div id="page-title" class="flex min-w-0 flex-1 items-center gap-2" />
+		<div class="ml-auto flex shrink-0 items-center gap-1">
 			<router-link
 				v-if="showSearch"
 				:to="{ name: 'Notifications' }"
