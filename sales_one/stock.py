@@ -38,9 +38,12 @@ GROUP_COUNT_KEY = "sales_one_catalogue_group_counts"
 GROUP_COUNT_TTL = 600
 # the catalogue's orders: items with stock free to sell first (most first), or by name
 SORTS = ("stock", "name")
-# summing every Bin takes seconds on a big site: the in-stock order is kept this long; the quantities
-# the cards show are read fresh
-STOCK_ORDER_TTL = 600
+# summing every Bin takes seconds on a big site: a job ranks the items every 5 minutes (hooks.py) and
+# the ranking is kept a little longer, so a Sales Person never waits for it; the quantities the cards
+# show are read fresh
+STOCK_ORDER_TTL = 900
+# in-stock items read per query while filling a page of the unfiltered list
+RANKED_CHUNK = 200
 
 
 def search(text: str, start: int = 0) -> dict:
@@ -67,7 +70,7 @@ def stock_list(text: str | None = None, start: int = 0) -> dict:
 	number: its item is listed, with the batch it matched."""
 	pattern = _like_pattern(text or "")
 	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
-	found = _batches_matching(pattern) if pattern else {}
+	found = _batches_matching(text) if pattern else {}
 	if found:
 		or_filters["name"] = ["in", list(found)]
 	names, more = _stock_first(ITEM_FILTERS, or_filters, start)
@@ -77,13 +80,18 @@ def stock_list(text: str | None = None, start: int = 0) -> dict:
 	return {"rows": rows, "more": more}
 
 
-def _batches_matching(pattern: str) -> dict:
-	"""{item: batch number} for the batches whose number matches. Batch read is not given to sales
-	roles; only batch numbers and their item leave here, and the items still go through get_list."""
+def _batches_matching(text: str) -> dict:
+	"""{item: batch number} for the batches whose number starts with the text: a batch number is typed
+	from its start, and a prefix uses the index where a match anywhere scans every batch. Batch read is
+	not given to sales roles; only batch numbers and their item leave here, and the items still go
+	through get_list."""
+	prefix = text.strip().replace("%", "").replace("_", r"\_")
+	if not prefix:
+		return {}
 	found = {}
 	for batch in frappe.get_all(
 		"Batch",
-		filters={"name": ["like", pattern], "disabled": 0},
+		filters={"name": ["like", f"{prefix}%"], "disabled": 0},
 		fields=["name", "item"],
 		order_by="name asc",
 		limit=MAX_BATCH_MATCHES,
@@ -116,24 +124,46 @@ def _stock_first(filters: dict, or_filters: dict | None, start: int) -> tuple[li
 	"""One page of item names: the matching items with stock free to sell, most first, then the rest
 	by name. get_list keeps the user's Item permissions; only the order comes from the cached ranking."""
 	ranked = in_stock_order()
-	stocked = []
-	if ranked:
-		stocked = frappe.get_list(
-			"Item",
-			filters={**filters, "name": ["in", ranked]},
-			or_filters=or_filters,
-			pluck="name",
-			limit_page_length=0,
-		)
-		position = {code: index for index, code in enumerate(ranked)}
-		stocked.sort(key=position.get)
-	page = stocked[start : start + PAGE + 1]
-	if len(page) <= PAGE:
-		rest = {**filters, "name": ["not in", ranked]} if ranked else filters
-		page += _items_by_name(
-			rest, or_filters, max(start - len(stocked), 0), PAGE + 1 - len(page), pluck="name"
-		)
+	if or_filters:
+		page = _matches_stock_first(filters, or_filters, ranked, start)
+	else:
+		page, stocked_before = _ranked_page(filters, ranked, start)
+		if len(page) <= PAGE:
+			rest = {**filters, "name": ["not in", ranked]} if ranked else filters
+			page += _items_by_name(
+				rest, None, max(start - stocked_before, 0), PAGE + 1 - len(page), pluck="name"
+			)
 	return page[:PAGE], len(page) > PAGE
+
+
+def _matches_stock_first(filters: dict, or_filters: dict, ranked: list[str], start: int) -> list[str]:
+	"""A search: every matching item in one query, then in stock order. Filtering by the text first is
+	quick; filtering by the thousands of ranked names is not."""
+	matches = frappe.get_list(
+		"Item",
+		filters=filters,
+		or_filters=or_filters,
+		fields=["name", "item_name"],
+		order_by="item_name asc",
+		limit_page_length=0,
+	)
+	position = {code: index for index, code in enumerate(ranked)}
+	stocked = sorted((m.name for m in matches if m.name in position), key=position.get)
+	rest = [m.name for m in matches if m.name not in position]
+	return (stocked + rest)[start : start + PAGE + 1]
+
+
+def _ranked_page(filters: dict, ranked: list[str], start: int) -> tuple[list[str], int]:
+	"""The unfiltered list: walks the ranking a chunk at a time until the page is full, instead of
+	checking every ranked item. Returns the page and how many in-stock items it passed."""
+	allowed = []
+	for offset in range(0, len(ranked), RANKED_CHUNK):
+		chunk = ranked[offset : offset + RANKED_CHUNK]
+		kept = set(frappe.get_list("Item", filters={**filters, "name": ["in", chunk]}, pluck="name"))
+		allowed += [code for code in chunk if code in kept]
+		if len(allowed) > start + PAGE:
+			return allowed[start : start + PAGE + 1], len(allowed)
+	return allowed[start : start + PAGE + 1], len(allowed)
 
 
 def _items_by_name(filters: dict, or_filters: dict | None, start: int, limit: int, pluck=None) -> list:
@@ -157,6 +187,12 @@ def _items_in_order(names: list[str]) -> list[frappe._dict]:
 		for row in frappe.get_list("Item", filters={"name": ["in", names]}, fields=item_fields())
 	}
 	return [rows[name] for name in names if name in rows]
+
+
+def refresh_stock_order():
+	"""Scheduled: ranks the items again before the kept ranking runs out."""
+	in_stock_order.clear_cache()
+	in_stock_order()
 
 
 @redis_cache(ttl=STOCK_ORDER_TTL)
@@ -335,12 +371,10 @@ def batches(item_code: str, warehouse: str | None = None, first: str | None = No
 	item = _item(item_code)
 	if not item.has_batch_no:
 		frappe.throw(_("Item {0} isn't kept in batches.").format(item_code))
-	from erpnext.stock.doctype.batch.batch import get_batch_qty
-
 	# Batch read is not given to sales roles; the caller may read stock levels (checked in the API),
 	# and only batch numbers, warehouses and quantities leave this function.
 	held = {}
-	for row in get_batch_qty(item_code=item_code, warehouse=warehouse) or []:
+	for row in _batch_quantities(item_code, warehouse):
 		batch_no, qty = row.get("batch_no"), flt(row.get("qty"))
 		if batch_no:
 			places = held.setdefault(batch_no, {})
@@ -352,6 +386,23 @@ def batches(item_code: str, warehouse: str | None = None, first: str | None = No
 	if not warehouse:
 		_name_warehouses(shown)
 	return {"rows": shown, "total": len(rows), "stock_uom": item.stock_uom}
+
+
+def _batch_quantities(item_code: str, warehouse: str | None) -> list[dict]:
+	"""ERPNext's batch quantities. For every warehouse, name the ones that hold the item (from its
+	Bins): with no warehouse ERPNext reads all the item's ledger entries, seconds on a big site."""
+	from erpnext.stock.doctype.batch.batch import get_batch_qty
+	from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
+		get_batch_qty_for_stock,
+	)
+
+	if warehouse:
+		return get_batch_qty(item_code=item_code, warehouse=warehouse) or []
+	frappe.has_permission("Batch", "select", throw=True)
+	holding = [b.warehouse for b in _bins([item_code]) if flt(b.actual) > 0]
+	if not holding:
+		return []
+	return get_batch_qty_for_stock(item_code=item_code, warehouse=holding) or []
 
 
 def _batch_row(batch_no: str, places: dict) -> dict:
