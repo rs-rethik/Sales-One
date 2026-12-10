@@ -15,9 +15,7 @@
 
 			<label class="relative flex items-center">
 				<span class="sr-only">Search item</span>
-				<LucideSearch
-					class="pointer-events-none absolute left-3.5 size-5 text-ink-gray-5"
-				/>
+				<LucideSearch class="pointer-events-none absolute left-3 size-4 text-ink-gray-5" />
 				<input
 					ref="input"
 					v-model="state.text"
@@ -26,13 +24,13 @@
 					enterkeyhint="search"
 					autocomplete="off"
 					placeholder="Search item"
-					class="search-input h-12 w-full rounded-field border border-transparent bg-surface-gray-2 pl-11 pr-11 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					class="search-input h-10 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 pr-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
 					@keydown.enter.prevent="load()"
 				/>
 				<button
 					v-if="state.text"
 					type="button"
-					class="absolute right-2 grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
+					class="absolute right-1 grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
 					aria-label="Clear search"
 					@click="clear"
 				>
@@ -56,12 +54,12 @@
 
 			<div
 				v-else-if="loading && !state.rows.length"
-				class="flex flex-col gap-2.5"
+				class="flex flex-col gap-2"
 				aria-busy="true"
 				aria-label="Loading stock"
 			>
 				<div v-for="n in 5" :key="n" class="panel flex items-center gap-3 p-3">
-					<div class="size-14 animate-pulse rounded-field bg-surface-gray-2" />
+					<div class="size-12 animate-pulse rounded-field bg-surface-gray-2" />
 					<div class="flex flex-1 flex-col gap-2">
 						<div class="h-4 w-2/3 animate-pulse rounded bg-surface-gray-2" />
 						<div class="grid grid-cols-2 gap-2">
@@ -90,42 +88,54 @@
 
 			<template v-else>
 				<ul
-					class="flex flex-col gap-2.5"
+					class="flex flex-col gap-2"
 					:aria-label="state.query ? `Items matching ${state.query}` : 'Stock items'"
 				>
 					<li v-for="row in state.rows" :key="row.name">
 						<button
 							type="button"
-							class="panel flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
+							class="panel flex w-full items-center gap-2.5 p-2.5 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
 							@click="shown = row.name"
 						>
 							<ItemThumb :image="row.image" large />
-							<span class="flex min-w-0 flex-1 flex-col gap-2">
-								<span
-									class="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-ink-gray-9"
-									>{{ row.commercial_name || row.item_name || row.name }}</span
-								>
-								<span class="grid grid-cols-2 gap-2 sm:max-w-sm">
+							<span class="flex min-w-0 flex-1 flex-col gap-1.5">
+								<span class="flex items-baseline gap-2">
 									<span
-										class="flex min-w-0 flex-col rounded-field bg-surface-gray-2 px-2.5 py-1.5"
+										class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug text-ink-gray-9"
+										>{{
+											row.commercial_name || row.item_name || row.name
+										}}</span
 									>
-										<span class="text-xs text-ink-gray-6">In stock</span>
+									<!-- the unit once, here: "7,87,978.5 Nos" doesn't fit a chip on a phone -->
+									<span class="shrink-0 text-xs text-ink-gray-5">{{
+										row.stock_uom
+									}}</span>
+								</span>
+								<span class="grid grid-cols-2 gap-1.5 sm:max-w-sm">
+									<span
+										class="flex min-w-0 flex-col rounded-control bg-surface-gray-2 px-2 py-1"
+									>
+										<span class="truncate text-xs text-ink-gray-6"
+											>In stock</span
+										>
 										<span
 											class="truncate text-sm font-semibold tabular-nums text-ink-gray-9"
-											>{{ quantity(row.in_stock, row.stock_uom) }}</span
+											>{{ quantity(row.in_stock) }}</span
 										>
 									</span>
 									<span
-										class="flex min-w-0 flex-col rounded-field px-2.5 py-1.5"
+										class="flex min-w-0 flex-col rounded-control px-2 py-1"
 										:class="availableTone(row).box"
 									>
-										<span class="text-xs" :class="availableTone(row).label">{{
-											availableTone(row).text
-										}}</span>
+										<span
+											class="truncate text-xs"
+											:class="availableTone(row).label"
+											>{{ availableTone(row).text }}</span
+										>
 										<span
 											class="truncate text-sm font-semibold tabular-nums"
 											:class="availableTone(row).value"
-											>{{ quantity(row.available, row.stock_uom) }}</span
+											>{{ quantity(row.available) }}</span
 										>
 									</span>
 								</span>
