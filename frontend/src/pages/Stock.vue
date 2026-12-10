@@ -23,20 +23,53 @@
 					inputmode="search"
 					enterkeyhint="search"
 					autocomplete="off"
-					placeholder="Search item"
-					class="search-input h-10 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 pr-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					:placeholder="
+						listening ? 'Listening… say a name, code or batch' : 'Search item'
+					"
+					class="search-input h-10 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+					:class="canListen && state.text ? 'pr-[4.75rem]' : 'pr-10'"
 					@keydown.enter.prevent="load()"
 				/>
 				<button
 					v-if="state.text"
 					type="button"
-					class="absolute right-1 grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
+					class="absolute grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
+					:class="canListen ? 'right-10' : 'right-1'"
 					aria-label="Clear search"
 					@click="clear"
 				>
 					<LucideX class="size-4" />
 				</button>
+				<!-- search by voice: tap, speak, and the words fill the box -->
+				<button
+					v-if="canListen"
+					type="button"
+					class="absolute right-1 grid size-8 place-items-center rounded-full"
+					:class="
+						listening
+							? 'bg-surface-red-2 text-ink-red-6'
+							: 'text-ink-gray-6 hover:bg-surface-gray-3'
+					"
+					:aria-label="listening ? 'Stop listening' : 'Search by voice'"
+					:aria-pressed="listening"
+					@click="toggleVoice"
+				>
+					<span
+						v-if="listening"
+						class="voice-ring absolute inset-0 rounded-full"
+						aria-hidden="true"
+					/>
+					<LucideMic class="relative size-4" />
+				</button>
 			</label>
+			<p
+				v-if="voiceError"
+				role="alert"
+				class="-mt-2 flex items-center gap-2 rounded-field bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-8"
+			>
+				<LucideMicOff class="size-4 shrink-0 text-ink-gray-6" />
+				{{ voiceError }}
+			</p>
 
 			<section v-if="noAccess" class="panel flex flex-col gap-3 p-5">
 				<span
@@ -193,6 +226,7 @@ import PageBody from "@/components/PageBody.vue";
 import StockSheet from "@/components/StockSheet.vue";
 import { errorText, get } from "@/utils/api";
 import { quantity } from "@/utils/format";
+import { canListen, useVoice } from "@/utils/voice";
 
 const loading = ref(false);
 const error = ref("");
@@ -273,6 +307,20 @@ async function load(start = 0) {
 function openItem(row) {
 	shownBatch.value = row.batch_no || null;
 	shown.value = row.name;
+}
+
+// a spoken search fills the box like typed text
+const {
+	listening,
+	error: voiceError,
+	toggle,
+} = useVoice((words) => {
+	state.text = words;
+});
+
+function toggleVoice() {
+	if (!listening.value) state.text = "";
+	toggle();
 }
 
 function clear() {
