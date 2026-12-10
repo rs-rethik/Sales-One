@@ -30,15 +30,16 @@
 			:aria-current="row.batch_no === first ? 'true' : undefined"
 		>
 			<span role="cell" class="flex min-w-0 flex-col gap-0.5">
-				<span class="break-words text-sm font-medium text-ink-gray-9">{{
-					breakable(row.batch_no)
-				}}</span>
+				<span class="break-words text-sm font-medium text-ink-gray-9"
+					><CodeText :text="row.batch_no"
+				/></span>
 				<span
 					v-for="place in row.warehouses"
 					:key="place.warehouse"
 					class="break-words text-xs text-ink-gray-6"
-					>{{ breakable(place.warehouse_name)
-					}}<template v-if="row.warehouses.length > 1">
+					><CodeText :text="place.warehouse_name" /><template
+						v-if="row.warehouses.length > 1"
+					>
 						· {{ quantity(place.qty) }}</template
 					></span
 				>
@@ -86,7 +87,8 @@ function loadBatches(itemCode, first) {
 // (with what each holds when a batch is split).
 import { onMounted, ref } from "vue";
 import { errorText } from "@/utils/api";
-import { breakable, quantity } from "@/utils/format";
+import CodeText from "@/components/CodeText.vue";
+import { quantity } from "@/utils/format";
 
 const props = defineProps({
 	itemCode: { type: String, required: true },

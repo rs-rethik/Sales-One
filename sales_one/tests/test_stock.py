@@ -122,6 +122,10 @@ class TestStock(FrappeTestCase):
 		rows = api.get_stock_list("26PTIN1733/WO/26/12317")["rows"]
 		self.assertEqual([(r["name"], r["batch_no"]) for r in rows], [(item, wanted)])
 
+		# copied from a page that marks where the code may wrap: zero-width spaces after each "/"
+		pasted = "26PTIN1733/\u200bWO/\u200b26/\u200b12317"
+		self.assertEqual([r["name"] for r in api.get_stock_list(pasted)["rows"]], [item])
+
 		batches = api.get_batches(item, first=wanted)["rows"]
 		self.assertEqual([b["batch_no"] for b in batches], [wanted, other])
 

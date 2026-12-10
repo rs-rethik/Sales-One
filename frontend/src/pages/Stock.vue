@@ -118,8 +118,8 @@
 								>
 									<LucideLayers class="size-3.5 shrink-0" aria-hidden="true" />
 									<span class="min-w-0 break-words"
-										>Batch {{ breakable(row.batch_no) }}</span
-									>
+										>Batch <CodeText :text="row.batch_no"
+									/></span>
 								</span>
 								<span class="grid grid-cols-2 gap-1.5 sm:max-w-sm">
 									<span
@@ -187,11 +187,12 @@ import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import CodeText from "@/components/CodeText.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import PageBody from "@/components/PageBody.vue";
 import StockSheet from "@/components/StockSheet.vue";
 import { errorText, get } from "@/utils/api";
-import { breakable, quantity } from "@/utils/format";
+import { quantity } from "@/utils/format";
 
 const loading = ref(false);
 const error = ref("");
