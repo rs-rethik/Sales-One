@@ -95,7 +95,7 @@
 						<button
 							type="button"
 							class="panel flex w-full items-center gap-2.5 p-2.5 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
-							@click="shown = row.name"
+							@click="openItem(row)"
 						>
 							<ItemThumb :image="row.image" large />
 							<span class="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -110,6 +110,16 @@
 									<span class="shrink-0 text-xs text-ink-gray-5">{{
 										row.stock_uom
 									}}</span>
+								</span>
+								<!-- found by its batch number: say which batch -->
+								<span
+									v-if="row.batch_no"
+									class="flex min-w-0 items-center gap-1 text-xs text-ink-blue-8"
+								>
+									<LucideLayers class="size-3.5 shrink-0" aria-hidden="true" />
+									<span class="min-w-0 break-words"
+										>Batch {{ breakable(row.batch_no) }}</span
+									>
 								</span>
 								<span class="grid grid-cols-2 gap-1.5 sm:max-w-sm">
 									<span
@@ -159,7 +169,7 @@
 				</Button>
 			</template>
 		</PageBody>
-		<StockSheet v-model="shown" />
+		<StockSheet v-model="shown" :batch="shownBatch" />
 	</div>
 </template>
 
@@ -181,7 +191,7 @@ import ItemThumb from "@/components/ItemThumb.vue";
 import PageBody from "@/components/PageBody.vue";
 import StockSheet from "@/components/StockSheet.vue";
 import { errorText, get } from "@/utils/api";
-import { quantity } from "@/utils/format";
+import { breakable, quantity } from "@/utils/format";
 
 const loading = ref(false);
 const error = ref("");
@@ -189,6 +199,8 @@ const noAccess = ref(false);
 const route = useRoute();
 // opened from search with an item: show its stock straight away
 const shown = ref(route.query.item || null);
+// the batch a search found: the drawer opens on it
+const shownBatch = ref(null);
 const input = ref(null);
 let timer = null;
 let latest = 0;
@@ -255,6 +267,11 @@ async function load(start = 0) {
 	} finally {
 		if (ticket === latest) loading.value = false;
 	}
+}
+
+function openItem(row) {
+	shownBatch.value = row.batch_no || null;
+	shown.value = row.name;
 }
 
 function clear() {
