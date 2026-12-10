@@ -126,7 +126,7 @@
 					class="flex flex-col gap-2"
 					:aria-label="state.query ? `Items matching ${state.query}` : 'Stock items'"
 				>
-					<li v-for="row in state.rows" :key="row.name">
+					<li v-for="row in state.rows" :key="row.name" class="relative">
 						<button
 							type="button"
 							class="panel flex w-full items-center gap-2.5 p-2.5 text-left transition-colors hover:bg-surface-gray-1 active:bg-surface-gray-2"
@@ -216,6 +216,15 @@
 								aria-hidden="true"
 							/>
 						</button>
+						<!-- a button may not hold another: the photo's zoom button lies over the card's photo -->
+						<ItemThumb
+							v-if="row.image"
+							:image="row.image"
+							large
+							zoom
+							:alt="row.commercial_name || row.item_name || row.name"
+							class="absolute left-2.5 top-1/2 -translate-y-1/2"
+						/>
 					</li>
 				</ul>
 				<Button

@@ -1,7 +1,7 @@
 <template>
 	<BottomSheet v-model="open" :title="title" :subtitle="subtitle">
 		<template v-if="item" #lead>
-			<ItemThumb :image="item.image" />
+			<ItemThumb :image="item.image" zoom :alt="title" />
 		</template>
 		<div class="flex flex-col gap-3 px-5 pb-5 pt-1">
 			<div v-if="loading" class="flex flex-col gap-2" aria-busy="true">

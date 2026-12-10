@@ -2,13 +2,20 @@
 	<!-- one catalogue item in full: its names, codes, price, stock by warehouse and description -->
 	<BottomSheet v-model="open" :title="title" :subtitle="subtitle">
 		<div class="flex flex-col gap-4 px-5 pb-5 pt-1">
-			<img
+			<button
 				v-if="row?.image && !broken"
-				:src="row.image"
-				:alt="title"
-				class="aspect-[4/3] w-full rounded-card bg-surface-gray-2 object-cover"
-				@error="broken = true"
-			/>
+				type="button"
+				class="tap block overflow-hidden rounded-card"
+				:aria-label="`Zoom photo of ${title}`"
+				@click="showPhoto(row.image, title)"
+			>
+				<img
+					:src="row.image"
+					:alt="title"
+					class="aspect-[4/3] w-full bg-surface-gray-2 object-cover"
+					@error="broken = true"
+				/>
+			</button>
 
 			<dl class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
 				<template v-for="fact in facts" :key="fact.label">
@@ -89,6 +96,7 @@ import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import { errorText, get } from "@/utils/api";
 import { exactMoney, quantity } from "@/utils/format";
+import { showPhoto } from "@/ui";
 
 // row: the catalogue's card (names, code, group, rate); the sheet adds stock by warehouse and the
 // full description. inCart: the item is on the lead already, so the sheet only closes.
