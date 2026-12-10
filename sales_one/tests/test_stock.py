@@ -129,6 +129,25 @@ class TestStock(FrappeTestCase):
 		batches = api.get_batches(item, first=wanted)["rows"]
 		self.assertEqual([b["batch_no"] for b in batches], [wanted, other])
 
+	def test_stock_list_finds_words_in_any_order_across_colour_and_width(self):
+		meta = frappe.get_meta("Item")
+		if not all(meta.has_field(f) for f in ("commercial_name", "color", "width")):
+			self.skipTest("this site's Item has no commercial name, colour and width")
+		wanted = make_stock_item(
+			"SO-TEST-CUFF-G", "Knitted Cuff", commercial_name="MARS CUFF Z", color="GREIGE", width="14.5X1.5"
+		)
+		make_stock_item(
+			"SO-TEST-CUFF-R", "Knitted Cuff", commercial_name="MARS CUFF Z", color="RED", width="14.5X1.5"
+		)
+		make_stock_item(
+			"SO-TEST-CUFF-W", "Knitted Cuff", commercial_name="MARS CUFF Z", color="GREIGE", width="15X2"
+		)
+
+		frappe.set_user(REP)
+		rows = api.get_stock_list("greige mars cuff 14.5")["rows"]
+		self.assertEqual([r["name"] for r in rows], [wanted])
+		self.assertEqual((rows[0]["color"], rows[0]["width"]), ("GREIGE", "14.5X1.5"))
+
 	def test_batches_only_for_batch_items(self):
 		item = make_stock_item("SO-TEST-PLAIN", "POLYBAG 12X16")
 		frappe.set_user(REP)

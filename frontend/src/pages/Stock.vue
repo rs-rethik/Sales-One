@@ -24,7 +24,9 @@
 					enterkeyhint="search"
 					autocomplete="off"
 					:placeholder="
-						listening ? 'Listening… say a name, code or batch' : 'Search item'
+						listening
+							? 'Listening… say a name, colour or dia'
+							: 'Search name, colour, dia or batch'
 					"
 					class="search-input h-10 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
 					:class="canListen && state.text ? 'pr-[4.75rem]' : 'pr-10'"
@@ -143,6 +145,32 @@
 									<span class="shrink-0 text-xs text-ink-gray-5">{{
 										row.stock_uom
 									}}</span>
+								</span>
+								<!-- what tells one variant from the next: its colour and dia (width) -->
+								<span
+									v-if="row.color || row.width"
+									class="flex min-w-0 flex-wrap items-center gap-1.5"
+								>
+									<span
+										v-if="row.color"
+										class="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs font-medium text-ink-gray-8"
+										><LucidePalette
+											class="size-3 shrink-0 text-ink-gray-5"
+											aria-hidden="true"
+										/><span class="sr-only">Colour </span
+										><span class="truncate">{{ row.color }}</span></span
+									>
+									<span
+										v-if="row.width"
+										class="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs font-medium text-ink-gray-8"
+										><LucideRuler
+											class="size-3 shrink-0 text-ink-gray-5"
+											aria-hidden="true"
+										/><span class="text-ink-gray-5">Dia</span
+										><span class="truncate tabular-nums">{{
+											row.width
+										}}</span></span
+									>
 								</span>
 								<!-- found by its batch number: say which batch -->
 								<span
