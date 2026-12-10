@@ -1,6 +1,7 @@
 <template>
 	<span
-		class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-field bg-surface-gray-2 text-ink-gray-5"
+		class="grid shrink-0 place-items-center overflow-hidden rounded-field bg-surface-gray-2 text-ink-gray-5"
+		:class="large ? 'size-14' : 'size-10'"
 	>
 		<img
 			v-if="image && !broken"
@@ -10,13 +11,14 @@
 			loading="lazy"
 			@error="broken = true"
 		/>
-		<LucidePackage v-else class="size-5" />
+		<LucidePackage v-else :class="large ? 'size-6' : 'size-5'" />
 	</span>
 </template>
 
 <script setup>
 import { ref } from "vue";
 
-defineProps({ image: { type: String, default: "" } });
+// large: the Stock page's cards
+defineProps({ image: { type: String, default: "" }, large: { type: Boolean, default: false } });
 const broken = ref(false);
 </script>

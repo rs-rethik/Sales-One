@@ -59,6 +59,15 @@ def search(text: str, start: int = 0) -> dict:
 	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
 
 
+def stock_list(text: str | None = None, start: int = 0) -> dict:
+	"""The Stock page: every stock item, or those matching the text, with stock free to sell first
+	(most first), then the rest by name, with totals over all warehouses."""
+	pattern = _like_pattern(text or "")
+	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
+	names, more = _stock_first(ITEM_FILTERS, or_filters, start)
+	return {"rows": _with_stock_and_rate(_items_in_order(names)), "more": more}
+
+
 def catalogue(
 	text: str | None = None, item_group: str | None = None, start: int = 0, sort: str = "stock"
 ) -> dict:

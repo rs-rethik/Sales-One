@@ -6,6 +6,7 @@
 				:title="title"
 				:subtitle="subtitle"
 				:overline="overline"
+				:plain-overline="plainOverline"
 				:create="create"
 				:back="back"
 				hero
@@ -26,6 +27,7 @@
 					:title="title"
 					:subtitle="subtitle"
 					:overline="overline"
+					:plain-overline="plainOverline"
 					:create="create"
 					:back="back"
 					@back="goBack"
@@ -53,6 +55,7 @@ const props = defineProps({
 	title: { type: String, default: "" },
 	subtitle: { type: String, default: "" },
 	overline: { type: String, default: "" },
+	plainOverline: { type: Boolean, default: false },
 	// The page's own ＋: { to, label }, e.g. a new lead on Pipeline.
 	create: { type: Object, default: null },
 	back: { type: String, default: "" },

@@ -1,146 +1,112 @@
 <template>
-	<Dialog v-model="open" :options="{ size: 'lg' }">
-		<template #body>
-			<div class="flex flex-col gap-4 p-5">
-				<div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
-					<div class="h-6 w-2/3 animate-pulse rounded bg-surface-gray-2" />
-					<div class="h-4 w-1/3 animate-pulse rounded bg-surface-gray-2" />
-					<div class="h-20 animate-pulse rounded-field bg-surface-gray-2" />
-					<div class="h-28 animate-pulse rounded-field bg-surface-gray-2" />
-				</div>
-				<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
-				<template v-else-if="item">
-					<header class="flex items-start gap-3">
-						<ItemThumb :image="item.image" />
-						<div class="flex min-w-0 flex-1 flex-col gap-0.5">
-							<h2 class="text-lg font-semibold leading-snug text-ink-gray-9">
-								{{ item.item_name || item.name }}
-							</h2>
-							<p class="text-sm text-ink-gray-6 [overflow-wrap:anywhere]">
-								{{ item.name }} · {{ item.item_group }}
-							</p>
-						</div>
-						<Button
-							variant="ghost"
-							class="tap shrink-0"
-							aria-label="Close"
-							@click="open = false"
-						>
-							<template #icon><LucideX class="size-4" /></template>
-						</Button>
-					</header>
-
-					<div class="grid grid-cols-2 gap-2.5">
-						<div class="rounded-card bg-surface-green-1 px-3.5 py-3">
-							<p class="text-sm font-medium text-ink-green-8">Available</p>
-							<p
-								class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
-							>
-								{{ quantity(item.available) }}
-							</p>
-							<p class="text-sm text-ink-gray-6">{{ item.stock_uom }}</p>
-						</div>
-						<div class="rounded-card bg-surface-gray-2 px-3.5 py-3">
-							<p class="text-sm font-medium text-ink-gray-7">In stock</p>
-							<p
-								class="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink-gray-9"
-							>
-								{{ quantity(item.in_stock) }}
-							</p>
-							<p class="text-sm text-ink-gray-6">
-								<template v-if="item.reserved"
-									>{{ quantity(item.reserved) }} held for orders</template
-								>
-								<template v-else>{{ item.stock_uom }}</template>
-							</p>
-						</div>
-					</div>
-
-					<section class="flex flex-col gap-2">
-						<h3 class="text-sm font-semibold text-ink-gray-8">
-							By warehouse
-							<span class="font-normal text-ink-gray-5">{{
-								item.warehouses.length || ""
-							}}</span>
-						</h3>
-						<ul v-if="item.warehouses.length" class="flex flex-col gap-1.5">
-							<li
-								v-for="row in item.warehouses"
-								:key="row.warehouse"
-								class="rounded-field bg-surface-gray-2"
-							>
-								<component
-									:is="item.has_batch_no ? 'button' : 'div'"
-									:type="item.has_batch_no ? 'button' : undefined"
-									class="flex w-full items-center gap-3 px-3 py-2.5 text-left"
-									:class="
-										item.has_batch_no &&
-										'rounded-field hover:bg-surface-gray-3'
-									"
-									:aria-expanded="
-										item.has_batch_no ? expanded === row.warehouse : undefined
-									"
-									@click="item.has_batch_no && toggle(row.warehouse)"
-								>
-									<div class="flex min-w-0 flex-1 flex-col">
-										<span class="truncate text-base text-ink-gray-9">{{
-											row.warehouse_name || row.warehouse
-										}}</span>
-										<span class="text-sm text-ink-gray-6">
-											{{ quantity(row.in_stock) }} in stock<template
-												v-if="row.reserved"
-											>
-												· {{ quantity(row.reserved) }} held</template
-											>
-										</span>
-									</div>
-									<span class="flex w-24 shrink-0 flex-col items-end text-right">
-										<span
-											class="text-base font-semibold tabular-nums"
-											:class="
-												row.available
-													? 'text-ink-gray-9'
-													: 'text-ink-gray-5'
-											"
-											>{{ quantity(row.available) }}</span
-										>
-										<span class="text-sm text-ink-gray-6">available</span>
-									</span>
-									<span class="flex w-4 shrink-0 justify-center">
-										<LucideChevronDown
-											v-if="item.has_batch_no"
-											class="size-4 text-ink-gray-5 transition-transform"
-											:class="expanded === row.warehouse && 'rotate-180'"
-										/>
-									</span>
-								</component>
-								<BatchList
-									v-if="expanded === row.warehouse"
-									:item-code="item.name"
-									:warehouse="row.warehouse"
-								/>
-							</li>
-						</ul>
-						<p v-else class="text-base text-ink-gray-6">
-							No stock of this item in any warehouse.
-						</p>
-					</section>
-					<p
-						v-if="item.has_batch_no && item.warehouses.length"
-						class="text-sm text-ink-gray-5"
-					>
-						Tap a warehouse to see its batches.
-					</p>
-				</template>
-			</div>
+	<BottomSheet v-model="open" :title="title" :subtitle="subtitle">
+		<template v-if="item" #lead>
+			<ItemThumb :image="item.image" />
 		</template>
-	</Dialog>
+		<div class="flex flex-col gap-3 px-5 pb-5 pt-1">
+			<div v-if="loading" class="flex flex-col gap-2" aria-busy="true">
+				<div class="h-9 animate-pulse rounded-field bg-surface-gray-2" />
+				<div class="h-24 animate-pulse rounded-field bg-surface-gray-2" />
+			</div>
+			<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
+			<template v-else-if="item">
+				<p v-if="!item.warehouses.length" class="text-base text-ink-gray-6">
+					No stock of this item in any warehouse.
+				</p>
+				<div
+					v-else
+					class="overflow-hidden rounded-card border border-outline-gray-2"
+					role="table"
+					aria-label="Stock by warehouse"
+				>
+					<div
+						role="row"
+						class="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 bg-surface-gray-1 px-3 py-2 text-xs font-semibold text-ink-gray-6"
+					>
+						<span role="columnheader">Warehouse</span>
+						<span role="columnheader" class="text-right">In stock</span>
+						<span role="columnheader" class="text-right">Available</span>
+					</div>
+					<div
+						v-for="row in item.warehouses"
+						:key="row.warehouse"
+						class="border-t border-outline-gray-1"
+					>
+						<component
+							:is="item.has_batch_no ? 'button' : 'div'"
+							:type="item.has_batch_no ? 'button' : undefined"
+							role="row"
+							class="grid w-full grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 px-3 py-2.5 text-left text-sm"
+							:class="item.has_batch_no && 'hover:bg-surface-gray-1'"
+							:aria-expanded="
+								item.has_batch_no ? expanded === row.warehouse : undefined
+							"
+							@click="item.has_batch_no && toggle(row.warehouse)"
+						>
+							<span
+								role="cell"
+								class="flex min-w-0 items-center gap-1 text-ink-gray-9"
+							>
+								<span class="break-words">{{
+									row.warehouse_name || row.warehouse
+								}}</span>
+								<LucideChevronDown
+									v-if="item.has_batch_no"
+									class="size-3.5 shrink-0 text-ink-gray-5 transition-transform"
+									:class="expanded === row.warehouse && 'rotate-180'"
+									aria-hidden="true"
+								/>
+							</span>
+							<span role="cell" class="text-right tabular-nums text-ink-gray-8">{{
+								quantity(row.in_stock, item.stock_uom)
+							}}</span>
+							<span
+								role="cell"
+								class="text-right font-semibold tabular-nums"
+								:class="row.available ? 'text-ink-blue-8' : 'text-ink-gray-5'"
+								>{{ quantity(row.available, item.stock_uom) }}</span
+							>
+						</component>
+						<BatchList
+							v-if="expanded === row.warehouse"
+							:item-code="item.name"
+							:warehouse="row.warehouse"
+						/>
+					</div>
+					<div
+						role="row"
+						class="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-3 py-2.5 text-sm font-semibold"
+					>
+						<span role="cell" class="text-ink-gray-9">Total</span>
+						<span role="cell" class="text-right tabular-nums text-ink-gray-9">{{
+							quantity(item.in_stock, item.stock_uom)
+						}}</span>
+						<span role="cell" class="text-right tabular-nums text-ink-blue-8">{{
+							quantity(item.available, item.stock_uom)
+						}}</span>
+					</div>
+				</div>
+				<p v-if="item.reserved" class="text-sm text-ink-gray-6">
+					{{ quantity(item.reserved, item.stock_uom) }} is held for sales orders, so less
+					is available than in stock.
+				</p>
+				<p
+					v-if="item.has_batch_no && item.warehouses.length"
+					class="text-sm text-ink-gray-5"
+				>
+					Tap a warehouse to see its batches.
+				</p>
+			</template>
+		</div>
+	</BottomSheet>
 </template>
 
 <script setup>
-import { Button, Dialog } from "frappe-ui";
+// One item's stock: a table of the warehouses that hold it (in stock and available) with the
+// total. A batch item's warehouse opens its batches.
 import { computed, ref, watch } from "vue";
 import BatchList from "@/components/BatchList.vue";
+import BottomSheet from "@/components/BottomSheet.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import { errorText, get } from "@/utils/api";
 import { quantity } from "@/utils/format";
@@ -156,6 +122,14 @@ const expanded = ref(null);
 const open = computed({
 	get: () => !!itemCode.value,
 	set: (value) => !value && (itemCode.value = null),
+});
+const title = computed(() =>
+	item.value ? item.value.commercial_name || item.value.item_name || item.value.name : "Stock"
+);
+const subtitle = computed(() => {
+	const count = item.value?.warehouses.length;
+	if (!count) return item.value?.name || "";
+	return `Stocked in ${count} warehouse${count === 1 ? "" : "s"}`;
 });
 
 function toggle(warehouse) {

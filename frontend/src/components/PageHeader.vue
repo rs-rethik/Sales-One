@@ -11,7 +11,11 @@
 			</button>
 			<p
 				v-if="overline"
-				class="text-xs font-semibold uppercase tracking-[0.08em] text-ink-gray-5"
+				:class="
+					plainOverline
+						? 'text-sm text-ink-gray-6'
+						: 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-gray-5'
+				"
 			>
 				{{ overline }}
 			</p>
@@ -44,6 +48,8 @@ defineProps({
 	title: { type: String, required: true },
 	subtitle: { type: String, default: "" },
 	overline: { type: String, default: "" },
+	// a status line ("Updated 2 min ago") rather than a label: normal case
+	plainOverline: { type: Boolean, default: false },
 	// the page's own ＋: { to, label }, e.g. a new lead on Pipeline
 	create: { type: Object, default: null },
 	back: { type: String, default: "" },
