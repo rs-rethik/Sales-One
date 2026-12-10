@@ -63,6 +63,18 @@ def shown(filters: dict) -> dict:
 	return {**filters, "item_code": ["like", _escaped(prefix) + "%"]}
 
 
+def prefix_criterion(field):
+	"""For a qb query: ``field`` starts with the item code prefix, or None when no prefix is set."""
+	prefix = item_code_prefix()
+	return field.like(_escaped(prefix) + "%") if prefix else None
+
+
+def item_cards(item_codes: list[str]) -> list:
+	"""The items as the Stock page's cards show them, in the given order: names, photo, colour, width,
+	unit and their stock totals. get_list keeps the user's Item permissions."""
+	return _with_stock_and_rate(_items_in_order(item_codes))
+
+
 def search(text: str, start: int = 0) -> dict:
 	"""Stock items whose code or name matches the text, with their totals over all warehouses."""
 	pattern = _like_pattern(text)
@@ -119,9 +131,8 @@ def _items_matching(words: list[str]) -> dict[str, str]:
 		query = query.where(item[field] == value)
 	for word in words:
 		query = query.where(searched.like(f"%{word}%"))
-	prefix = item_code_prefix()
-	if prefix:
-		query = query.where(item.item_code.like(_escaped(prefix) + "%"))
+	if (starts := prefix_criterion(item.item_code)) is not None:
+		query = query.where(starts)
 	return dict(query.run())
 
 
@@ -346,9 +357,8 @@ def _group_totals() -> dict:
 		.where(item.is_sales_item == 1)
 		.groupby(item.item_group)
 	)
-	prefix = item_code_prefix()
-	if prefix:
-		query = query.where(item.item_code.like(_escaped(prefix) + "%"))
+	if (starts := prefix_criterion(item.item_code)) is not None:
+		query = query.where(starts)
 	direct = dict(query.run())
 	group = frappe.qb.DocType(ITEM_GROUP)
 	nodes = frappe.qb.from_(group).select(group.name, group.lft, group.rgt).orderby(group.lft).run()

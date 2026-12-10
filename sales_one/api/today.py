@@ -2,11 +2,14 @@
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, nowdate
+from frappe.utils import add_days, get_datetime, getdate, nowdate
 
 from sales_one import access, assignment, scope, stage, today
 from sales_one.attention import SPEC
 from sales_one.record import linked_chat
+
+# overdue tasks moved to tomorrow in one go, at most
+MAX_MOVED = 50
 
 RECORD_FIELDS = {
 	"CRM Deal": [
@@ -66,6 +69,31 @@ def move_task(task: str | int, due_date: str) -> dict:
 	time = doc.due_date and frappe.utils.get_datetime(doc.due_date).time()
 	doc.due_date = frappe.utils.get_datetime(f"{day} {time or '10:00:00'}")
 	doc.save()
+	return today.tasks(frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+def move_overdue_to_tomorrow() -> dict:
+	"""Moves the user's overdue open tasks to tomorrow, each keeping its time of day. Saved one by one so
+	CRM's task hooks run; bounded to MAX_MOVED."""
+	access.require_user()
+	tomorrow = add_days(nowdate(), 1)
+	overdue = frappe.get_list(
+		"CRM Task",
+		filters={
+			"assigned_to": frappe.session.user,
+			"status": ["in", today.OPEN_TASK],
+			"due_date": ["<", get_datetime(nowdate())],
+		},
+		pluck="name",
+		order_by="due_date asc",
+		limit_page_length=MAX_MOVED,
+	)
+	for name in overdue:
+		doc = _own_task(name)
+		time = doc.due_date and get_datetime(doc.due_date).time()
+		doc.due_date = get_datetime(f"{tomorrow} {time or '10:00:00'}")
+		doc.save()
 	return today.tasks(frappe.session.user)
 
 
