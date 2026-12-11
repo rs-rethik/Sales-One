@@ -10,8 +10,8 @@ two factors already. Frappe's own checks after login still apply: allowed IP add
 py_webauthn does the checks: the challenge, the site's origin and domain, the signature, that the user
 verified (finger or face, not only a tap) and that the phone's counter didn't go back.
 
-App lock and password change use the same passkey: the signed-in user confirms it's them with their finger
-or face (confirm). The lock itself lives on the phone; this checks the answer."""
+Password change uses the same passkey: the signed-in user confirms it's them with their finger or face
+(confirm)."""
 
 import hashlib
 import hmac
@@ -47,7 +47,7 @@ RP_NAME = "Sales One"
 TIMEOUT_MS = 60000  # how long the phone waits for the finger or face
 CHALLENGE_TTL = 120  # seconds a challenge stays valid; longer than the phone's own wait
 DEVICE_LENGTH = 140
-PURPOSES = ("unlock", "password")  # what a signed-in user confirms with their passkey
+PURPOSES = ("password",)  # what a signed-in user confirms with their passkey
 
 
 def registration_options(user: str) -> dict:
@@ -133,9 +133,9 @@ def log_in(token: str, credential: dict):
 
 
 def confirm_options(user: str, purpose: str) -> dict:
-	"""The signed-in user confirms it's them (app lock, password change): the phone is asked for this
-	user's own passkeys only, so it goes straight to the finger or face instead of a list of accounts.
-	Each purpose keeps its own challenge, so an answer for one can't be used for the other."""
+	"""The signed-in user confirms it's them (password change): the phone is asked for this user's own
+	passkeys only, so it goes straight to the finger or face instead of a list of accounts. Each purpose
+	keeps its own challenge, so an answer for one can't be used for another."""
 	if purpose not in PURPOSES:
 		frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(PURPOSES), purpose))
 	rp_id, _origin = relying_party()

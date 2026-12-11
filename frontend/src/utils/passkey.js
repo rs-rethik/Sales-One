@@ -2,7 +2,6 @@
 // (sales_one/passkey.py) checks it. This phone's passkey id is remembered here, so the login page
 // offers the fingerprint only on a phone that has one.
 import { get, post } from "@/utils/api";
-import { turnOffAppLock } from "@/utils/applock";
 
 const API = "sales_one.api.passkey";
 const HERE = "sales-one.passkey"; // the id of this phone's passkey
@@ -33,15 +32,6 @@ export function takeOffer() {
 	return due;
 }
 export const markAsked = () => localStorage.setItem(ASKED, "1");
-
-// "Log in with password instead" on the lock screen: the login page then opens on the password form
-const PASSWORD = "sales-one.use-password";
-export const choosePassword = () => sessionStorage.setItem(PASSWORD, "1");
-export function takePasswordChoice() {
-	const chosen = sessionStorage.getItem(PASSWORD) === "1";
-	sessionStorage.removeItem(PASSWORD);
-	return chosen;
-}
 
 export async function addPasskey() {
 	const options = await post(`${API}.get_registration_options`);
@@ -89,13 +79,7 @@ export async function logInWithPasskey() {
 	rememberHere(toText(credential.rawId));
 }
 
-// App lock: the signed-in user's own finger or face, checked by the server. No new session.
-export async function unlockWithPasskey() {
-	const credential = await confirmWithPasskey("unlock");
-	await post(`${API}.unlock`, { credential });
-}
-
-// The signed-in user's finger or face, answered for one purpose ("unlock", "password"): the server
+// The signed-in user's finger or face, answered for one purpose ("password"): the server
 // checks the answer with the call it goes with.
 export async function confirmWithPasskey(purpose) {
 	const options = await post(`${API}.get_confirm_options`, { purpose });
@@ -133,10 +117,8 @@ function answerOf(credential) {
 export const getPasskeys = () => get(`${API}.get_passkeys`);
 export async function removePasskey(row) {
 	await post(`${API}.remove_passkey`, { name: row.name });
-	if (row.credential_id !== passkeyHere()) return;
-	// this phone can't unlock the app any more
-	forgetHere();
-	turnOffAppLock();
+	// this phone's own: stop offering it on the login page
+	if (row.credential_id === passkeyHere()) forgetHere();
 }
 
 // The person closed the phone's prompt or let it time out: not an error worth showing.

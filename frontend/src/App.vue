@@ -1,11 +1,7 @@
 <template>
 	<FrappeUIProvider>
 		<Toaster position="top" :offset="8" swipe="up" />
-		<!-- behind the lock screen, the app can't be reached by touch, keyboard or screen reader -->
-		<div
-			class="safe-x app-canvas flex h-full w-full flex-col overflow-hidden"
-			:inert="appLock.locked"
-		>
+		<div class="safe-x app-canvas flex h-full w-full flex-col overflow-hidden">
 			<AppLayout v-if="route.meta.shell && boot.can_use">
 				<router-view v-slot="{ Component }">
 					<Transition name="page">
@@ -25,7 +21,6 @@
 			</template>
 			<router-view v-else />
 		</div>
-		<AppLock />
 	</FrappeUIProvider>
 </template>
 
@@ -36,13 +31,11 @@ import "dynaura/styles-no-font.css";
 import { nextTick, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppHeader from "@/components/AppHeader.vue";
-import AppLock from "@/components/AppLock.vue";
 import AppLayout from "@/components/AppLayout.vue";
 import { boot } from "@/boot";
 import { startChats } from "@/chats";
 import { startMail } from "@/mail";
 import { startNotifications, stopNotifications } from "@/notifications";
-import { appLock, startAppLock } from "@/utils/applock";
 
 // applies the saved light/dark choice (shared with Pranera Connect and the CRM)
 const { currentTheme } = useTheme();
@@ -64,7 +57,6 @@ watch(
 );
 const router = useRouter();
 // before the first paint, so a locked app never shows its screens
-startAppLock();
 
 onMounted(() => {
 	if (!boot.can_use) return;
