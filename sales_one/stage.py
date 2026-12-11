@@ -3,7 +3,8 @@
 Who may do it comes from sales_one/scope.py: anyone who reaches the record can move it; converting is
 for its owner or assignee. Who works on it is sales_one/assignment.py.
 A Lost status needs a reason from CRM's Lost Reason list (and a note for "Other"), the same rule
-CRM's own form keeps. The conversion is CRM's own, so the contact, organisation and products carry
+CRM's own form keeps. A lead reaches a Won status ("Converted to Deal") by becoming a deal: convert makes
+the deal and then sets the status, and a plain move to Won is refused while the lead has no deal. The conversion is CRM's own, so the contact, organisation and products carry
 over the way they do in CRM.
 """
 
@@ -23,6 +24,8 @@ def move(doctype: str, name: str, status: str, lost_reason: str | None, lost_not
 	kind = frappe.db.get_value(f"{doctype} Status", status, "type")
 	if not kind:
 		frappe.throw(_("{0} isn't one of the statuses here.").format(status))
+	if doctype == LEAD and kind == "Won" and not doc.converted:
+		frappe.throw(_("Make lead {0} a deal to move it to {1}.").format(name, status))
 	if kind == "Lost":
 		_check_reason(lost_reason, lost_notes)
 		doc.lost_reason = lost_reason
@@ -50,12 +53,15 @@ def lost_reasons() -> list[str]:
 	return frappe.get_all("CRM Lost Reason", pluck="name", order_by="creation asc", limit=50)
 
 
-def convert(name: str) -> dict:
-	"""CRM's own lead-to-deal conversion. A lead converted before gives back its first deal."""
+def convert(name: str, status: str | None = None) -> dict:
+	"""CRM's own lead-to-deal conversion, then the lead's status the user picked (CRM sets Qualified).
+	A lead converted before gives back its first deal."""
 	from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
 	scope.check_mine(LEAD, name, _("convert this lead"))
 	deal = convert_to_deal(lead=name, if_converted="Return Existing")
+	if status:
+		move(LEAD, name, status, None, None)
 	return {"doctype": DEAL, "name": deal}
 
 

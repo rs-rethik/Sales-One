@@ -49,7 +49,12 @@
 					@click="pick(stage)"
 				>
 					<span class="size-2.5 shrink-0 rounded-full" :class="dot[group.label]" />
-					<span class="flex-1 text-base text-ink-gray-9">{{ stage.name }}</span>
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="text-base text-ink-gray-9">{{ stage.name }}</span>
+						<span v-if="makesDeal(stage)" class="text-sm text-ink-gray-6"
+							>Makes it a deal</span
+						>
+					</span>
 					<LucideLoaderCircle
 						v-if="busy === stage.name"
 						class="size-4 shrink-0 animate-spin text-ink-gray-5"
@@ -60,21 +65,6 @@
 					/>
 				</button>
 			</section>
-			<button
-				v-if="canConvert"
-				type="button"
-				class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-left text-brand-ink hover:opacity-90 disabled:opacity-60"
-				:disabled="Boolean(busy)"
-				@click="convert"
-			>
-				<LucideHandshake class="size-5 shrink-0" />
-				<span class="flex flex-1 flex-col">
-					<span class="text-base font-medium">Convert to deal</span>
-					<span class="text-sm opacity-80"
-						>The contact, company and products move to a new deal.</span
-					>
-				</span>
-			</button>
 			<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
 		</div>
 	</BottomSheet>
@@ -88,8 +78,10 @@ import BottomSheet from "@/components/BottomSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import FormField from "@/components/FormField.vue";
 import { errorText, post } from "@/utils/api";
+import { convertsLead } from "@/utils/convert";
 
-// v-model: open. Emits "moved" after a status change and "convert" when Convert to deal is tapped.
+// v-model: open. Emits "moved" after a status change, and "convert" with the status when a lead not yet
+// made a deal is moved to a Won status: the page then makes the deal (utils/convert.js).
 const open = defineModel({ type: Boolean, default: false });
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -97,6 +89,9 @@ const props = defineProps({
 	status: { type: String, default: "" },
 	stages: { type: Array, required: true },
 	reasons: { type: Array, default: () => [] },
+	// a lead not yet made a deal
+	hasDeal: { type: Boolean, default: false },
+	// the user may make the deal: CRM takes it only from the lead's owner or an assignee
 	canConvert: { type: Boolean, default: false },
 });
 const emit = defineEmits(["moved", "convert"]);
@@ -139,7 +134,12 @@ function pick(stage) {
 	error.value = "";
 	if (stage.name === props.status) open.value = false;
 	else if (stage.type === "Lost") lostStatus.value = stage.name;
+	else if (makesDeal(stage)) convert(stage.name);
 	else move(stage.name);
+}
+
+function makesDeal(stage) {
+	return convertsLead(props.doctype, stage.type, props.hasDeal);
 }
 
 async function move(status) {
@@ -163,9 +163,12 @@ async function move(status) {
 	}
 }
 
-// The page converts: through the customer wizard when there is one, else CRM's plain conversion.
-function convert() {
+function convert(status) {
+	if (!props.canConvert) {
+		error.value = `Only the lead's owner or someone assigned to it can make it a deal.`;
+		return;
+	}
 	open.value = false;
-	emit("convert");
+	emit("convert", status);
 }
 </script>

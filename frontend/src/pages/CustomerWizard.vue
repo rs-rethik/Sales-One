@@ -1037,7 +1037,24 @@ async function convert() {
 		...customerArgs(),
 	});
 	madeDeal.value = result.deal;
+	await setPickedStatus();
 	settle(result);
+}
+
+// opened by picking a Won status ("Converted to Deal"): CRM's conversion sets Qualified, so the lead
+// gets the status that was picked. The deal is made either way; a failure here only says so.
+async function setPickedStatus() {
+	const status = route.query.status;
+	if (!status) return;
+	try {
+		await post("sales_one.api.pipeline.move_stage", {
+			doctype: "CRM Lead",
+			name: props.name,
+			status,
+		});
+	} catch (e) {
+		toast.error(`The lead wasn't moved to ${status}`, errorText(e, "Change it on the lead."));
+	}
 }
 
 async function finishDeal(confirm) {

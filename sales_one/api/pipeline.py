@@ -50,11 +50,12 @@ def move_stage(
 
 
 @frappe.whitelist(methods=["POST"])
-def convert_lead(name: str) -> dict:
-	"""Turn a lead into a deal with CRM's own conversion (stage.convert checks write access)."""
+def convert_lead(name: str, status: str | None = None) -> dict:
+	"""Turn a lead into a deal with CRM's own conversion, then set the lead's status (stage.convert checks
+	write access)."""
 	access.require_user()
 	frappe.has_permission(DEAL, "create", throw=True)
-	return stage.convert(name)
+	return stage.convert(name, status)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -178,7 +178,10 @@
 			:status="record.status"
 			:stages="record.stages"
 			:reasons="record.lost_reasons"
+			:has-deal="Boolean(record.deal)"
+			:can-convert="Boolean(record.is_mine)"
 			@moved="moved"
+			@convert="convert"
 		/>
 	</BottomSheet>
 </template>
@@ -195,6 +198,8 @@ import StageSheet from "@/components/StageSheet.vue";
 import { boot } from "@/boot";
 import { openCompose } from "@/ui";
 import { errorText, get } from "@/utils/api";
+import { convertLead } from "@/utils/convert";
+import { toast } from "@/utils/toast";
 import { dueText, money } from "@/utils/format";
 
 // v-model holds { doctype, name } of the record to show, or null.
@@ -290,6 +295,17 @@ const stageTone = computed(
 			"On Hold": "bg-surface-amber-2 text-ink-amber-8",
 		}[stageType.value] || "bg-brand-soft text-brand-ink")
 );
+
+// a Won status picked for a lead: it becomes a deal, on the wizard or the deal's own page
+async function convert(status) {
+	const name = target.value?.name || record.value.name;
+	open.value = false;
+	try {
+		await convertLead(router, name, status);
+	} catch (e) {
+		toast.error(errorText(e, "The lead couldn't be converted. Try again."));
+	}
+}
 
 // read again in place, so the sheet shows the new status without flashing back to loading
 async function moved() {

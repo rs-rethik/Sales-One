@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import add_days, get_datetime, getdate, nowdate
 
 from sales_one import access, assignment, scope, stage, today
+from sales_one.activity import LEAD
 from sales_one.attention import SPEC
 from sales_one.record import linked_chat
 
@@ -123,6 +124,10 @@ def get_record(doctype: str, name: str) -> dict:
 	if record["can_edit"]:
 		record["stages"] = stage.stage_names(doctype)
 		record["lost_reasons"] = stage.lost_reasons()
+	if doctype == LEAD:
+		# a Won status makes the lead a deal, in CRM's own code: for the owner or an assignee
+		record["deal"] = stage.deal_of(name)
+		record["is_mine"] = scope.get().everything or scope.is_mine(doctype, name)
 	return record
 
 

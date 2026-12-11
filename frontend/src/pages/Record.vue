@@ -84,7 +84,8 @@
 				:status="record.status"
 				:stages="record.stages"
 				:reasons="record.lost_reasons"
-				:can-convert="canConvert && stageType !== 'Lost'"
+				:has-deal="Boolean(record.deal)"
+				:can-convert="canConvert"
 				@moved="load"
 				@convert="convertLead"
 			/>
@@ -180,7 +181,7 @@
 						variant="solid"
 						class="shrink-0"
 						:loading="converting"
-						@click="convertLead"
+						@click="convertLead()"
 					>
 						Convert to deal
 					</Button>
@@ -457,6 +458,7 @@ import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
 import { markRead, notes } from "@/notifications";
 import { openCompose } from "@/ui";
+import { convertLead as convertTo } from "@/utils/convert";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, exactMoney, money, quantity } from "@/utils/format";
@@ -632,19 +634,11 @@ async function changeTask(method, values, which) {
 	}
 }
 
-function openDeal(deal) {
-	router.push({ name: "Deal", params: { name: deal } });
-}
-
-async function convertLead() {
-	// the customer wizard asks for the ERPNext customer's details and makes it with the deal
-	if (boot.customer_wizard)
-		return router.push({ name: "ConvertLead", params: { name: props.name } });
+// from the banner (a lead already at a Won status), or a Won status picked in the status sheet
+async function convertLead(status = "") {
 	converting.value = true;
 	try {
-		const deal = await post("sales_one.api.pipeline.convert_lead", { name: props.name });
-		toast.success(`Converted to ${deal.name}`);
-		openDeal(deal.name);
+		await convertTo(router, props.name, status);
 	} catch (e) {
 		toast.error(errorText(e, "The lead couldn't be converted. Try again."));
 	} finally {
