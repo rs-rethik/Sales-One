@@ -292,6 +292,7 @@ import PipelineBoard from "@/components/PipelineBoard.vue";
 import PipelineList from "@/components/PipelineList.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
+import { convertLead, convertsLead } from "@/utils/convert";
 import StageBars from "@/components/StageBars.vue";
 import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
@@ -451,6 +452,8 @@ async function move(row, to) {
 	const from = columns.find((c) => c.rows.includes(row));
 	const target = columns.find((c) => c.stage === to);
 	if (!from || !target) return;
+	// a lead dropped on a Won status becomes a deal first (the server refuses a plain move there)
+	if (convertsLead(row.doctype, target.type, false)) return makeDeal(row, to);
 	shift(row, from, target);
 	try {
 		await post("sales_one.api.pipeline.move_stage", {
@@ -465,6 +468,14 @@ async function move(row, to) {
 			`${row.title} wasn't moved`,
 			errorText(e, "Check your connection and try again.")
 		);
+	}
+}
+
+async function makeDeal(row, status) {
+	try {
+		await convertLead(router, row.name, status);
+	} catch (e) {
+		toast.error(`${row.title} wasn't made a deal`, errorText(e, "Try again."));
 	}
 }
 

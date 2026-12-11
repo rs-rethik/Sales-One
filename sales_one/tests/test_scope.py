@@ -405,6 +405,19 @@ class TestScopedScreens(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.PermissionError, "can convert this lead"):
 			pipeline_api.convert_lead(self.north)
 
+	def test_a_won_status_makes_the_lead_a_deal_first(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		won = frappe.get_all("CRM Lead Status", filters={"type": "Won"}, pluck="name", limit=1)
+		if not won:
+			self.skipTest("this site has no Won lead status")
+		frappe.set_user(NORTH_ONE)
+		with self.assertRaisesRegex(frappe.ValidationError, "a deal"):
+			pipeline_api.move_stage(LEAD, self.north, won[0])
+		deal = pipeline_api.convert_lead(self.north, won[0])
+		self.assertTrue(frappe.db.exists("CRM Deal", deal["name"]))
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, ["status", "converted"]), (won[0], 1))
+
 	def test_a_regional_manager_assigns_within_the_team(self):
 		from sales_one.api import pipeline as pipeline_api
 
