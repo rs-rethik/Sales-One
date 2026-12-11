@@ -152,7 +152,6 @@ import { onMounted, ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { errorText, post } from "@/utils/api";
 import { takeNext } from "@/router";
-import { markJustLoggedIn } from "@/utils/applock";
 import { forgetStart } from "@/utils/back";
 import {
 	canUsePasskeys,
@@ -160,7 +159,6 @@ import {
 	logInWithPasskey,
 	offerAfterLogin,
 	passkeyHere,
-	takePasswordChoice,
 } from "@/utils/passkey";
 
 const user = ref("");
@@ -171,7 +169,7 @@ const error = ref("");
 const passkeyBusy = ref(false);
 const passkeyError = ref("");
 // "passkey" on a phone with one, unless the person just chose their password; else "form"
-const mode = ref(passkeyHere() && !takePasswordChoice() ? "passkey" : "form");
+const mode = ref(passkeyHere() ? "passkey" : "form");
 const passkeyReady = ref(false);
 let passkeys = false;
 
@@ -190,7 +188,6 @@ function usePassword() {
 // A full load gets the signed-in boot data and a fresh CSRF token. It replaces the login
 // page, so the phone's Back leaves the app instead of returning to it.
 function enter() {
-	markJustLoggedIn();
 	forgetStart();
 	window.location.replace(takeNext());
 }

@@ -51,13 +51,6 @@ class TestChangePassword(FrappeTestCase):
 		password_api.change_password(NEW, credential=self.phone.sign_in(options))
 		self.assertPassword(REP, NEW)
 
-	def test_an_app_lock_answer_does_not_change_it(self):
-		self.add_passkey()
-		options = passkey_api.get_confirm_options("unlock")
-		with self.assertRaises(frappe.AuthenticationError):
-			password_api.change_password(NEW, credential=self.phone.sign_in(options))
-		self.assertPassword(REP, OLD)
-
 	def test_someone_elses_fingerprint_does_not_change_it(self):
 		self.add_passkey(REP)
 		frappe.set_user(OTHER)

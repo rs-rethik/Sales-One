@@ -134,8 +134,6 @@ async function remove(row) {
 	}
 }
 
-defineExpose({ load });
-
 onMounted(async () => {
 	usable.value = await canUsePasskeys();
 	load();
