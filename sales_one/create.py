@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import card_reader, places, scope
+from sales_one import card_reader, deal_form, places, scope
 from sales_one import gstin as lead_gstin
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
@@ -67,6 +67,8 @@ def options() -> dict:
 		"can_read_cards": card_reader.available(),
 		# the lead form's State and City lists (places.py)
 		"places": places.options(),
+		# the deal form's Existing customer (deal_form.py)
+		"can_pick_customer": deal_form.can_pick_customer(),
 		# the event name a lead with the source Exhibition/Event starts with
 		"event": {
 			"source": EVENT_SOURCE,
@@ -345,7 +347,7 @@ def checked_products(rows) -> list[dict]:
 	if rows in (None, ""):
 		return []
 	if not isinstance(rows, list) or len(rows) > MAX_LINES:
-		frappe.throw(_("Add up to {0} products to one lead.").format(MAX_LINES))
+		frappe.throw(_("Add up to {0} products.").format(MAX_LINES))
 	items = []
 	for index, row in enumerate(rows, start=1):
 		code = str(row.get("item_code") or "").strip() if isinstance(row, dict) else ""
@@ -378,9 +380,13 @@ def deal(values: dict) -> dict:
 			"email",
 			"expected_deal_value",
 			"expected_closure_date",
+			"source",
+			"customer",
 			*ORGANIZATION_FIELDS,
 		),
 	)
+	lines = deal_form.products(checked_products(values.get("items")))
+	customer = deal_form.customer(data.customer)
 	if data.expected_closure_date and getdate(data.expected_closure_date) < getdate(nowdate()):
 		frappe.throw(
 			_("The expected closing date can't be in the past ({0}).").format(
@@ -423,12 +429,16 @@ def deal(values: dict) -> dict:
 			"last_name": None if contact else data.last_name or None,
 			"mobile_no": None if contact else data.mobile_no or None,
 			"email": None if contact else data.email or None,
-			"expected_deal_value": value or None,
+			"expected_deal_value": deal_form.expected_value(value, lines) or None,
 			"expected_closure_date": data.expected_closure_date or None,
 			"status": _first_status(DEAL),
 			"deal_owner": frappe.session.user,
+			"source": _source(data.source),
+			**lines,
+			**customer,
 		}
 	)
+	deal_form.finish(name, data.customer)
 	return {"doctype": DEAL, "name": name}
 
 

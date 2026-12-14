@@ -270,8 +270,26 @@
 				</section>
 			</template>
 
-			<!-- 3. the deal -->
+			<!-- 3. the deal: its products (at least one), source and an existing customer -->
 			<SectionLabel label="Deal" />
+			<CaptureProducts v-model="items" simple title="Products" />
+			<FormField
+				v-if="formOptions.can_pick_customer"
+				v-slot="{ id }"
+				label="Existing customer"
+			>
+				<CustomerPicker :id="id" v-model="customer" />
+			</FormField>
+			<FormField v-slot="{ id }" label="Source">
+				<SelectField
+					:id="id"
+					v-model="form.source"
+					:options="formOptions.sources"
+					label="Source"
+					placeholder="Not known"
+					allow-empty
+				/>
+			</FormField>
 			<div class="grid grid-cols-2 gap-3">
 				<FormField v-slot="{ id }" label="Expected value (₹)">
 					<input
@@ -281,7 +299,7 @@
 						min="0"
 						inputmode="decimal"
 						class="field tabular-nums"
-						placeholder="0"
+						:placeholder="productsTotal ? String(productsTotal) : '0'"
 					/>
 				</FormField>
 				<FormField v-slot="{ id }" label="Expected closing">
@@ -310,7 +328,9 @@
 import dayjs from "dayjs";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import CaptureProducts from "@/components/CaptureProducts.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
+import CustomerPicker from "@/components/CustomerPicker.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import EmailInput from "@/components/EmailInput.vue";
 import FormField from "@/components/FormField.vue";
@@ -324,6 +344,7 @@ import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { emailProblem } from "@/utils/email";
 import { money } from "@/utils/format";
+import { formOptions, loadFormOptions } from "@/utils/options";
 
 const route = useRoute();
 const router = useRouter();
@@ -353,7 +374,10 @@ const form = reactive({
 	email: "",
 	expected_deal_value: "",
 	expected_closure_date: "",
+	source: "",
 });
+const items = ref([]); // the catalogue's lines: item_code, qty, rate
+const customer = ref(null); // an existing ERPNext customer, picked or not
 
 const found = ref(null);
 const saving = ref(false);
@@ -383,11 +407,25 @@ const facts = computed(() => {
 const hasContact = computed(() =>
 	Boolean(contact.value || (newContact.value && form.first_name.trim()))
 );
+const ratesMissing = computed(() => items.value.some((line) => line.rate == null));
+// the expected value, when left empty, is the products' total before tax (sales_one/deal_form.py)
+const productsTotal = computed(() =>
+	items.value.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0)
+);
 const ready = computed(
-	() => Boolean(organization.value) && hasContact.value && !emailProblem(form.email)
+	() =>
+		Boolean(organization.value) &&
+		hasContact.value &&
+		!emailProblem(form.email) &&
+		items.value.length > 0 &&
+		!ratesMissing.value
 );
 const footerNote = computed(() => {
 	if (ready.value) return "The deal starts at the first stage and is yours.";
+	if (organization.value && hasContact.value)
+		return items.value.length
+			? "Type the rate for every product."
+			: "Now add at least one product.";
 	if (!organization.value && !hasContact.value)
 		return "Add the organisation and the contact, in any order.";
 	return !organization.value
@@ -519,6 +557,13 @@ async function save() {
 				...person,
 				expected_deal_value: form.expected_deal_value,
 				expected_closure_date: form.expected_closure_date,
+				source: form.source,
+				customer: customer.value?.name || "",
+				items: items.value.map((line) => ({
+					item_code: line.item_code,
+					qty: line.qty || 0,
+					rate: line.rate,
+				})),
 			},
 		});
 		if (result.existing) {
@@ -535,4 +580,7 @@ async function save() {
 }
 
 if (route.query.organization) useOrganization(route.query.organization);
+loadFormOptions().catch(() => {
+	/* without the lists the form still saves: no source, no customer picker */
+});
 </script>

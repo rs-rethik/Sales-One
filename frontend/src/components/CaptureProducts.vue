@@ -2,7 +2,7 @@
 	<section class="flex flex-col gap-3" aria-labelledby="capture-products">
 		<div class="flex items-center gap-2">
 			<h2 id="capture-products" class="flex-1 text-base font-semibold text-ink-gray-9">
-				{{ simple ? "Products they're interested in" : "What they looked at" }}
+				{{ title || (simple ? "Products they're interested in" : "What they looked at") }}
 				<span v-if="items.length" class="font-normal text-ink-gray-5">{{
 					items.length
 				}}</span>
@@ -209,7 +209,11 @@ import { exactMoney, quantity } from "@/utils/format";
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
 // simple: only the item and a quantity (the lead form), without the want, colour and date.
 const items = defineModel({ type: Array, required: true });
-const props = defineProps({ simple: { type: Boolean, default: false } });
+const props = defineProps({
+	simple: { type: Boolean, default: false },
+	// the heading, when the form's own words fit better (the deal form)
+	title: { type: String, default: "" },
+});
 const WANTS = ["Price", "Swatch", "Bulk Enquiry", "Confirmed Order"];
 const today = dayjs().format("YYYY-MM-DD");
 const text = ref("");
