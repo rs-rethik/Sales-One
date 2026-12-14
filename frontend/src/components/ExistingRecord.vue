@@ -9,13 +9,18 @@
 			<template v-else-if="found.restricted">
 				This number is already with
 				<strong>{{ found.owner_name || "another Sales Person" }}</strong
-				>, as a {{ found.kind }}. Ask them or your manager before making a new one.
+				>, as a {{ found.kind }}.
+				<template v-if="newLeadAllowed">You can still save a new lead.</template>
+				<template v-else>Ask them or your manager before making a new one.</template>
 			</template>
 			<template v-else>
 				This number is already on the {{ found.kind }}
 				<strong>{{ found.title }}</strong>
-				<template v-if="found.owner_name"> ({{ found.owner_name }}'s)</template>. Open it
-				instead of making a new one.
+				<template v-if="found.owner_name"> ({{ found.owner_name }}'s)</template>.
+				<template v-if="newLeadAllowed">
+					Open it, or save a new lead for the same number.
+				</template>
+				<template v-else>Open it instead of making a new one.</template>
 			</template>
 		</p>
 		<div v-if="!found.restricted" class="flex flex-wrap gap-2">
@@ -24,7 +29,7 @@
 			</Button>
 			<Button
 				v-else
-				variant="solid"
+				:variant="newLeadAllowed ? 'subtle' : 'solid'"
 				@click="
 					router.push({
 						name: found.kind === 'deal' ? 'Deal' : 'Lead',
@@ -44,7 +49,11 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 
 // What the server found for a mobile number instead of creating a new record (create.py _existing).
-const props = defineProps({ found: { type: Object, required: true } });
+const props = defineProps({
+	found: { type: Object, required: true },
+	// the lead form: an open lead with the number doesn't stop a new lead
+	newLeadAllowed: { type: Boolean, default: false },
+});
 const emit = defineEmits(["deal"]);
 const router = useRouter();
 // "Murugan S of" when the contact has its own name, else "a contact of"

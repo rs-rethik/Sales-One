@@ -2,9 +2,10 @@
 quotation and a follow-up. Expense claims are in sales_one/expenses.py.
 
 Each one is written with the salesperson's own permissions and only from the fields listed here (never
-the whole form onto a document). A mobile number that already belongs to an open lead or deal, or to a
-contact of a known organisation, creates nothing: the form gets that record back, so one person never
-gets two records (the CRM document's duplicate rule, M7).
+the whole form onto a document). A mobile number that already belongs to an open deal, or to a contact
+of a known organisation, creates nothing: the form gets that record back (the CRM document's duplicate
+rule, M7). A number on an open lead does not stop a new lead (the client's choice, December 2026); the
+form shows the open lead as a warning.
 """
 
 import frappe
@@ -291,7 +292,7 @@ def lead(values: dict) -> dict:
 	items = checked_products(values.get("items"))
 	card_photos = _card_photos(values.get("card_photos"))
 	existing = _existing(data.mobile_no)
-	if existing:
+	if existing and existing["kind"] != "lead":
 		return {"existing": shown(existing)}
 	names = item_names(items)
 	for index, row in enumerate(items, start=1):

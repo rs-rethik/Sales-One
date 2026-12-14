@@ -54,7 +54,7 @@ class TestCreate(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="create_test")
 
-	def test_lead_is_mine_and_a_known_number_makes_nothing(self):
+	def test_lead_is_mine_and_a_number_on_an_open_lead_makes_another_lead(self):
 		made = create_api.create_lead(
 			{
 				"lead_temperature": "Warm",
@@ -69,8 +69,28 @@ class TestCreate(FrappeTestCase):
 		again = create_api.create_lead(
 			{"lead_temperature": "Warm", "first_name": "Someone Else", "mobile_no": "+91 9876540001"}
 		)
-		self.assertEqual((again["existing"]["kind"], again["existing"]["name"]), ("lead", lead.name))
-		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 0)
+		# the client's choice (December 2026): an open lead with the number doesn't stop a new lead
+		self.assertNotIn("existing", again)
+		self.assertNotEqual(again["name"], lead.name)
+		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 1)
+
+	def test_a_number_on_an_open_deal_makes_no_lead(self):
+		deal = make_deal(REP, "Open Deal Number Test")
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Deal Person",
+				"phone_nos": [{"phone": "9876540002", "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		deal_doc = frappe.get_doc("CRM Deal", deal)
+		deal_doc.append("contacts", {"contact": contact.name})
+		deal_doc.save(ignore_permissions=True)
+		made = create_api.create_lead(
+			{"lead_temperature": "Warm", "first_name": "Deal Number Lead", "mobile_no": "98765 40002"}
+		)
+		self.assertEqual((made["existing"]["kind"], made["existing"]["name"]), ("deal", deal))
+		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Deal Number Lead"}), 0)
 
 	def test_a_lead_met_at_an_event_names_the_event(self):
 		frappe.set_user("Administrator")
