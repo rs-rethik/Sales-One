@@ -52,6 +52,7 @@
 			<ExistingRecord
 				v-if="found"
 				:found="found"
+				:new-lead-allowed="!blocked"
 				@deal="
 					router.push({
 						name: 'NewDeal',
@@ -282,8 +283,9 @@ const ready = computed(
 const atEvent = computed(
 	() => Boolean(formOptions.event) && form.source === formOptions.event.source
 );
-// an open lead or deal (or a contact of a CRM organisation) has the number: saving makes nothing
-const blocked = computed(() => Boolean(found.value));
+// an open deal (or a contact of a CRM organisation) has the number: saving makes nothing. An open
+// lead with the number is only a warning: a new lead can still be saved (sales_one/create.py).
+const blocked = computed(() => Boolean(found.value) && found.value.kind !== "lead");
 const mobileHint = computed(() => {
 	if (!complete.value) return "";
 	if (looking.value) return "Looking up the number…";
