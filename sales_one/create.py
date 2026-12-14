@@ -30,7 +30,6 @@ from sales_one.capture import (
 from sales_one.customer_setup import customer_of_deal
 from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
 from sales_one.email_check import check_email
-from sales_one.me import has_hrms
 
 MAX_LINES = 50
 MAX_CARD_PHOTOS = 2  # a visiting card's front and back
@@ -60,10 +59,7 @@ def options() -> dict:
 	"""The choices the forms offer: lead sources, expense types, and whether the user can claim expenses."""
 	return {
 		"sources": frappe.get_all("CRM Lead Source", pluck="name", order_by="name asc"),
-		"expense_types": frappe.get_list("Expense Claim Type", pluck="name", order_by="name asc")
-		if has_hrms() and frappe.has_permission("Expense Claim Type", "read")
-		else [],
-		# whether the user can claim, and who approves their claims (expenses.py)
+		# whether the user can claim, the expense types for their company and who approves (expenses.py)
 		**expenses.form_state(),
 		# the lead form's Scan visiting card (card_reader.py, Sales One's own AI key)
 		"can_read_cards": card_reader.available(),

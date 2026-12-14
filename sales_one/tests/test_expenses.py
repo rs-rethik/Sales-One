@@ -10,6 +10,7 @@ REP = "sales.one.claims@example.com"
 APPROVER = "sales.one.approver@example.com"
 OTHER = "sales.one.claims.other@example.com"
 TRAVEL = "SO Test Travel"
+NO_ACCOUNT = "SO Test No Account"
 FOOD = "SO Test Food"
 
 
@@ -38,20 +39,17 @@ def make_employee(user: str, approver: str | None = None) -> str:
 	)
 
 
-def make_expense_type(name: str) -> str:
+def make_expense_type(name: str, with_account: bool = True) -> str:
 	if frappe.db.exists("Expense Claim Type", name):
 		return name
 	company = frappe.db.get_value("Company", {})
 	account = frappe.db.get_value(
 		"Account", {"company": company, "root_type": "Expense", "is_group": 0}, "name"
 	)
-	frappe.get_doc(
-		{
-			"doctype": "Expense Claim Type",
-			"expense_type": name,
-			"accounts": [{"company": company, "default_account": account}],
-		}
-	).insert(ignore_permissions=True)
+	accounts = [{"company": company, "default_account": account}] if with_account else []
+	frappe.get_doc({"doctype": "Expense Claim Type", "expense_type": name, "accounts": accounts}).insert(
+		ignore_permissions=True
+	)
 	return name
 
 
@@ -97,6 +95,16 @@ class TestExpenses(FrappeTestCase):
 			create_api.create_expense({"bills": [self.bill("No Such Type")]})
 		with self.assertRaisesRegex(frappe.ValidationError, "can't be in the future"):
 			create_api.create_expense({"bills": [self.bill(expense_date=add_days(nowdate(), 1))]})
+
+	def test_only_types_with_an_account_for_my_company_are_offered(self):
+		frappe.set_user("Administrator")
+		make_expense_type(NO_ACCOUNT, with_account=False)
+		frappe.set_user(REP)
+		types = create_api.get_options()["expense_types"]
+		self.assertIn(TRAVEL, types)
+		self.assertNotIn(NO_ACCOUNT, types)
+		with self.assertRaisesRegex(frappe.ValidationError, "account for your company"):
+			create_api.create_expense({"bills": [self.bill(NO_ACCOUNT)]})
 
 	def test_the_form_says_when_hr_set_no_approver(self):
 		self.assertEqual(create_api.get_options()["expense_approver"], frappe.utils.get_fullname(APPROVER))

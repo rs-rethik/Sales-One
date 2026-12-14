@@ -3,6 +3,9 @@
 A claim is a draft HRMS Expense Claim for the salesperson's Employee, one row per bill, with the
 Employee's expense approver; the approver approves it in HR. Bills are claimed by the amount on the bill
 (no per-km fuel or daily allowance yet). Each bill's photo is attached to the claim.
+
+The types offered are the Expense Claim Types with an account for the Employee's company: HRMS refuses
+a claim whose type has none.
 """
 
 import frappe
@@ -26,6 +29,9 @@ def form_state() -> dict:
 	return {
 		"has_employee": bool(employee),
 		"expense_approver": _full_name(employee.expense_approver) if employee else None,
+		"expense_types": _types_for(employee.company)
+		if employee and frappe.has_permission("Expense Claim Type", "read")
+		else [],
 	}
 
 
@@ -35,8 +41,8 @@ def claim(values: dict) -> dict:
 		frappe.throw(_("Expense claims need the HR app, which isn't installed."))
 	if not isinstance(values, dict):
 		frappe.throw(_("The form didn't arrive whole. Try again."))
-	bills = _checked_bills(values.get("bills"))
 	employee = own_employee()
+	bills = _checked_bills(values.get("bills"), employee.company)
 	doc = frappe.get_doc(
 		{
 			"doctype": CLAIM,
@@ -109,12 +115,30 @@ def own_employee(throw: bool = True):
 	return employee
 
 
-def _checked_bills(rows) -> list[dict]:
+def _types_for(company: str) -> list[str]:
+	"""The Expense Claim Types with an account for the company, which HRMS needs to take a claim."""
+	return frappe.get_list(
+		"Expense Claim Type",
+		filters=[["Expense Claim Account", "company", "=", company]],
+		pluck="name",
+		order_by="name asc",
+		distinct=True,
+	)
+
+
+def _checked_bills(rows, company: str) -> list[dict]:
 	if not isinstance(rows, list) or not rows:
 		frappe.throw(_("Add at least one bill."))
 	if len(rows) > MAX_BILLS:
 		frappe.throw(_("Add up to {0} bills to one claim.").format(MAX_BILLS))
-	types = set(frappe.get_all("Expense Claim Type", pluck="name"))
+	# read for the system: the check is on the bill's type, not on what the user may read
+	types = set(
+		frappe.get_all(
+			"Expense Claim Account",
+			filters={"company": company, "parenttype": "Expense Claim Type"},
+			pluck="parent",
+		)
+	)
 	return [_checked_bill(row, index, types) for index, row in enumerate(rows, start=1)]
 
 
@@ -123,7 +147,11 @@ def _checked_bill(row, index: int, types: set) -> dict:
 		frappe.throw(_("Bill {0} didn't arrive whole. Try again.").format(index))
 	expense_type = str(row.get("expense_type") or "").strip()
 	if expense_type not in types:
-		frappe.throw(_("Bill {0}: pick the type of expense from the list.").format(index))
+		frappe.throw(
+			_(
+				"Bill {0}: pick the type of expense from the list, not {1}. Only types with an account for your company can be claimed."
+			).format(index, expense_type or _("nothing"))
+		)
 	amount = flt(row.get("amount"))
 	if amount <= 0:
 		frappe.throw(_("Bill {0}: type the amount of the bill (above 0).").format(index))
