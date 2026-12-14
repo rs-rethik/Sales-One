@@ -515,6 +515,8 @@ const saving = ref(false);
 const error = ref("");
 const followUp = ref(null);
 const madeDeal = ref("");
+// what the deal takes from the existing customer picked (sales_one/deal_customer.py)
+const customerDetails = ref(null);
 
 const kind = ref("gstin");
 const gstin = reactive({
@@ -689,7 +691,7 @@ const finishLabel = computed(() => {
 });
 const finishNote = computed(() =>
 	existingCustomer.value
-		? "The deal is linked to the existing customer; nothing on it changes."
+		? "The deal takes the customer's details and contact; nothing on the customer changes."
 		: "Makes the ERPNext customer. The office checks and enables it before quotes and orders."
 );
 // The answers as short field labels ("Customer Group", not the whole question); answers that land on
@@ -713,20 +715,7 @@ const reviewSections = computed(() => {
 		{ label: "Email", value: contact.values.email },
 		...answerRows(contactQuestions.value, contactAnswers.value),
 	].filter((row) => row.value);
-	if (chosen)
-		return [
-			{
-				title: "Customer",
-				rows: [
-					{ label: "Name", value: `${chosen.customer_name} (existing)` },
-					{
-						label: "Address",
-						value: chosen.addresses?.[0] && addressLine(chosen.addresses[0]),
-					},
-				].filter((row) => row.value),
-			},
-			{ title: "Contact", rows: contactRows },
-		];
+	if (chosen) return existingCustomerSections(chosen, contactRows);
 	const questions = visibleQuestions(setup.value.organization_questions, answers.value);
 	const onAddress = (q) => q.target_doctype === "Address";
 	return [
@@ -755,6 +744,40 @@ const reviewSections = computed(() => {
 		{ title: "Contact", rows: contactRows },
 	].filter((part) => part.rows.length);
 });
+
+// An existing customer: the deal takes its details and its main contact (sales_one/deal_customer.py);
+// the lead's person stays on the deal as a second contact.
+function existingCustomerSections(chosen, contactRows) {
+	const taken = customerDetails.value || {};
+	const main = taken.contact;
+	const sections = [
+		{
+			title: "Customer",
+			rows: [
+				{ label: "Name", value: `${chosen.customer_name} (existing)` },
+				{ label: "Group", value: chosen.customer_group },
+				{ label: "Territory", value: taken.territory },
+				{ label: "Industry", value: taken.industry },
+				{ label: "Sales person", value: chosen.sales_persons?.join(", ") },
+				{
+					label: "Address",
+					value: chosen.addresses?.[0] && addressLine(chosen.addresses[0]),
+				},
+			].filter((row) => row.value),
+		},
+	];
+	if (main)
+		sections.push({
+			title: "Deal contact (customer's)",
+			rows: [
+				{ label: "Name", value: main.full_name },
+				{ label: "Mobile", value: main.mobile_no || main.phone },
+				{ label: "Email", value: main.email_id },
+			].filter((row) => row.value),
+		});
+	sections.push({ title: main ? "Also on the deal" : "Contact", rows: contactRows });
+	return sections.filter((part) => part.rows.length);
+}
 
 const norm = (v) =>
 	String(v ?? "")
@@ -923,6 +946,20 @@ async function checkGstin() {
 }
 
 watch(
+	() => gstin.customer,
+	async (customer) => {
+		customerDetails.value = null;
+		if (!customer) return;
+		try {
+			const details = await get("sales_one.api.create.get_customer_for_deal", { customer });
+			if (gstin.customer === customer) customerDetails.value = details;
+		} catch (e) {
+			toast.error("The customer's details couldn't be read", errorText(e));
+		}
+	}
+);
+
+watch(
 	() => normGstin(gstin.value),
 	(value) => {
 		if (gstin.checked && gstin.checked !== value) resetCheck();
@@ -1034,26 +1071,33 @@ async function finish() {
 }
 
 async function convert() {
-	const leadUpdates = existingCustomer.value
-		? {}
-		: {
-				...(org.mode === "new" ? org.values : {}),
-				...(contact.mode === "new" ? contact.values : {}),
-		  };
-	const result = await post("pranera_crm.api.convert", {
-		lead: props.name,
-		deal: cleaned(dealValues),
-		existing_organization:
-			!existingCustomer.value && org.mode === "existing" ? org.existing : "",
-		existing_contact: contact.mode === "existing" ? contact.existing : "",
-		lead_updates: leadUpdates,
-		existing_customer: existingCustomer.value,
-		setup_customer: Boolean(setup.value.enabled) && !existingCustomer.value,
-		...customerArgs(),
-	});
+	const result = existingCustomer.value
+		? await post("sales_one.api.create.convert_lead_for_customer", {
+				lead: props.name,
+				deal: cleaned(dealValues),
+				customer: existingCustomer.value,
+				existing_contact: contact.mode === "existing" ? contact.existing : "",
+		  })
+		: await convertForNewCustomer();
 	madeDeal.value = result.deal;
 	await setPickedStatus();
 	settle(result);
+}
+
+function convertForNewCustomer() {
+	const leadUpdates = {
+		...(org.mode === "new" ? org.values : {}),
+		...(contact.mode === "new" ? contact.values : {}),
+	};
+	return post("pranera_crm.api.convert", {
+		lead: props.name,
+		deal: cleaned(dealValues),
+		existing_organization: org.mode === "existing" ? org.existing : "",
+		existing_contact: contact.mode === "existing" ? contact.existing : "",
+		lead_updates: leadUpdates,
+		setup_customer: Boolean(setup.value.enabled),
+		...customerArgs(),
+	});
 }
 
 // opened by picking a Won status ("Converted to Deal"): CRM's conversion sets Qualified, so the lead

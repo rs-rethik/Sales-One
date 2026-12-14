@@ -10,8 +10,8 @@ off, there is no wizard and a lead converts the plain CRM way.
 import frappe
 from frappe import _
 
+from sales_one import deal_customer, scope
 from sales_one import gstin as lead_gstin
-from sales_one import scope
 from sales_one.activity import DEAL
 
 
@@ -77,4 +77,18 @@ def link_customer(deal: str, customer: str) -> dict:
 	scope.check_mine(DEAL, deal, _("set up this deal's customer"))
 	frappe.get_doc("Customer", customer).check_permission("read")
 	link_existing_customer(deal, customer)
+	deal_customer.fill(deal, customer)
 	return {"customer": customer}
+
+
+def convert_for_customer(lead: str, deal: dict, customer: str, existing_contact: str | None) -> dict:
+	"""A lead becomes a deal for an existing customer (Pranera CRM's conversion), and the deal takes
+	the customer's details in the same request (deal_customer.py)."""
+	if not wizard_available():
+		frappe.throw(_("Converting for a customer needs Pranera CRM's wizard and CRM's ERPNext link."))
+	from pranera_crm.api import convert
+
+	frappe.get_doc("Customer", customer).check_permission("read")
+	result = convert(lead=lead, deal=deal, existing_contact=existing_contact, existing_customer=customer)
+	deal_customer.fill(result["deal"], customer)
+	return result

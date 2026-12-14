@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, documents, expenses, products
+from sales_one import access, create, customer_setup, deal_customer, documents, expenses, products
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -134,6 +134,23 @@ def link_deal_customer(deal: str, customer: str) -> dict:
 	"""Use an existing customer, found by its GSTIN, for the deal (customer_setup checks access)."""
 	access.require_user()
 	return customer_setup.link_customer(deal, customer)
+
+
+@frappe.whitelist(methods=["POST"])
+def convert_lead_for_customer(
+	lead: str, deal: dict, customer: str, existing_contact: str | None = None
+) -> dict:
+	"""Make a lead a deal for an existing customer, with the customer's details (Pranera CRM's convert
+	checks write access on the lead)."""
+	access.require_user()
+	return customer_setup.convert_for_customer(lead, deal, customer, existing_contact)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_customer_for_deal(customer: str) -> dict:
+	"""What a deal takes from an existing customer, for the convert wizard's review (checks read access)."""
+	access.require_user()
+	return deal_customer.details(customer)
 
 
 @frappe.whitelist(methods=["POST"])
