@@ -394,6 +394,14 @@
 								:label="field.label || 'Status'"
 							/>
 							<input
+								v-else-if="field.fieldtype === 'Date'"
+								:id="id"
+								v-model="dealValues[field.fieldname]"
+								type="date"
+								:min="today"
+								class="field"
+							/>
+							<input
 								v-else
 								:id="id"
 								v-model="dealValues[field.fieldname]"
@@ -468,6 +476,7 @@
 </template>
 
 <script setup>
+import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { markConverted } from "@/utils/convert";
 import { toast } from "@/utils/toast";
@@ -625,6 +634,8 @@ const pincodeNote = computed(() => {
 	if (!cities.value.length) return "Pincode not found: pick the state and type the city.";
 	return "City and state filled in.";
 });
+
+const today = dayjs().format("YYYY-MM-DD");
 
 // the deal's required fields the lead doesn't fill
 const dealFields = computed(() =>
