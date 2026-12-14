@@ -1,5 +1,5 @@
 """What a salesperson creates from Sales One's create sheet (the plus button): a lead, a deal, a
-quotation, a follow-up and an expense claim.
+quotation and a follow-up. Expense claims are in sales_one/expenses.py.
 
 Each one is written with the salesperson's own permissions and only from the fields listed here (never
 the whole form onto a document). A mobile number that already belongs to an open lead or deal, or to a
@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import card_reader, deal_form, places, scope
+from sales_one import card_reader, deal_form, expenses, places, scope
 from sales_one import gstin as lead_gstin
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
@@ -30,6 +30,7 @@ from sales_one.capture import (
 from sales_one.customer_setup import customer_of_deal
 from sales_one.documents import QUOTATION, SALES_ORDER, deal_field
 from sales_one.email_check import check_email
+from sales_one.me import has_hrms
 
 MAX_LINES = 50
 MAX_CARD_PHOTOS = 2  # a visiting card's front and back
@@ -60,9 +61,10 @@ def options() -> dict:
 	return {
 		"sources": frappe.get_all("CRM Lead Source", pluck="name", order_by="name asc"),
 		"expense_types": frappe.get_list("Expense Claim Type", pluck="name", order_by="name asc")
-		if _has_hrms() and frappe.has_permission("Expense Claim Type", "read")
+		if has_hrms() and frappe.has_permission("Expense Claim Type", "read")
 		else [],
-		"has_employee": bool(_employee(throw=False)) if _has_hrms() else False,
+		# whether the user can claim, and who approves their claims (expenses.py)
+		**expenses.form_state(),
 		# the lead form's Scan visiting card (card_reader.py, Sales One's own AI key)
 		"can_read_cards": card_reader.available(),
 		# the lead form's State and City lists (places.py)
@@ -779,63 +781,6 @@ def follow_up(values: dict) -> dict:
 		}
 	).insert()
 	return {"doctype": "CRM Task", "name": task.name}
-
-
-# --- expense claim ---------------------------------------------------------------------------------
-
-
-def expense(values: dict) -> dict:
-	"""A draft HRMS Expense Claim for the salesperson's Employee; the approver approves it in ERPNext."""
-	if not _has_hrms():
-		frappe.throw(_("Expense claims need the HR app, which isn't installed."))
-	data = _fields(values, ("expense_type", "amount", "expense_date", "description", "bill_photo"))
-	if not data.expense_type or not frappe.db.exists("Expense Claim Type", data.expense_type):
-		frappe.throw(_("Pick the type of expense from the list."))
-	amount = flt(data.amount)
-	if amount <= 0:
-		frappe.throw(_("Type the amount of the bill (above 0)."))
-	expense_date = getdate(data.expense_date or nowdate())
-	if expense_date > getdate(nowdate()):
-		frappe.throw(
-			_("The bill date can't be in the future ({0}).").format(frappe.format(expense_date, "Date"))
-		)
-	employee = _employee()
-	claim = frappe.get_doc(
-		{
-			"doctype": "Expense Claim",
-			"employee": employee.name,
-			"company": employee.company,
-			"expense_approver": employee.expense_approver,
-			"posting_date": nowdate(),
-			"expenses": [
-				{
-					"expense_date": expense_date,
-					"expense_type": data.expense_type,
-					"amount": amount,
-					"description": data.description or None,
-				}
-			],
-		}
-	).insert()
-	if data.bill_photo:
-		attach_own_file(data.bill_photo, "Expense Claim", claim.name)
-	return {"doctype": "Expense Claim", "name": claim.name}
-
-
-def _employee(throw: bool = True):
-	employee = frappe.db.get_value(
-		"Employee",
-		{"user_id": frappe.session.user, "status": "Active"},
-		["name", "company", "expense_approver"],
-		as_dict=True,
-	)
-	if not employee and throw:
-		frappe.throw(_("Your user isn't linked to an active Employee in HR. Ask HR to link it first."))
-	return employee
-
-
-def _has_hrms() -> bool:
-	return "hrms" in frappe.get_installed_apps()
 
 
 def _fields(values, keys: tuple[str, ...]) -> frappe._dict:

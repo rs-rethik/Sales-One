@@ -503,7 +503,7 @@ class TestCreate(FrappeTestCase):
 		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't linked to an active Employee"):
 			create_api.create_expense(
-				{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}
+				{"bills": [{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}]}
 			)
 
 
