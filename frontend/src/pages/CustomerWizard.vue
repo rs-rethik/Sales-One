@@ -40,7 +40,10 @@
 						{{ followUp.message }}
 					</p>
 					<div class="flex gap-2">
-						<Button size="lg" class="flex-1 btn-round" @click="openDeal()"
+						<Button
+							size="lg"
+							class="flex-1 btn-round"
+							@click="openDeal(madeDeal, false, forLead)"
 							>Open the deal</Button
 						>
 						<Button
@@ -466,6 +469,7 @@
 
 <script setup>
 import { Button } from "frappe-ui";
+import { markConverted } from "@/utils/convert";
 import { toast } from "@/utils/toast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -1099,7 +1103,7 @@ function settle(result) {
 		followUp.value = null;
 		// a new customer waits for the office, so the deal (which says so) comes next, not the form
 		toast.success(forLead ? `Converted to ${result.deal}` : "Customer set up");
-		openDeal(result.deal, true);
+		openDeal(result.deal, true, forLead);
 	}
 }
 
@@ -1108,7 +1112,9 @@ function editAgain() {
 	stepIndex.value = 0;
 }
 
-function openDeal(deal = madeDeal.value, replace = false) {
+// converted: the deal asks for its next follow-up when the lead had none to carry over (Record.vue)
+function openDeal(deal = madeDeal.value, replace = false, converted = false) {
+	if (converted) markConverted(deal);
 	const target = { name: "Deal", params: { name: deal } };
 	return replace ? router.replace(target) : router.push(target);
 }

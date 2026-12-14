@@ -64,53 +64,6 @@
 					<RecordPicker :id="id" v-model="party" />
 				</FormField>
 			</template>
-
-			<!-- expense: a bill to claim -->
-			<template v-else>
-				<p
-					v-if="formOptions.loaded && !formOptions.has_employee"
-					role="alert"
-					class="rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
-				>
-					Your user isn't linked to an Employee in HR yet, so claims can't be saved. Ask
-					HR to link it.
-				</p>
-				<FormField label="Type">
-					<ChoicePills v-model="expenseType" :options="formOptions.expense_types" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Amount (₹)">
-					<input
-						:id="id"
-						v-model="amount"
-						type="number"
-						min="0"
-						inputmode="decimal"
-						class="field tabular-nums"
-						placeholder="0"
-					/>
-				</FormField>
-				<FormField v-slot="{ id }" label="Bill date">
-					<input :id="id" v-model="date" type="date" :max="today" class="field" />
-				</FormField>
-				<FormField v-slot="{ id }" label="What it was for">
-					<input
-						:id="id"
-						v-model="description"
-						type="text"
-						class="field"
-						placeholder="Lunch with the buyer at KPR Knits"
-					/>
-				</FormField>
-				<FormField label="Bill photo">
-					<PhotoUpload
-						v-model="billPhoto"
-						v-model:busy="uploading"
-						file-name="bill.jpg"
-						prompt="Snap or pick the bill"
-						alt="Bill photo"
-					/>
-				</FormField>
-			</template>
 		</PageBody>
 		<FormFooter
 			:label="spec.button"
@@ -125,18 +78,16 @@
 
 <script setup>
 import dayjs from "dayjs";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import PageBody from "@/components/PageBody.vue";
-import PhotoUpload from "@/components/PhotoUpload.vue";
 import RecordPicker from "@/components/RecordPicker.vue";
 import { errorText, post } from "@/utils/api";
 import { contextFrom } from "@/utils/context";
-import { formOptions, loadFormOptions } from "@/utils/options";
 
 const route = useRoute();
 const router = useRouter();
@@ -154,12 +105,6 @@ const SPECS = {
 		button: "Save follow-up",
 		note: "It shows on Today on that day.",
 	},
-	expense: {
-		title: "Expense claim",
-		subtitle: "A bill to claim",
-		button: "Save claim",
-		note: "Saved as a draft claim for your approver in HR.",
-	},
 };
 const spec = computed(() => SPECS[kind]);
 const today = dayjs().format("YYYY-MM-DD");
@@ -170,69 +115,35 @@ const mode = ref("Cheque");
 const reference = ref("");
 const title = ref("");
 const date = ref(kind === "follow-up" ? dayjs().add(1, "day").format("YYYY-MM-DD") : today);
-const expenseType = ref("");
-const description = ref("");
-const billPhoto = ref("");
-const uploading = ref(false);
 const saving = ref(false);
 const error = ref("");
 
 const ready = computed(() => {
 	if (kind === "follow-up") return Boolean(title.value.trim() && date.value && party.value);
-	if (kind === "expense")
-		return Boolean(
-			formOptions.has_employee &&
-				expenseType.value &&
-				Number(amount.value) > 0 &&
-				!uploading.value
-		);
 	return false;
 });
-
-// the first type is picked when the list arrives
-watch(
-	() => formOptions.expense_types,
-	(types) => {
-		if (!expenseType.value && types.length) expenseType.value = types[0];
-	},
-	{ immediate: true }
-);
 
 async function save() {
 	saving.value = true;
 	error.value = "";
 	try {
-		if (kind === "follow-up") {
-			await post("sales_one.api.create.create_follow_up", {
-				values: {
-					title: title.value,
-					due_date: date.value,
-					reference_doctype: party.value.doctype,
-					reference_docname: party.value.name,
-				},
-			});
-			router.replace({
-				name: party.value.doctype === "CRM Deal" ? "Deal" : "Lead",
-				params: { name: party.value.name },
-			});
-		} else {
-			await post("sales_one.api.create.create_expense", {
-				values: {
-					expense_type: expenseType.value,
-					amount: amount.value,
-					expense_date: date.value,
-					description: description.value,
-					bill_photo: billPhoto.value,
-				},
-			});
-			router.replace({ name: "Me" });
-		}
+		// only a follow-up saves here: receipts can't be saved from Sales One yet
+		await post("sales_one.api.create.create_follow_up", {
+			values: {
+				title: title.value,
+				due_date: date.value,
+				reference_doctype: party.value.doctype,
+				reference_docname: party.value.name,
+			},
+		});
+		router.replace({
+			name: party.value.doctype === "CRM Deal" ? "Deal" : "Lead",
+			params: { name: party.value.name },
+		});
 	} catch (e) {
 		error.value = errorText(e, "That couldn't be saved. Try again.");
 	} finally {
 		saving.value = false;
 	}
 }
-
-if (kind === "expense") loadFormOptions().catch(() => {});
 </script>

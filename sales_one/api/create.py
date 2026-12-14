@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, documents, products
+from sales_one import access, create, customer_setup, documents, expenses, products
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -145,7 +145,7 @@ def create_follow_up(values: dict) -> dict:
 @frappe.whitelist(methods=["POST"])
 def create_expense(values: dict) -> dict:
 	_require("Expense Claim")
-	return create.expense(values)
+	return expenses.claim(values)
 
 
 def _require(doctype: str, right: str = "create"):

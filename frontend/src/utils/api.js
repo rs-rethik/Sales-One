@@ -15,7 +15,13 @@ export function post(method, params = {}) {
 
 // The message to show for a failed call: the server's own message when it sent one.
 export function errorText(e, fallback = "That didn't work. Please try again.") {
-	const message = e?.messages?.[0] || e?.message || "";
+	const message = plainText(e?.messages?.[0] || e?.message || "");
 	// frappe-ui puts the method path in front of some messages: show only the reason.
 	return message && !message.startsWith("/api/") ? message : fallback;
+}
+
+// Some apps' messages carry HTML (HRMS links the record to fix); the forms show them as text.
+function plainText(message) {
+	if (!message.includes("<")) return message;
+	return new DOMParser().parseFromString(message, "text/html").body.textContent.trim();
 }

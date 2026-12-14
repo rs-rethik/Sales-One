@@ -56,7 +56,11 @@ doc_events = {
 	},
 	# notifications: each of these only queues a job (sales_one/notify.py)
 	"CRM Lead": {"on_update": "sales_one.notify.on_record_update"},
-	"CRM Deal": {"on_update": "sales_one.notify.on_record_update"},
+	"CRM Deal": {
+		"on_update": "sales_one.notify.on_record_update",
+		# a deal made from a lead takes over the lead's open follow-ups (sales_one/follow_ups.py)
+		"after_insert": "sales_one.follow_ups.move_from_lead",
+	},
 	"ToDo": {"after_insert": "sales_one.notify.on_todo"},
 	"Periskope Message": {"after_insert": "sales_one.notify.on_message"},
 	# a new email gets its thread, and the mailbox's users a live update (sales_one/mail_threads.py)

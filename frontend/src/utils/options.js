@@ -11,6 +11,8 @@ export const formOptions = reactive({
 	can_read_cards: false,
 	// the lead form's State and City lists (sales_one/places.py)
 	places: { states: [], cities: {}, home_state: "" },
+	// the deal form's Existing customer: where the deal can keep one (sales_one/deal_form.py)
+	can_pick_customer: false,
 });
 
 export async function loadFormOptions() {

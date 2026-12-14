@@ -89,6 +89,15 @@
 				@moved="load"
 				@convert="convertLead"
 			/>
+			<!-- a lead just made a deal, with no follow-up of its own to carry over: ask for the next one -->
+			<FollowUpSheet
+				v-model="askingFollowUp"
+				:doctype="doctype"
+				:name="props.name"
+				title="What's next on this deal?"
+				subtitle="Plan the next follow-up."
+				@saved="load"
+			/>
 			<PeopleSheet
 				v-if="record.can_reassign"
 				v-model="assigning"
@@ -447,6 +456,7 @@ import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
+import FollowUpSheet from "@/components/FollowUpSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
@@ -458,7 +468,7 @@ import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
 import { markRead, notes } from "@/notifications";
 import { openCompose } from "@/ui";
-import { convertLead as convertTo } from "@/utils/convert";
+import { convertLead as convertTo, takeConverted } from "@/utils/convert";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, exactMoney, money, quantity } from "@/utils/format";
@@ -479,6 +489,7 @@ const assigning = ref(false);
 const converting = ref(false);
 const acting = ref(false);
 const productsDrawer = ref(null);
+const askingFollowUp = ref(false);
 
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
 const primary = computed(() => {
@@ -606,6 +617,7 @@ async function load() {
 			name: props.name,
 		});
 		if (notes.unread) markRead({ doctype, record: props.name });
+		askAfterConversion();
 	} catch (e) {
 		error.value = errorText(
 			e,
@@ -614,6 +626,13 @@ async function load() {
 	} finally {
 		loading.value = false;
 	}
+}
+
+// Opened from a lead's conversion (utils/convert.js): the lead's open follow-ups moved to the deal
+// (sales_one/follow_ups.py); without any, the next one is asked for.
+function askAfterConversion() {
+	if (doctype !== "CRM Deal" || !takeConverted(props.name)) return;
+	if (!record.value.next_task && record.value.can_edit) askingFollowUp.value = true;
 }
 
 async function changeTask(method, values, which) {

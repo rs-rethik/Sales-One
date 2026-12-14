@@ -2,7 +2,7 @@
 
 import frappe
 
-from sales_one import access, me, team
+from sales_one import access, expenses, me, team
 
 
 @frappe.whitelist(methods=["GET"])
@@ -15,6 +15,19 @@ def get_me() -> dict:
 def get_profile() -> dict:
 	access.require_user()
 	return me.profile(frappe.session.user)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_claims(start: int = 0) -> dict:
+	"""My claims: the user's own expense claims, a page at a time."""
+	access.require_user()
+	return expenses.my_claims(start)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_claim(name: str) -> dict:
+	access.require_user()
+	return expenses.claim_details(name)
 
 
 @frappe.whitelist(methods=["GET"])

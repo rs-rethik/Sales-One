@@ -4,7 +4,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
-from sales_one import documents
+from sales_one import deal_form, documents
 from sales_one.api import create as create_api
 from sales_one.capture import CUSTOM_TEMPERATURE, set_temperature
 from sales_one.create import EVENT_FIELD, EVENT_SOURCE
@@ -37,6 +37,11 @@ def make_item(code: str) -> str:
 			}
 		).insert(ignore_permissions=True)
 	return code
+
+
+def deal_items(qty: float = 10, rate: float = 120) -> list[dict]:
+	"""A new deal needs at least one product."""
+	return [{"item_code": make_item(ITEM), "qty": qty, "rate": rate}]
 
 
 class TestCreate(FrappeTestCase):
@@ -263,6 +268,7 @@ class TestCreate(FrappeTestCase):
 				"mobile_no": "98765 40003",
 				"expected_deal_value": "250000",
 				"expected_closure_date": add_days(nowdate(), 20),
+				"items": deal_items(),
 			}
 		)
 		deal = frappe.get_doc("CRM Deal", made["name"])
@@ -292,7 +298,9 @@ class TestCreate(FrappeTestCase):
 		self.assertEqual([c.name for c in page["contacts"]], [person.name])
 		self.assertEqual([c.name for c in create_api.search_contacts("40011")], [person.name])
 
-		made = create_api.create_deal({"organization": org.name, "contact": person.name})
+		made = create_api.create_deal(
+			{"organization": org.name, "contact": person.name, "items": deal_items()}
+		)
 		deal = frappe.get_doc("CRM Deal", made["name"])
 		self.assertEqual((deal.organization, deal.contacts[0].contact), (org.name, person.name))
 
@@ -302,6 +310,7 @@ class TestCreate(FrappeTestCase):
 			"website": "lambda.test",
 			"no_of_employees": "11-50",
 			"annual_revenue": "5000000",
+			"items": deal_items(),
 		}
 		with self.assertRaisesRegex(frappe.ValidationError, "Pick the contact"):
 			create_api.create_deal(values)
@@ -320,7 +329,54 @@ class TestCreate(FrappeTestCase):
 	def test_deal_closing_date_cannot_be_in_the_past(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "can't be in the past"):
 			create_api.create_deal(
-				{"organization_name": "Late Test", "expected_closure_date": add_days(nowdate(), -1)}
+				{
+					"organization_name": "Late Test",
+					"expected_closure_date": add_days(nowdate(), -1),
+					"items": deal_items(),
+				}
+			)
+
+	def test_deal_needs_a_product_and_keeps_them_with_its_source(self):
+		values = {"organization_name": "Mu Mills Test", "first_name": "Mani"}
+		with self.assertRaisesRegex(frappe.ValidationError, "at least one product"):
+			create_api.create_deal(values)
+		with self.assertRaisesRegex(frappe.ValidationError, "type the rate"):
+			create_api.create_deal({**values, "items": [{"item_code": make_item(ITEM), "qty": 5}]})
+		source = frappe.db.get_value("CRM Lead Source", {}) or (
+			frappe.get_doc({"doctype": "CRM Lead Source", "source_name": "Deal Form Test"})
+			.insert(ignore_permissions=True)
+			.name
+		)
+		made = create_api.create_deal({**values, "source": source, "items": deal_items(10, 120)})
+		deal = frappe.get_doc("CRM Deal", made["name"])
+		self.assertEqual(deal.source, source)
+		self.assertEqual([(row.product_name, row.qty, row.rate) for row in deal.products], [(ITEM, 10, 120)])
+		# no expected value typed: the products' total before tax
+		self.assertEqual(deal.expected_deal_value, 1200)
+
+	def test_deal_for_an_existing_customer_keeps_it(self):
+		if not deal_form.can_pick_customer():
+			self.skipTest("This site's deals can't keep a customer (no Pranera CRM)")
+		customer = make_customer("Nu Knits Customer Test")
+		made = create_api.create_deal(
+			{
+				"organization_name": "Nu Knits Test",
+				"first_name": "Nila",
+				"customer": customer,
+				"items": deal_items(),
+			}
+		)
+		deal = frappe.get_doc("CRM Deal", made["name"])
+		if deal.meta.has_field(deal_form.CUSTOMER_FIELD):
+			self.assertEqual(deal.get(deal_form.CUSTOMER_FIELD), customer)
+		with self.assertRaisesRegex(frappe.ValidationError, "wasn't found"):
+			create_api.create_deal(
+				{
+					"organization_name": "Nu Knits Test",
+					"first_name": "Nila",
+					"customer": "No Such Customer Test",
+					"items": deal_items(),
+				}
 			)
 
 	def test_quotation_is_submitted_with_my_rate(self):
@@ -447,7 +503,7 @@ class TestCreate(FrappeTestCase):
 		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "isn't linked to an active Employee"):
 			create_api.create_expense(
-				{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}
+				{"bills": [{"expense_type": frappe.db.get_value("Expense Claim Type", {}), "amount": "450"}]}
 			)
 
 

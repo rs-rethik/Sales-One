@@ -52,27 +52,21 @@
 					>
 						No expenses this month.
 					</p>
-					<div
+					<ClaimRow
 						v-for="row in data.expenses.rows"
 						:key="row.name"
-						class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3"
+						:row="row"
+						@open="openClaim"
+					/>
+					<router-link
+						:to="{ name: 'Claims' }"
+						class="flex items-center gap-2 border-t border-outline-gray-1 px-4 py-3 text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
 					>
-						<LucideReceipt class="size-5 shrink-0 text-ink-gray-5" />
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								inr(row.total_claimed_amount)
-							}}</span>
-							<span class="text-sm text-ink-gray-6">{{
-								dayjs(row.posting_date).format("D MMM")
-							}}</span>
-						</span>
-						<span
-							class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-							:class="expenseTone(row)"
-							>{{ expenseLabel(row) }}</span
-						>
-					</div>
+						<span class="flex-1">All my claims</span>
+						<LucideChevronRight class="size-4 shrink-0" aria-hidden="true" />
+					</router-link>
 				</SectionCard>
+				<ClaimSheet v-model="viewing" :name="picked" />
 
 				<SectionCard
 					v-if="data.leave"
@@ -143,9 +137,10 @@
 
 <script setup>
 import { Avatar, Button } from "frappe-ui";
-import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
+import ClaimRow from "@/components/ClaimRow.vue";
+import ClaimSheet from "@/components/ClaimSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
@@ -167,23 +162,14 @@ const tiles = computed(() => [
 ]);
 
 const inr = rupees;
-const expenseLabel = (row) =>
-	row.docstatus === 0
-		? "Draft"
-		: row.approval_status === "Rejected"
-		? "Rejected"
-		: row.status === "Paid"
-		? "Paid"
-		: row.approval_status === "Approved"
-		? "Approved"
-		: "Waiting";
-const expenseTone = (row) =>
-	({
-		Paid: "bg-surface-green-2 text-ink-green-8",
-		Approved: "bg-surface-green-2 text-ink-green-8",
-		Rejected: "bg-surface-red-2 text-ink-red-8",
-		Waiting: "bg-surface-amber-2 text-ink-amber-8",
-	}[expenseLabel(row)] || "bg-surface-gray-2 text-ink-gray-7");
+// one claim opened in a sheet with its bills
+const viewing = ref(false);
+const picked = ref("");
+
+function openClaim(name) {
+	picked.value = name;
+	viewing.value = true;
+}
 
 async function load() {
 	loading.value = true;

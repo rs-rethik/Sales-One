@@ -152,6 +152,34 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertEqual(pipeline_api.convert_lead(lead)["name"], deal)
 		self.assertEqual(pipeline_api.get_record("CRM Lead", lead)["deal"], deal)
 
+	def test_a_converted_leads_open_follow_ups_move_to_its_deal(self):
+		lead = make_lead(REP, "Follow Convert Test")
+
+		def lead_task(title, status):
+			return frappe.get_doc(
+				{
+					"doctype": "CRM Task",
+					"title": title,
+					"assigned_to": REP,
+					"status": status,
+					"due_date": add_days(nowdate(), 1),
+					"reference_doctype": "CRM Lead",
+					"reference_docname": lead,
+				}
+			).insert(ignore_permissions=True)
+
+		open_task = lead_task("Call back Test", "Todo")
+		done_task = lead_task("First call Test", "Done")
+		frappe.set_user(REP)
+		deal = pipeline_api.convert_lead(lead)["name"]
+		self.assertEqual(
+			frappe.db.get_value("CRM Task", open_task.name, ["reference_doctype", "reference_docname"]),
+			("CRM Deal", deal),
+		)
+		# work already done stays in the lead's history
+		self.assertEqual(frappe.db.get_value("CRM Task", done_task.name, "reference_docname"), lead)
+		self.assertEqual(pipeline_api.get_record("CRM Deal", deal)["next_task"].name, open_task.name)
+
 	def test_search_finds_deals_and_customers(self):
 		make_deal(REP, "Zyqx Fabrics Test")
 		make_customer("Zyqx Fabrics Test")

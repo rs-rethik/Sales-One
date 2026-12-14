@@ -16,7 +16,22 @@ export async function convertLead(router, name, status = "") {
 		status: status || undefined,
 	});
 	toast.success(`Converted to ${deal.name}`);
+	markConverted(deal.name);
 	return router.push({ name: "Deal", params: { name: deal.name } });
+}
+
+// A deal just made from a lead asks for its next follow-up when the lead had none to carry over
+// (Record.vue). The mark is read once, so a reload or Back doesn't ask again.
+const CONVERTED_KEY = "sales_one_converted";
+
+export function markConverted(deal) {
+	sessionStorage.setItem(CONVERTED_KEY, deal);
+}
+
+export function takeConverted(deal) {
+	const marked = sessionStorage.getItem(CONVERTED_KEY) === deal;
+	if (marked) sessionStorage.removeItem(CONVERTED_KEY);
+	return marked;
 }
 
 // A Won status on a lead not yet made a deal: picking it makes the deal
