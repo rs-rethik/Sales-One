@@ -154,14 +154,14 @@
 							{{ checkError }}
 						</p>
 					</template>
-					<p v-else-if="loadingMatches" class="text-sm text-ink-gray-6">
+					<p v-if="loadingMatches" class="text-sm text-ink-gray-6">
 						Looking for customers this may already be…
 					</p>
 
 					<!-- customers that already have the GSTIN (or the lead's number or name) -->
 					<section v-if="gstin.existing.length" class="panel flex flex-col">
 						<p class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6">
-							{{ kind === "gstin" ? "Already a customer" : "This may already be" }}
+							{{ gstin.checked ? "Already a customer" : "This may already be" }}
 						</p>
 						<button
 							v-for="row in gstin.existing"
@@ -186,7 +186,7 @@
 							/>
 						</button>
 						<button
-							v-if="kind !== 'gstin'"
+							v-if="!gstin.checked"
 							type="button"
 							class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
 							:aria-pressed="gstin.newCustomer"
@@ -651,13 +651,16 @@ const dealFields = computed(() =>
 const problems = computed(() => {
 	const list = [];
 	if (step.value === "business") {
-		if (kind.value === "gstin") {
+		// a customer found by the lead's number or name needs no GSTIN
+		const pickedFromLead = Boolean(gstin.customer) && !gstin.checked;
+		if (pickedFromLead) return list;
+		if (loadingMatches.value) list.push("Looking for matching customers…");
+		else if (kind.value === "gstin") {
 			if (!canCheck.value) list.push("Type the 15-character GSTIN, or pick another kind.");
 			else if (gstin.checked !== normGstin(gstin.value))
 				list.push("Check the GSTIN to go on.");
 			else if (gstin.existing.length && !gstin.customer) list.push("Pick the customer.");
-		} else if (loadingMatches.value) list.push("Looking for matching customers…");
-		else if (gstin.existing.length && !gstin.customer && !gstin.newCustomer)
+		} else if (gstin.existing.length && !gstin.customer && !gstin.newCustomer)
 			list.push("Pick the customer, or “A new customer”.");
 	}
 	if (step.value === "details") {
@@ -804,6 +807,7 @@ function flatten(node) {
 
 function summary(row) {
 	const parts = [];
+	if (row.matched_by === "mobile") parts.push("Same mobile number");
 	if (row.addresses?.[0]) parts.push(addressLine(row.addresses[0]));
 	if (row.sales_persons?.length) parts.push(`Sales: ${row.sales_persons.join(", ")}`);
 	return parts.join(" · ") || row.customer;
@@ -864,6 +868,27 @@ function start() {
 	if (leadGstin) {
 		gstin.value = leadGstin;
 		if (canCheck.value) checkGstin();
+	} else if (forLead) findLeadCustomer();
+}
+
+// A lead with no GSTIN: customers with the lead's mobile number or company name are shown at once,
+// so an existing customer isn't set up again. One clear match (the only one, or the only one with
+// the lead's number) is picked; the deal then takes that customer's details (deal_customer.py).
+async function findLeadCustomer() {
+	loadingMatches.value = true;
+	try {
+		const rows = await get("pranera_crm.erpnext_customer.customers_for_lead", {
+			lead: props.name,
+		});
+		if (gstin.checked || gstin.existing.length) return;
+		gstin.existing = rows;
+		const byMobile = rows.filter((row) => row.matched_by === "mobile");
+		const clear = rows.length === 1 ? rows[0] : byMobile.length === 1 ? byMobile[0] : null;
+		if (clear) chooseCustomer(clear.customer);
+	} catch (e) {
+		checkError.value = errorText(e, "Matching customers couldn't be looked up.");
+	} finally {
+		loadingMatches.value = false;
 	}
 }
 
@@ -910,7 +935,12 @@ async function loadMatches() {
 function chooseCustomer(customer) {
 	gstin.customer = customer;
 	gstin.newCustomer = !customer;
-	if (!customer && hasOption(GST_GATE, "no") && answers.value[GST_GATE] !== "outside")
+	if (
+		!customer &&
+		kind.value !== "gstin" &&
+		hasOption(GST_GATE, "no") &&
+		answers.value[GST_GATE] !== "outside"
+	)
 		answers.value[GST_GATE] = "no";
 	if (!customer) address.gstin = "";
 }
