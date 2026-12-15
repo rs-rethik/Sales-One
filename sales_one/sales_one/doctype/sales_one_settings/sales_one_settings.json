@@ -18,6 +18,11 @@
   "requirement_status",
   "items_section",
   "item_code_prefix",
+  "stock_section",
+  "low_stock_kgs",
+  "column_break_stock",
+  "low_stock_other",
+  "colours",
   "email_section",
   "mailboxes",
   "ai_section",
@@ -108,6 +113,36 @@
    "description": "Sales One's Stock page, product catalogue and search show only items whose item code starts with this, such as SKF. Leave empty to show every item."
   },
   {
+   "fieldname": "stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock Page"
+  },
+  {
+   "fieldname": "low_stock_kgs",
+   "fieldtype": "Float",
+   "label": "Low Below (Kgs)",
+   "non_negative": 1,
+   "description": "A colour sold by weight shows as Low on the Stock page when less than this is available. Empty: 100."
+  },
+  {
+   "fieldname": "column_break_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "low_stock_other",
+   "fieldtype": "Float",
+   "label": "Low Below (Pieces and Other Units)",
+   "non_negative": 1,
+   "description": "The same for a colour sold in pieces, metres or numbers. Empty: 1,000."
+  },
+  {
+   "fieldname": "colours",
+   "fieldtype": "Table",
+   "label": "Colours",
+   "options": "Sales One Colour",
+   "description": "The colour dot beside a colour name on the Stock page. A name inside a longer one also counts: TRUE NAVY colours D_TRUE NAVY. A colour that isn't listed shows a grey dot."
+  },
+  {
    "fieldname": "email_section",
    "fieldtype": "Section Break",
    "label": "Email in Chat",
@@ -170,7 +205,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 17:10:00.000000",
+ "modified": "2026-12-15 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",

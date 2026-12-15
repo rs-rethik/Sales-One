@@ -112,42 +112,6 @@ class TestStock(FrappeTestCase):
 		self.assertTrue(batches["rows"][0]["warehouses"][0]["warehouse_name"])
 		self.assertEqual(batches["total"], 2)
 
-	def test_stock_list_finds_an_item_by_batch_number(self):
-		item = make_stock_item("SO-TEST-LOT-FIND", "MARS CUFF Z", has_batch_no=1)
-		wanted, other = make_batch(item, "26PTIN1733/WO/26/12317"), make_batch(item, "26PTIN1733/WO/26/99")
-		receive(item, 5, STORES, wanted)
-		receive(item, 40, STORES, other)
-
-		frappe.set_user(REP)
-		rows = api.get_stock_list("26PTIN1733/WO/26/12317")["rows"]
-		self.assertEqual([(r["name"], r["batch_no"]) for r in rows], [(item, wanted)])
-
-		# copied from a page that marks where the code may wrap: zero-width spaces after each "/"
-		pasted = "26PTIN1733/\u200bWO/\u200b26/\u200b12317"
-		self.assertEqual([r["name"] for r in api.get_stock_list(pasted)["rows"]], [item])
-
-		batches = api.get_batches(item, first=wanted)["rows"]
-		self.assertEqual([b["batch_no"] for b in batches], [wanted, other])
-
-	def test_stock_list_finds_words_in_any_order_across_colour_and_width(self):
-		meta = frappe.get_meta("Item")
-		if not all(meta.has_field(f) for f in ("commercial_name", "color", "width")):
-			self.skipTest("this site's Item has no commercial name, colour and width")
-		wanted = make_stock_item(
-			"SO-TEST-CUFF-G", "Knitted Cuff", commercial_name="MARS CUFF Z", color="GREIGE", width="14.5X1.5"
-		)
-		make_stock_item(
-			"SO-TEST-CUFF-R", "Knitted Cuff", commercial_name="MARS CUFF Z", color="RED", width="14.5X1.5"
-		)
-		make_stock_item(
-			"SO-TEST-CUFF-W", "Knitted Cuff", commercial_name="MARS CUFF Z", color="GREIGE", width="15X2"
-		)
-
-		frappe.set_user(REP)
-		rows = api.get_stock_list("greige mars cuff 14.5")["rows"]
-		self.assertEqual([r["name"] for r in rows], [wanted])
-		self.assertEqual((rows[0]["color"], rows[0]["width"]), ("GREIGE", "14.5X1.5"))
-
 	def test_item_code_prefix_limits_every_list(self):
 		shown = make_stock_item("SKFTEST-CUFF", "Prefix Test Cuff")
 		hidden = make_stock_item("GKFTEST-CUFF", "Prefix Test Cuff")
@@ -156,12 +120,11 @@ class TestStock(FrappeTestCase):
 		self.addCleanup(frappe.clear_document_cache, "Sales One Settings", "Sales One Settings")
 
 		frappe.set_user(REP)
-		for rows in (
-			api.get_stock_list("prefix test cuff")["rows"],
-			api.get_stock_list()["rows"],
-			api.search_items("prefix test cuff")["rows"],
+		board = api.get_stock_board("prefix test cuff")["fabrics"]
+		for names in (
+			[row["item"] for card in board for row in card["rows"]],
+			[r["name"] for r in api.search_items("prefix test cuff")["rows"]],
 		):
-			names = [r["name"] for r in rows]
 			self.assertIn(shown, names)
 			self.assertNotIn(hidden, names)
 
@@ -211,25 +174,3 @@ class TestStock(FrappeTestCase):
 		self.assertEqual([r.name for r in by_name], [empty, few, many, held])
 		with self.assertRaisesRegex(frappe.ValidationError, "by stock or by name"):
 			api.get_catalogue("sotestcat", sort="price")
-
-	def test_stock_list_shows_every_stock_item_free_to_sell_first(self):
-		from sales_one import stock
-
-		empty = make_stock_item("SO-TEST-LIST-A", "SOTESTLIST A EMPTY")
-		many = make_stock_item("SO-TEST-LIST-B", "SOTESTLIST B MANY")
-		# not a sales item: the Stock page still lists it, the catalogue doesn't
-		few = make_stock_item("SO-TEST-LIST-C", "SOTESTLIST C FEW", is_sales_item=0)
-		receive(few, 5, STORES)
-		receive(many, 50, STORES)
-		stock.in_stock_order.clear_cache()
-
-		frappe.set_user(REP)
-		rows = api.get_stock_list("sotestlist")["rows"]
-		self.assertEqual([r.name for r in rows], [many, few, empty])
-		self.assertEqual((rows[0].in_stock, rows[0].available), (50, 50))
-		# no text: every stock item, so the page has a list before anything is typed
-		self.assertTrue(api.get_stock_list()["rows"])
-
-		frappe.set_user(NO_STOCK)
-		with self.assertRaises(frappe.PermissionError):
-			api.get_stock_list()

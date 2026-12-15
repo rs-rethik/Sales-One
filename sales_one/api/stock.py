@@ -2,7 +2,7 @@
 
 import frappe
 
-from sales_one import access, stock
+from sales_one import access, stock, stock_board
 
 
 @frappe.whitelist(methods=["GET"])
@@ -12,10 +12,31 @@ def search_items(text: str, start: int = 0) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_stock_list(text: str | None = None, start: int = 0) -> dict:
-	"""The Stock page's list: every stock item, or those matching the text, in stock first."""
+def get_stock_board(text: str | None = None, start: int = 0) -> dict:
+	"""The Stock page: the items the text finds, as one card per fabric with its colour rows."""
 	_require_stock_access()
-	return stock.stock_list(text, max(int(start), 0))
+	return stock_board.board(text, max(int(start), 0))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_chips() -> dict:
+	"""The Stock page's quick chips: the most ordered fabrics and colours."""
+	_require_stock_access()
+	return stock_board.chips()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_recent_stock(pairs: str) -> list[dict]:
+	"""Today's numbers for the colour rows the user opened last (a JSON list of [fabric, colour])."""
+	_require_stock_access()
+	return stock_board.recent(stock_board.parse_pairs(pairs))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_colour_stock(fabric: str, colour: str, uom: str) -> dict:
+	"""One colour row's items: each dia with its own stock."""
+	_require_stock_access()
+	return stock_board.colour_stock(fabric, colour, uom)
 
 
 @frappe.whitelist(methods=["GET"])

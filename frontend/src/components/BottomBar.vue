@@ -5,8 +5,12 @@
 		aria-label="Sales One"
 	>
 		<!-- WhatsApp's floating buttons over the page: ＋ (new lead, deal, quote...) and a smaller
-		     search above it, on every page (the top bar has no search on a phone) -->
-		<div class="absolute bottom-full right-4 z-10 mb-4 flex flex-col items-center gap-3">
+		     search above it (the top bar has no search on a phone). Not on Stock: they would cover
+		     its rows, and it has its own search and a ＋ in its header -->
+		<div
+			v-if="!is('Stock')"
+			class="absolute bottom-full right-4 z-10 mb-4 flex flex-col items-center gap-3"
+		>
 			<button
 				type="button"
 				class="fab grid size-11 place-items-center rounded-xl bg-wa-panel text-wa-text"
