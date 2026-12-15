@@ -1,6 +1,6 @@
 <template>
 	<span
-		class="w-[4.75rem] shrink-0 rounded-full px-2 py-0.5 text-center text-xs font-semibold"
+		class="shrink-0 rounded-full px-2 py-px text-xs font-semibold"
 		:class="TONES[status] || TONES.Available"
 		>{{ status }}</span
 	>
