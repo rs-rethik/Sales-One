@@ -80,6 +80,15 @@
 				{{ voiceError }}
 			</p>
 
+			<!-- a search made with chips keeps them, on one line each, to add or change one -->
+			<StockChips
+				v-if="chipSearch && !noAccess"
+				:chips="state.chips"
+				:picked="picked"
+				compact
+				@pick="pick"
+			/>
+
 			<section v-if="noAccess" class="panel flex flex-col gap-3 p-5">
 				<span
 					class="grid size-10 place-items-center rounded-field bg-surface-amber-2 text-ink-amber-8"
@@ -179,7 +188,7 @@ const state = reactive({
 	fabrics: [],
 	more: false,
 	loadedAt: 0,
-	chips: { fabrics: [], colours: [] },
+	chips: { fabrics: [], colours: [], dias: [] },
 	recent: [],
 });
 </script>
@@ -213,8 +222,11 @@ const shown = ref(route.query.item || null);
 const shownBatch = ref(null);
 // the colour row whose dias show
 const colour = ref(null);
-// the chips that made the search: a fabric and a colour narrow it together
-const picked = local({ fabric: "", colour: "" });
+// the chips that made the search: a fabric, a colour and a dia narrow it together
+const picked = local({ fabric: "", colour: "", dia: "" });
+const chipSearch = computed(
+	() => Boolean(picked.fabric || picked.colour || picked.dia) && Boolean(state.text.trim())
+);
 const input = ref(null);
 let timer = null;
 let latest = 0;
@@ -291,7 +303,7 @@ let fromChips = false;
 function pick(kind, name) {
 	picked[kind] = picked[kind] === name ? "" : name;
 	fromChips = true;
-	state.text = [picked.fabric, picked.colour].filter(Boolean).join(" ");
+	state.text = [picked.fabric, picked.colour, picked.dia].filter(Boolean).join(" ");
 }
 
 function openRow(card, row) {
@@ -324,7 +336,7 @@ function clear() {
 watch(
 	() => state.text,
 	() => {
-		if (!fromChips) picked.fabric = picked.colour = "";
+		if (!fromChips) picked.fabric = picked.colour = picked.dia = "";
 		fromChips = false;
 		clearTimeout(timer);
 		timer = setTimeout(() => load(), state.text.trim() ? 300 : 0);

@@ -85,12 +85,14 @@ def colour_stock(fabric: str, colour: str, uom: str) -> dict:
 
 
 def chips() -> dict:
-	"""The quick chips: the fabrics and colours on the most sales orders lately."""
+	"""The quick chips: the fabrics, colours and dias on the most sales orders lately."""
 	top = _top_sellers(stock.item_code_prefix())
 	swatches = _swatches()
 	return {
 		"fabrics": top["fabrics"],
 		"colours": [{"name": colour, "hex": swatches.of(colour)} for colour in top["colours"]],
+		# names cached before the dias were added have none
+		"dias": top.get("dias", []),
 	}
 
 
@@ -194,12 +196,13 @@ def _order_counts(item_codes: list[str]) -> dict:
 
 @redis_cache(ttl=CHIPS_TTL)
 def _top_sellers(prefix: str) -> dict:
-	"""The fabrics and colours on the most sales orders lately: names only, the same for every user,
-	so they are read once an hour for all."""
+	"""The fabrics, colours and dias on the most sales orders lately: names only, the same for every
+	user, so they are read once an hour for all."""
 	meta = frappe.get_meta("Item")
 	return {
 		"fabrics": _top("commercial_name", prefix) if meta.has_field("commercial_name") else [],
 		"colours": _top("color", prefix) if meta.has_field("color") else [],
+		"dias": _top("width", prefix) if meta.has_field("width") else [],
 	}
 
 
