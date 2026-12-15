@@ -111,6 +111,7 @@ class TestStockBoard(FrappeTestCase):
 			chips = api.get_stock_chips()
 		self.assertIn(FABRIC, chips["fabrics"])
 		self.assertIn("BLACK", [colour["name"] for colour in chips["colours"]])
+		self.assertIn("68OW", chips["dias"])
 
 	def test_a_colour_takes_the_code_of_the_listed_name_inside_it(self):
 		settings = frappe.get_single("Sales One Settings")
