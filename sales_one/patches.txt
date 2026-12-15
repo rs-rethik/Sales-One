@@ -9,3 +9,4 @@ sales_one.patches.add_role_permissions
 sales_one.patches.remove_check_in
 sales_one.patches.add_chat_tags
 sales_one.patches.add_mail_threads
+sales_one.patches.add_stock_colours

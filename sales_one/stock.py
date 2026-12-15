@@ -60,13 +60,13 @@ def shown(filters: dict) -> dict:
 	prefix = item_code_prefix()
 	if not prefix:
 		return filters
-	return {**filters, "item_code": ["like", _escaped(prefix) + "%"]}
+	return {**filters, "item_code": ["like", escaped(prefix) + "%"]}
 
 
 def prefix_criterion(field):
 	"""For a qb query: ``field`` starts with the item code prefix, or None when no prefix is set."""
 	prefix = item_code_prefix()
-	return field.like(_escaped(prefix) + "%") if prefix else None
+	return field.like(escaped(prefix) + "%") if prefix else None
 
 
 def item_cards(item_codes: list[str]) -> list:
@@ -93,33 +93,13 @@ def search(text: str, start: int = 0) -> dict:
 	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
 
 
-def stock_list(text: str | None = None, start: int = 0) -> dict:
-	"""The Stock page: every stock item, or those matching the text, with stock free to sell first
-	(most first), then the rest by name, with totals over all warehouses. The text also finds a batch
-	number: its item is listed, with the batch it matched."""
-	words = _search_words(text)
-	if words:
-		found = _batches_matching(text)
-		matches = _items_matching(words)
-		for code in found:
-			matches.setdefault(code, "")
-		names, more = _searched_page(matches, start)
-	else:
-		found = {}
-		names, more = _stock_first(shown(ITEM_FILTERS), None, start)
-	rows = _with_stock_and_rate(_items_in_order(names))
-	for row in rows:
-		row.batch_no = found.get(row.name)
-	return {"rows": rows, "more": more}
-
-
-def _search_words(text: str | None) -> list[str]:
+def search_words(text: str | None) -> list[str]:
 	"""The typed words, ready for LIKE: invisible characters dropped, % and _ taken literally."""
 	words = [word.replace("%", "").replace("_", r"\_") for word in visible(text).split()]
 	return [word for word in words if word]
 
 
-def _items_matching(words: list[str]) -> dict[str, str]:
+def items_matching(words: list[str]) -> dict[str, str]:
 	"""{item: item name} for the stock items with every word somewhere in their code, name, commercial
 	name, colour or width, in any order. One query over the joined fields; the caller checks Item
 	permission on the page."""
@@ -136,17 +116,7 @@ def _items_matching(words: list[str]) -> dict[str, str]:
 	return dict(query.run())
 
 
-def _searched_page(matches: dict[str, str], start: int) -> tuple[list[str], bool]:
-	"""One page of the matches ({item: item name}): stock free to sell first, most first, then the
-	rest by name, checked against the user's Item permissions a chunk at a time."""
-	position = {code: index for index, code in enumerate(in_stock_order())}
-	stocked = sorted((code for code in matches if code in position), key=position.get)
-	rest = sorted((code for code in matches if code not in position), key=lambda c: matches[c].lower())
-	page, _passed = _ranked_page(shown(ITEM_FILTERS), stocked + rest, start)
-	return page[:PAGE], len(page) > PAGE
-
-
-def _batches_matching(text: str) -> dict:
+def batches_matching(text: str) -> dict:
 	"""{item: batch number} for the batches whose number starts with the text: a batch number is typed
 	from its start, and a prefix uses the index where a match anywhere scans every batch. Batch read is
 	not given to sales roles; only batch numbers and their item leave here, and the items still go
@@ -388,11 +358,11 @@ def lines_for(item_codes: list[str]) -> list[frappe._dict]:
 
 
 def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
-	totals = _totals([row.name for row in rows])
+	stocks = totals([row.name for row in rows])
 	rates = selling_rates([row.name for row in rows])
 	for row in rows:
 		row.description = description_of(row, SHORT_DESCRIPTION)
-		row.update(totals.get(row.name) or _quantities(0, 0))
+		row.update(stocks.get(row.name) or quantities(0, 0))
 		row.rate = rates.get(row.name)
 	return rows
 
@@ -422,12 +392,12 @@ def item_stock(item_code: str) -> dict:
 	item = _item(item_code)
 	bins = _bins([item_code])
 	warehouses = [
-		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **_quantities(b.actual, b.reserved)}
+		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **quantities(b.actual, b.reserved)}
 		for b in bins
 		if _has_stock(b.actual, b.reserved)
 	]
 	warehouses.sort(key=lambda w: (-w["available"], -w["in_stock"], w["warehouse_name"] or ""))
-	total = _quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
+	total = quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
 	item.description = description_of(item)
 	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
 
@@ -525,12 +495,12 @@ def description_of(item, limit: int | None = None) -> str:
 	return text
 
 
-def _totals(item_codes: list[str]) -> dict:
+def totals(item_codes: list[str]) -> dict:
 	sums = {}
 	for b in _bins(item_codes):
 		actual, reserved = sums.get(b.item_code, (0, 0))
 		sums[b.item_code] = (actual + b.actual, reserved + b.reserved)
-	return {code: _quantities(*values) for code, values in sums.items()}
+	return {code: quantities(*values) for code, values in sums.items()}
 
 
 def _bins(item_codes: list[str]) -> list[frappe._dict]:
@@ -557,7 +527,7 @@ def _bins(item_codes: list[str]) -> list[frappe._dict]:
 	).run(as_dict=True)
 
 
-def _quantities(actual: float, reserved: float) -> dict:
+def quantities(actual: float, reserved: float) -> dict:
 	in_stock = flt(actual, QTY_PRECISION)
 	reserved = flt(reserved, QTY_PRECISION)
 	return {"in_stock": in_stock, "reserved": reserved, "available": max(flt(in_stock - reserved), 0)}
@@ -573,7 +543,7 @@ def visible(text: str | None) -> str:
 	return "".join(char for char in (text or "") if unicodedata.category(char) != "Cf")
 
 
-def _escaped(text: str) -> str:
+def escaped(text: str) -> str:
 	"""The text for LIKE, taken literally: % dropped, _ escaped."""
 	return visible(text).replace("%", "").replace("_", r"\_")
 
