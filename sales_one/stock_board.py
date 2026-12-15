@@ -19,6 +19,8 @@ from sales_one import stock
 FABRICS_A_PAGE = 8
 # a fabric can have hundreds of colours; a colour word in the search narrows them
 ROWS_A_FABRIC = 50
+# a colour row names its first dias, those with the most to sell; the rest are a count
+DIAS_A_ROW = 3
 MAX_MATCHES = 5000
 MAX_DIAS = 200
 MAX_RECENT = 8
@@ -129,7 +131,15 @@ def _cards(items: list[frappe._dict], batches: dict, every_row: bool = False) ->
 		colour = (item.get("color") or "").strip()
 		row = card["rows"].setdefault(
 			colour.upper(),
-			{"colour": colour, "in_stock": 0, "available": 0, "orders": 0, "items": 0, "item": None},
+			{
+				"colour": colour,
+				"in_stock": 0,
+				"available": 0,
+				"orders": 0,
+				"items": 0,
+				"item": None,
+				"dias": {},
+			},
 		)
 		quantities = totals.get(item.name) or stock.quantities(0, 0)
 		# each item's own available is added: one item's held stock doesn't eat another's free stock
@@ -137,6 +147,8 @@ def _cards(items: list[frappe._dict], batches: dict, every_row: bool = False) ->
 		row["available"] = flt(row["available"] + quantities["available"], stock.QTY_PRECISION)
 		row["orders"] += orders.get(item.name, 0)
 		row["items"] += 1
+		if dia := (item.get("width") or "").strip():
+			row["dias"][dia] = row["dias"].get(dia, 0) + quantities["available"]
 		row["item"] = item.name if row["items"] == 1 else None
 		if item.name in batches:
 			row["batch_no"], row["batch_item"] = batches[item.name], item.name
@@ -155,6 +167,8 @@ def _finished(card: dict, limits: dict, swatches, every_row: bool) -> dict:
 	for row in rows:
 		row["status"] = _status(row["available"], card["uom"], limits)
 		row["hex"] = swatches.of(row["colour"])
+		dias = sorted(row["dias"], key=lambda dia: (-row["dias"][dia], dia))
+		row["dias"], row["more_dias"] = dias[:DIAS_A_ROW], max(len(dias) - DIAS_A_ROW, 0)
 	shown = rows if every_row else rows[:ROWS_A_FABRIC]
 	return {"fabric": card["fabric"], "uom": card["uom"], "colours": len(rows), "rows": shown}
 

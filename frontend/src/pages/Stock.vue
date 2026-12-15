@@ -80,12 +80,11 @@
 				{{ voiceError }}
 			</p>
 
-			<!-- a search made with chips keeps them, on one line each, to add or change one -->
+			<!-- the quick chips: before a search, and above a search they made, to add or change one -->
 			<StockChips
-				v-if="chipSearch && !noAccess"
+				v-if="!noAccess && (chipSearch || !state.text.trim())"
 				:chips="state.chips"
 				:picked="picked"
-				compact
 				@pick="pick"
 			/>
 
@@ -103,9 +102,8 @@
 				</div>
 			</section>
 
-			<!-- nothing searched: the quick chips, then what this Sales Person looked at last -->
+			<!-- nothing searched: what this Sales Person looked at last -->
 			<template v-else-if="!state.text.trim()">
-				<StockChips :chips="state.chips" :picked="picked" @pick="pick" />
 				<section v-if="state.recent.length" class="panel flex flex-col overflow-hidden">
 					<h2 class="px-4 py-3 text-base font-semibold text-ink-gray-9">My recent</h2>
 					<div class="flex flex-col border-t border-outline-gray-1">

@@ -79,6 +79,8 @@ class TestStockBoard(FrappeTestCase):
 		navy = rows["TRUE NAVY"]
 		self.assertEqual((navy["in_stock"], navy["available"], navy["items"]), (1310, 1250, 2))
 		self.assertEqual((navy["status"], navy["item"]), ("Available", None))
+		# its dias, the one with the most to sell first (700 of the narrow are free, 550 of the wide)
+		self.assertEqual((navy["dias"], navy["more_dias"]), (["68OW", "72OW"], 0))
 		self.assertEqual((rows["CHARCOAL"]["status"], rows["FRENCH WINE"]["status"]), ("Low", "Out"))
 		# one item behind the row: the page opens it straight away
 		self.assertTrue(rows["CHARCOAL"]["item"])
