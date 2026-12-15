@@ -5,11 +5,11 @@ app_description = "Everything a sales person needs, without Desk"
 app_email = "rethik@aerele.in"
 app_license = "mit"
 
-# Territory, Employee and Sales Person come from ERPNext.
-required_apps = ["erpnext"]
+# Territory, Employee and Sales Person come from ERPNext; leads from Frappe CRM; GSTIN and pincode
+# look-ups from Pranera CRM.
+required_apps = ["erpnext", "crm", "pranera_crm"]
 
 after_install = ["sales_one.role_permissions.apply"]
-# email in Chat: the thread field on Communication and its indexes (sales_one/mail_threads.py)
 
 add_to_apps_screen = [
 	{

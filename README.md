@@ -9,7 +9,8 @@ later releases.
 
 ### Installation
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
+Sales One needs ERPNext, Frappe CRM and Pranera CRM (`version-15`) on the site first. Install it with
+the [bench](https://github.com/frappe/bench) CLI:
 
 ```bash
 cd $PATH_TO_YOUR_BENCH
