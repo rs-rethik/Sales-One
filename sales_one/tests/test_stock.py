@@ -1,0 +1,140 @@
+import frappe
+from erpnext.stock.doctype.item.test_item import make_item
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from frappe.tests.utils import FrappeTestCase
+
+from sales_one.api import stock as api
+from sales_one.tests.utils import make_user
+
+REP = "sales.one.rep@example.com"
+NO_STOCK = "sales.one.nocrm@example.com"
+STORES = "Stores - _TC"
+FINISHED = "Finished Goods - _TC"
+# India Compliance wants an HSN code on every sales item; 6006 is knitted fabric.
+HSN = "60063200"
+
+
+def make_stock_item(code: str, name: str, **properties) -> str:
+	return make_item(
+		code, {"item_name": name, "is_stock_item": 1, "stock_uom": "Nos", "gst_hsn_code": HSN, **properties}
+	).name
+
+
+def receive(item_code: str, qty: float, warehouse: str, batch_no: str | None = None):
+	make_stock_entry(item_code=item_code, qty=qty, to_warehouse=warehouse, rate=100, batch_no=batch_no)
+
+
+def reserve(item_code: str, warehouse: str, qty: float):
+	"""What a submitted Sales Order still holds; set straight on the Bin to keep the test small."""
+	frappe.db.set_value("Bin", {"item_code": item_code, "warehouse": warehouse}, "reserved_qty", qty)
+
+
+def make_batch(item_code: str, batch_id: str) -> str:
+	return (
+		frappe.get_doc({"doctype": "Batch", "batch_id": batch_id, "item": item_code})
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+class TestStock(FrappeTestCase):
+	def setUp(self):
+		frappe.db.savepoint("stock_test")
+		if not frappe.db.exists("GST HSN Code", HSN):
+			frappe.get_doc({"doctype": "GST HSN Code", "hsn_code": HSN}).insert(ignore_permissions=True)
+		make_user(REP, "Sales One User", "Sales User")
+		make_user(NO_STOCK, "Sales One User")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="stock_test")
+
+	def test_search_matches_words_in_code_or_name_with_totals(self):
+		navy = make_stock_item("SO-TEST-PCM-NAVY", "SOTEST MATTE COLLAR NAVY")
+		make_stock_item("SO-TEST-PCM-RED", "SOTEST MATTE COLLAR RED")
+		make_stock_item("SO-TEST-OLD", "SOTEST MATTE COLLAR NAVY OLD", disabled=1)
+		make_stock_item("SO-TEST-SERVICE", "SOTEST MATTE NAVY SERVICE", is_stock_item=0)
+		receive(navy, 120, STORES)
+		receive(navy, 30, FINISHED)
+		reserve(navy, STORES, 50)
+
+		frappe.set_user(REP)
+		result = api.search_items("sotest matte navy")
+
+		self.assertEqual([r.name for r in result["rows"]], [navy])
+		row = result["rows"][0]
+		self.assertEqual((row.in_stock, row.reserved, row.available), (150, 50, 100))
+		self.assertEqual(api.search_items("so-test-pcm")["rows"][1].name, "SO-TEST-PCM-RED")
+		self.assertEqual(api.search_items("   ")["rows"], [])
+
+	def test_item_stock_is_per_warehouse_most_available_first(self):
+		item = make_stock_item("SO-TEST-DNC", "DNC WHITE 28OW")
+		receive(item, 40, STORES)
+		receive(item, 90, FINISHED)
+		reserve(item, STORES, 60)
+
+		frappe.set_user(REP)
+		stock = api.get_item_stock(item)
+
+		self.assertEqual(
+			[(w["warehouse"], w["in_stock"], w["available"]) for w in stock["warehouses"]],
+			[(FINISHED, 90, 90), (STORES, 40, 0)],
+		)
+		self.assertEqual((stock["in_stock"], stock["available"]), (130, 70))
+
+	def test_item_code_prefix_limits_every_list(self):
+		shown = make_stock_item("SKFTEST-CUFF", "Prefix Test Cuff")
+		hidden = make_stock_item("GKFTEST-CUFF", "Prefix Test Cuff")
+		frappe.db.set_single_value("Sales One Settings", "item_code_prefix", "SKFTEST")
+		frappe.clear_document_cache("Sales One Settings", "Sales One Settings")
+		self.addCleanup(frappe.clear_document_cache, "Sales One Settings", "Sales One Settings")
+
+		frappe.set_user(REP)
+		for rows in (
+			api.get_catalogue("prefix test cuff")["rows"],
+			api.search_items("prefix test cuff")["rows"],
+		):
+			names = [r["name"] for r in rows]
+			self.assertIn(shown, names)
+			self.assertNotIn(hidden, names)
+
+	def test_stock_needs_a_sales_role(self):
+		frappe.set_user(NO_STOCK)
+		with self.assertRaises(frappe.PermissionError):
+			api.search_items("navy")
+
+	def test_search_shows_the_selling_rate_to_people_who_quote(self):
+		item = make_stock_item("SO-TEST-RATE", "SOTEST RATE ITEM")
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": item,
+				"price_list": "Standard Selling",
+				"price_list_rate": 276,
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(REP)
+		self.assertEqual(api.search_items("sotest rate")["rows"][0].rate, 276)
+
+	def test_catalogue_lists_stock_free_to_sell_first(self):
+		from sales_one import stock
+
+		empty = make_stock_item("SO-TEST-CAT-A", "SOTESTCAT A EMPTY", is_sales_item=1)
+		few = make_stock_item("SO-TEST-CAT-B", "SOTESTCAT B FEW", is_sales_item=1)
+		many = make_stock_item("SO-TEST-CAT-C", "SOTESTCAT C MANY", is_sales_item=1)
+		held = make_stock_item("SO-TEST-CAT-D", "SOTESTCAT D HELD", is_sales_item=1)
+		receive(few, 5, STORES)
+		receive(many, 50, STORES)
+		receive(held, 20, STORES)
+		# all of it held by orders: nothing free to sell, so it goes with the empty ones
+		reserve(held, STORES, 20)
+		stock.in_stock_order.clear_cache()
+
+		frappe.set_user(REP)
+		by_stock = api.get_catalogue("sotestcat")["rows"]
+		by_name = api.get_catalogue("sotestcat", sort="name")["rows"]
+
+		self.assertEqual([r.name for r in by_stock], [many, few, empty, held])
+		self.assertEqual([r.name for r in by_name], [empty, few, many, held])
+		with self.assertRaisesRegex(frappe.ValidationError, "by stock or by name"):
+			api.get_catalogue("sotestcat", sort="price")

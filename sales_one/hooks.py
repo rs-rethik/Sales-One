@@ -1,0 +1,58 @@
+app_name = "sales_one"
+app_title = "Sales One"
+app_publisher = "Aerele Technologies"
+app_description = "Everything a sales person needs, without Desk"
+app_email = "rethik@aerele.in"
+app_license = "mit"
+
+# Territory, Employee and Sales Person come from ERPNext.
+required_apps = ["erpnext"]
+
+after_install = ["sales_one.role_permissions.apply"]
+# email in Chat: the thread field on Communication and its indexes (sales_one/mail_threads.py)
+
+add_to_apps_screen = [
+	{
+		"name": "sales_one",
+		"logo": "/assets/sales_one/images/logo.svg",
+		"title": "Sales One",
+		"route": "/sales",
+		"has_permission": "sales_one.access.has_app_permission",
+	}
+]
+
+# The app (frontend/, built into www/sales.html) serves every path under /sales.
+website_route_rules = [
+	{"from_route": "/sales/sw.js", "to_route": "sales_sw"},
+	{"from_route": "/sales/<path:app_path>", "to_route": "sales"},
+]
+
+# the installable app's service worker, served inside /sales/ (pwa.py)
+page_renderer = ["sales_one.pwa.ServiceWorkerRenderer"]
+
+fixtures = [
+	{
+		"dt": "Role",
+		"filters": [["name", "in", ["Sales One User", "Sales One Regional Manager", "Sales One Manager"]]],
+	},
+	# a lead's GSTIN (gstin.py). No module on purpose: uninstalling the app must not drop its data.
+	# and the exhibition or event where a lead was met (create.py)
+	{
+		"dt": "Custom Field",
+		"filters": [["name", "in", ["CRM Lead-custom_gstin", "CRM Lead-custom_event_name"]]],
+	},
+]
+
+# A user's reach in Sales One comes from these records (sales_one/scope.py): when one changes, the
+# cached scopes are dropped. One cache call per save.
+doc_events = {
+	"Sales Person": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"CRM Territory": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"Employee": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
+	"User": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.passkey.on_user_trash"},
+}
+
+scheduler_events = {
+	# keeps the product catalogue's in-stock order ready (stock.STOCK_ORDER_TTL)
+	"cron": {"*/5 * * * *": ["sales_one.stock.refresh_stock_order"]},
+}

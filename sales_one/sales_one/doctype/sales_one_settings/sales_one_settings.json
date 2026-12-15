@@ -1,0 +1,88 @@
+{
+ "actions": [],
+ "creation": "2026-11-19 13:00:00.000000",
+ "description": "Settings for the Sales One app.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "capture_section",
+  "event_name",
+  "items_section",
+  "item_code_prefix",
+  "ai_section",
+  "ai_api_key",
+  "ai_model",
+  "column_break_ai"
+ ],
+ "fields": [
+  {
+   "fieldname": "capture_section",
+   "fieldtype": "Section Break",
+   "label": "Lead form"
+  },
+  {
+   "description": "A new lead with the source \"Exhibition/Event\" gets this event name, e.g. FLEXTRA - SGMA DEC '26. Change it for each event.",
+   "fieldname": "event_name",
+   "fieldtype": "Data",
+   "label": "Exhibition / Event Name"
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "description": "The lead form's product catalogue and search show only items whose item code starts with this, such as SKF. Leave empty to show every item.",
+   "fieldname": "item_code_prefix",
+   "fieldtype": "Data",
+   "label": "Show Items Whose Code Starts With"
+  },
+  {
+   "description": "Sales One's own AI, for reading visiting cards on the lead form. It doesn't use Pranera Connect's AI key or budget. Without a key, the card scan is hidden.",
+   "fieldname": "ai_section",
+   "fieldtype": "Section Break",
+   "label": "AI"
+  },
+  {
+   "fieldname": "ai_api_key",
+   "fieldtype": "Password",
+   "label": "Anthropic API Key",
+   "length": 255
+  },
+  {
+   "default": "claude-haiku-5-5",
+   "description": "An Anthropic model name, such as claude-haiku-5-5.",
+   "fieldname": "ai_model",
+   "fieldtype": "Data",
+   "label": "AI Model"
+  },
+  {
+   "fieldname": "column_break_ai",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-15 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "name": "Sales One Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Sales One Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

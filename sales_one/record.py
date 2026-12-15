@@ -1,0 +1,203 @@
+"""One CRM lead for Sales One's lead page: details, status, timeline, products and files. The first
+release shows a lead; it doesn't change it."""
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import strip_html
+
+from sales_one import assignment, scope
+from sales_one.activity import LEAD
+
+FIELDS = [
+	"name",
+	"status",
+	"lead_name",
+	"organization",
+	"mobile_no",
+	"email",
+	"lead_owner",
+	"territory",
+	"source",
+	"industry",
+	"lost_reason",
+	"lost_notes",
+	"converted",
+	"creation",
+]
+TITLE_FIELDS = ("lead_name", "organization")
+TIMELINE_LIMIT = 40
+TEXT_LIMIT = 280
+
+
+def get(doctype: str, name: str) -> dict:
+	if doctype != LEAD:
+		frappe.throw(_("Sales One can show only leads here, not {0}.").format(doctype))
+	doc = scope.doc(doctype, name)
+	record = {field: doc.get(field) for field in FIELDS}
+	owner = record.get("lead_owner")
+	record.update(
+		{
+			"doctype": doctype,
+			"title": next((doc.get(f) for f in TITLE_FIELDS if doc.get(f)), None) or name,
+			"owner_name": frappe.utils.get_fullname(owner) if owner else None,
+			"stages": _stages(doctype),
+			"timeline": timeline(doctype, name),
+			"files": _files(doctype, name),
+			"products": _products(doc),
+			"products_total": doc.net_total or doc.total,
+			"is_mine": scope.get().everything or scope.is_mine(doctype, name),
+			"people": assignment.people(doctype, name),
+		}
+	)
+	return record
+
+
+def timeline(doctype: str, name: str) -> list[dict]:
+	"""Stage changes, comments, emails, calls, notes and tasks, newest first, in plain words.
+
+	CRM's own activity reader opens a record only for its owner or an assignee. A record the user
+	reaches another way (their region, their team) gets Sales One's own reader, which shows the same
+	kinds of entries except emails. The caller has already checked the user reaches the record."""
+	if not frappe.has_permission(doctype, "read", name):
+		return _reached_timeline(doctype, name)
+	from crm.api.activities import get_activities
+
+	activities, calls, notes, tasks, _attachments = get_activities(name)
+	items = []
+	for a in activities:
+		kind = a.get("activity_type")
+		data = a.get("data") if isinstance(a.get("data"), dict) else {}
+		if kind == "creation":
+			items.append(_item("created", "Created", None, a))
+		elif kind == "changed" and data.get("field") == "status":
+			items.append(_item("stage", f"{data.get('old_value') or '—'} → {data.get('value')}", None, a))
+		elif kind == "comment":
+			items.append(_item("comment", "Comment", a.get("content"), a))
+		elif kind == "communication":
+			items.append(_item("email", data.get("subject") or "Email", data.get("content"), a))
+	for c in calls:
+		title = f"{c.get('type') or 'Call'} call · {c.get('status') or ''}".strip(" ·")
+		minutes = round((c.get("duration") or 0) / 60)
+		items.append(_item("call", title, f"{minutes} min" if minutes else None, c))
+	for n in notes:
+		items.append(_item("note", n.get("title") or "Note", n.get("content"), n))
+	for t in tasks:
+		items.append(_item("task", t.get("title") or "Task", t.get("status"), t))
+	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
+	return items[:TIMELINE_LIMIT]
+
+
+def _reached_timeline(doctype: str, name: str) -> list[dict]:
+	reference = {"reference_doctype": doctype, "reference_docname": name}
+	created = frappe.db.get_value(doctype, name, ["creation", "owner"], as_dict=True)
+	items = [_item("created", "Created", None, created)]
+	for version in frappe.get_all(
+		"Version",
+		filters={"ref_doctype": doctype, "docname": name},
+		fields=["data", "creation", "owner"],
+		order_by="creation desc",
+		limit=TIMELINE_LIMIT,
+	):
+		for field, old, new in (frappe.parse_json(version.data) or {}).get("changed") or []:
+			if field == "status":
+				items.append(_item("stage", f"{old or '—'} → {new}", None, version))
+	for comment in frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": doctype,
+			"reference_name": name,
+			"comment_type": ["in", ["Comment", "Info"]],
+		},
+		fields=["content", "creation", "owner"],
+		order_by="creation desc",
+		limit=TIMELINE_LIMIT,
+	):
+		items.append(_item("comment", "Comment", comment.content, comment))
+	for note in frappe.get_all(
+		"FCRM Note", filters=reference, fields=["title", "content", "creation", "owner"], limit=TIMELINE_LIMIT
+	):
+		items.append(_item("note", note.title or "Note", note.content, note))
+	for task in frappe.get_all(
+		"CRM Task", filters=reference, fields=["title", "status", "creation", "owner"], limit=TIMELINE_LIMIT
+	):
+		items.append(_item("task", task.title or "Task", task.status, task))
+	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
+	return items[:TIMELINE_LIMIT]
+
+
+def _item(kind: str, title: str, text, row) -> dict:
+	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
+	text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.I) if text else ""
+	text = strip_html(text).strip()
+	by = row.get("owner") or row.get("caller")
+	return {
+		"kind": kind,
+		"title": title,
+		"text": text[:TEXT_LIMIT],
+		"time": str(row.get("creation") or row.get("modified") or ""),
+		"by": frappe.utils.get_fullname(by) if by else None,
+	}
+
+
+def _products(doc) -> list[dict]:
+	"""The record's products with their ERPNext item: its code, its commercial name (Pranera's own Item
+	field, where the site has it) and its unit, then the quantity, rate and amount saved on the record."""
+	links = {row.product_code for row in doc.products if row.product_code}
+	codes = (
+		dict(
+			frappe.get_all(
+				"CRM Product",
+				filters={"name": ["in", list(links)]},
+				fields=["name", "product_code"],
+				as_list=True,
+			)
+		)
+		if links
+		else {}
+	)
+	fields = ["name", "stock_uom"]
+	if frappe.get_meta("Item").has_field("commercial_name"):
+		fields.append("commercial_name")
+	items = (
+		{
+			row.name: row
+			for row in frappe.get_all(
+				"Item", filters={"name": ["in", list(set(codes.values()))]}, fields=fields
+			)
+		}
+		if codes
+		else {}
+	)
+	rows = []
+	for row in doc.products:
+		code = codes.get(row.product_code)
+		item = items.get(code) or frappe._dict()
+		rows.append(
+			{
+				"item_code": code,
+				"commercial_name": item.get("commercial_name"),
+				"product_name": row.product_name,
+				"uom": item.get("stock_uom"),
+				"qty": row.qty,
+				"rate": row.rate,
+				"amount": row.net_amount or row.amount,
+			}
+		)
+	return rows
+
+
+def _files(doctype: str, name: str) -> list[dict]:
+	return frappe.get_list(
+		"File",
+		filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
+		fields=["name", "file_name", "file_url", "creation"],
+		order_by="creation desc",
+		limit_page_length=20,
+	)
+
+
+def _stages(doctype: str) -> list[dict]:
+	"""The statuses a lead or deal moves through, in CRM's order, each with its type (Open, Won...)."""
+	return frappe.get_all(f"{doctype} Status", fields=["name", "type"], order_by="position asc, creation asc")

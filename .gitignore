@@ -1,0 +1,12 @@
+.DS_Store
+*.pyc
+*.egg-info
+*.swp
+tags
+node_modules
+__pycache__
+# built by `bench build` from frontend/
+sales_one/public/frontend
+sales_one/www/sales.html
+frontend/components.d.ts
+frontend/auto-imports.d.ts

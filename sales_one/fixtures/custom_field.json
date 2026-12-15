@@ -1,0 +1,26 @@
+[
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Lead-custom_gstin",
+  "dt": "CRM Lead",
+  "fieldname": "custom_gstin",
+  "label": "GSTIN",
+  "fieldtype": "Data",
+  "length": 15,
+  "insert_after": "organization",
+  "description": "Optional. Sales One fills the Organization from it; the customer is made from it when the lead becomes a deal.",
+  "modified": "2026-12-03 10:00:00.000000"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Lead-custom_event_name",
+  "dt": "CRM Lead",
+  "fieldname": "custom_event_name",
+  "label": "Exhibition / Event Name",
+  "fieldtype": "Data",
+  "insert_after": "source",
+  "depends_on": "eval:doc.source==\"Exhibition/Event\"",
+  "description": "The exhibition or event where the lead was met. Sales One fills it from Sales One Settings.",
+  "modified": "2026-12-09 17:00:00.000000"
+ }
+]

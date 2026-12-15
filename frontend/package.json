@@ -1,0 +1,32 @@
+{
+  "name": "sales-one",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=/assets/sales_one/frontend/ && yarn copy-html-entry",
+    "copy-html-entry": "cp ../sales_one/public/frontend/index.html ../sales_one/www/sales.html"
+  },
+  "dependencies": {
+    "@vitejs/plugin-vue": "^6.0.8",
+    "dayjs": "^1.11.13",
+    "dynaura": "0.2.2",
+    "frappe-ui": "1.0.0-beta.29",
+    "vite": "8.2.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.2.2"
+  },
+  "resolutions": {
+    "vite": "8.2.0"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.14",
+    "postcss": "^8.4.5",
+    "tailwindcss": "^3.4.15"
+  }
+}

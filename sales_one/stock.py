@@ -1,0 +1,423 @@
+"""Items and stock for the lead form's product catalogue: find an item, see how much is in each
+warehouse.
+
+ERPNext holds the stock; this module only reads it. Every enabled stock item and every warehouse is
+shown (the user's choice). Two numbers per warehouse:
+- in stock: the physical quantity (Bin.actual_qty);
+- available: in stock minus what submitted Sales Orders still hold (Bin.reserved_qty), never below 0.
+"""
+
+import unicodedata
+from bisect import bisect_right
+
+import frappe
+from frappe import _
+from frappe.query_builder import Order
+from frappe.query_builder.functions import Count, Sum
+from frappe.utils import flt, strip_html
+from frappe.utils.caching import redis_cache
+
+PAGE = 20
+# Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
+QTY_PRECISION = 3
+ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no", "description"]
+# Pranera's own Item fields, read where the site has them: the name the item is sold under, and its HSN
+OPTIONAL_ITEM_FIELDS = ["commercial_name", "gst_hsn_code", "color", "width"]
+# a catalogue card shows the start of the description; the item's sheet shows all of it
+SHORT_DESCRIPTION = 140
+ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
+# the lead form's catalogue: only what is sold (the Stock page still finds every stock item)
+CATALOGUE_FILTERS = {**ITEM_FILTERS, "is_sales_item": 1}
+ITEM_GROUP = "Item Group"
+# a search lists the groups with the most items; the tree's own level lists all of its groups
+MAX_GROUPS = 40
+MAX_GROUP_NODES = 1000
+# the categories' item counts: a new item shows in them within this time
+GROUP_COUNT_KEY = "sales_one_catalogue_group_counts"
+GROUP_COUNT_TTL = 600
+# the catalogue's orders: items with stock free to sell first (most first), or by name
+SORTS = ("stock", "name")
+# summing every Bin takes seconds on a big site: a job ranks the items every 5 minutes (hooks.py) and
+# the ranking is kept a little longer, so a Sales Person never waits for it; the quantities the cards
+# show are read fresh
+STOCK_ORDER_TTL = 900
+# in-stock items read per query while filling a page of the unfiltered list
+RANKED_CHUNK = 200
+
+
+def item_code_prefix() -> str:
+	"""Sales One lists only the items whose code starts with this (Sales One Settings; empty: all)."""
+	# one value, not the whole document: a site upgraded from develop still has Settings tables
+	# whose doctypes this release doesn't carry
+	return (frappe.db.get_single_value("Sales One Settings", "item_code_prefix", cache=True) or "").strip()
+
+
+def shown(filters: dict) -> dict:
+	"""The filters with the item code prefix added. Keyed on item_code (the same value as name), so
+	callers can still add their own name filter."""
+	prefix = item_code_prefix()
+	if not prefix:
+		return filters
+	return {**filters, "item_code": ["like", _escaped(prefix) + "%"]}
+
+
+def prefix_criterion(field):
+	"""For a qb query: ``field`` starts with the item code prefix, or None when no prefix is set."""
+	prefix = item_code_prefix()
+	return field.like(_escaped(prefix) + "%") if prefix else None
+
+
+def search(text: str, start: int = 0) -> dict:
+	"""Stock items whose code or name matches the text, with their totals over all warehouses."""
+	pattern = _like_pattern(text)
+	if not pattern:
+		return {"rows": [], "more": False}
+	rows = frappe.get_list(
+		"Item",
+		filters=shown(ITEM_FILTERS),
+		or_filters={"item_code": ["like", pattern], "item_name": ["like", pattern]},
+		fields=item_fields(),
+		order_by="item_name asc",
+		start=start,
+		limit_page_length=PAGE + 1,
+	)
+	more = len(rows) > PAGE
+	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
+
+
+def catalogue(
+	text: str | None = None, item_group: str | None = None, start: int = 0, sort: str = "stock"
+) -> dict:
+	"""The product catalogue the lead form shows like a shop: every sales item, or those matching the
+	text, in one item group (with the groups under it) or all, with stock totals and the list rate.
+	sort "stock": the items with stock free to sell first, most first, then the rest by name."""
+	if sort not in SORTS:
+		frappe.throw(_("Sort the catalogue by stock or by name, not {0}.").format(sort))
+	filters = shown(CATALOGUE_FILTERS)
+	if item_group:
+		filters["item_group"] = ["descendants of (inclusive)", item_group]
+	pattern = _like_pattern(text or "")
+	or_filters = {"item_code": ["like", pattern], "item_name": ["like", pattern]} if pattern else None
+	if sort == "stock":
+		names, more = _stock_first(filters, or_filters, start)
+		return {"rows": _with_stock_and_rate(_items_in_order(names)), "more": more}
+	rows = _items_by_name(filters, or_filters, start, PAGE + 1)
+	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": len(rows) > PAGE}
+
+
+def _stock_first(filters: dict, or_filters: dict | None, start: int) -> tuple[list[str], bool]:
+	"""One page of item names: the matching items with stock free to sell, most first, then the rest
+	by name. get_list keeps the user's Item permissions; only the order comes from the cached ranking."""
+	ranked = in_stock_order()
+	if or_filters:
+		page = _matches_stock_first(filters, or_filters, ranked, start)
+	else:
+		page, stocked_before = _ranked_page(filters, ranked, start)
+		if len(page) <= PAGE:
+			rest = {**filters, "name": ["not in", ranked]} if ranked else filters
+			page += _items_by_name(
+				rest, None, max(start - stocked_before, 0), PAGE + 1 - len(page), pluck="name"
+			)
+	return page[:PAGE], len(page) > PAGE
+
+
+def _matches_stock_first(filters: dict, or_filters: dict, ranked: list[str], start: int) -> list[str]:
+	"""A search: every matching item in one query, then in stock order. Filtering by the text first is
+	quick; filtering by the thousands of ranked names is not."""
+	matches = frappe.get_list(
+		"Item",
+		filters=filters,
+		or_filters=or_filters,
+		fields=["name", "item_name"],
+		order_by="item_name asc",
+		limit_page_length=0,
+	)
+	position = {code: index for index, code in enumerate(ranked)}
+	stocked = sorted((m.name for m in matches if m.name in position), key=position.get)
+	rest = [m.name for m in matches if m.name not in position]
+	return (stocked + rest)[start : start + PAGE + 1]
+
+
+def _ranked_page(filters: dict, ranked: list[str], start: int) -> tuple[list[str], int]:
+	"""Walks the ordered item names a chunk at a time, keeping those the user may see, until the page
+	is full, instead of checking every name. Returns the page and how many names it kept."""
+	allowed = []
+	for offset in range(0, len(ranked), RANKED_CHUNK):
+		chunk = ranked[offset : offset + RANKED_CHUNK]
+		kept = set(frappe.get_list("Item", filters={**filters, "name": ["in", chunk]}, pluck="name"))
+		allowed += [code for code in chunk if code in kept]
+		if len(allowed) > start + PAGE:
+			return allowed[start : start + PAGE + 1], len(allowed)
+	return allowed[start : start + PAGE + 1], len(allowed)
+
+
+def _items_by_name(filters: dict, or_filters: dict | None, start: int, limit: int, pluck=None) -> list:
+	return frappe.get_list(
+		"Item",
+		filters=filters,
+		or_filters=or_filters,
+		fields=None if pluck else item_fields(),
+		pluck=pluck,
+		order_by="item_name asc",
+		start=start,
+		limit_page_length=limit,
+	)
+
+
+def _items_in_order(names: list[str]) -> list[frappe._dict]:
+	if not names:
+		return []
+	rows = {
+		row.name: row
+		for row in frappe.get_list("Item", filters={"name": ["in", names]}, fields=item_fields())
+	}
+	return [rows[name] for name in names if name in rows]
+
+
+def refresh_stock_order():
+	"""Scheduled: ranks the items again before the kept ranking runs out."""
+	in_stock_order.clear_cache()
+	in_stock_order()
+
+
+@redis_cache(ttl=STOCK_ORDER_TTL)
+def in_stock_order() -> list[str]:
+	"""Every item with stock free to sell (in stock minus reserved, over all warehouses), most first.
+	The same for every user: callers check Bin read permission first."""
+	stock_bin = frappe.qb.DocType("Bin")
+	available = Sum(stock_bin.actual_qty - stock_bin.reserved_qty)
+	return (
+		frappe.qb.from_(stock_bin)
+		.select(stock_bin.item_code)
+		.where(stock_bin.actual_qty > 0)
+		.groupby(stock_bin.item_code)
+		.having(available > 10**-QTY_PRECISION)
+		.orderby(available, order=Order.desc)
+		.orderby(stock_bin.item_code)
+	).run(pluck=True)
+
+
+def item_groups(parent: str | None = None, text: str | None = None) -> dict:
+	"""The catalogue's categories, from the Item Group tree (thousands of groups, so never all at once):
+	- no text: the groups right under ``parent`` (the top of the tree when none), with the trail of
+	  groups from the top down to ``parent``;
+	- text: any group whose name has it, the ones with the most items first (MAX_GROUPS of them).
+	Each row has how many catalogue items it holds, its sub-groups' included; empty groups are left out.
+	"""
+	group = frappe.qb.DocType(ITEM_GROUP)
+	pattern = _like_pattern(text or "")
+	if pattern:
+		where, parent = group.name.like(pattern), None
+	else:
+		parent = parent or _top_group()
+		where = group.parent_item_group == parent
+	nodes = (
+		frappe.qb.from_(group)
+		.select(group.name, group.is_group, group.lft, group.rgt)
+		.where(where)
+		.orderby(group.name)
+		.limit(MAX_GROUP_NODES)
+	).run(as_dict=True)
+	counts = _item_counts([node.name for node in nodes])
+	rows = [
+		{"name": node.name, "is_group": node.is_group, "count": counts[node.name]}
+		for node in nodes
+		if counts.get(node.name)
+	]
+	rows.sort(key=lambda row: -row["count"])
+	return {
+		"parent": parent,
+		"trail": _trail(parent),
+		"rows": rows[:MAX_GROUPS] if pattern else rows,
+	}
+
+
+def _top_group() -> str | None:
+	return frappe.db.get_value(ITEM_GROUP, {"parent_item_group": ["in", ["", None]]}, "name")
+
+
+def _trail(name: str | None) -> list[str]:
+	"""The groups from just under the top of the tree down to ``name``, for the sheet's breadcrumb."""
+	if not name:
+		return []
+	bounds = frappe.db.get_value(ITEM_GROUP, name, ["lft", "rgt"])
+	if not bounds:
+		return []
+	group = frappe.qb.DocType(ITEM_GROUP)
+	chain = (
+		frappe.qb.from_(group)
+		.select(group.name)
+		.where((group.lft <= bounds[0]) & (group.rgt >= bounds[1]))
+		.where(group.parent_item_group.isnotnull() & (group.parent_item_group != ""))
+		.orderby(group.lft)
+	).run(pluck=True)
+	return chain
+
+
+def _item_counts(names: list[str]) -> dict:
+	"""{group: catalogue items in it and in every group under it} for these groups."""
+	totals = _group_totals()
+	return {name: totals.get(name, 0) for name in names}
+
+
+def _group_totals() -> dict:
+	"""{group: catalogue items in it and under it} for the whole Item Group tree, kept for
+	GROUP_COUNT_TTL. Two small queries (items per group, the tree's lft and rgt) and one pass: in lft
+	order a group and everything under it are one run, so its total is a difference of running sums.
+	Read for the system: only counts, and the API checks Item read first (api/stock.py)."""
+	cached = frappe.cache.get_value(GROUP_COUNT_KEY, expires=True)
+	if cached is not None:
+		return cached
+	item = frappe.qb.DocType("Item")
+	query = (
+		frappe.qb.from_(item)
+		.select(item.item_group, Count(item.name))
+		.where((item.disabled == 0) & (item.is_stock_item == 1) & (item.has_variants == 0))
+		.where(item.is_sales_item == 1)
+		.groupby(item.item_group)
+	)
+	if (starts := prefix_criterion(item.item_code)) is not None:
+		query = query.where(starts)
+	direct = dict(query.run())
+	group = frappe.qb.DocType(ITEM_GROUP)
+	nodes = frappe.qb.from_(group).select(group.name, group.lft, group.rgt).orderby(group.lft).run()
+	lfts = [lft for _name, lft, _rgt in nodes]
+	running = [0]
+	for name, _lft, _rgt in nodes:
+		running.append(running[-1] + direct.get(name, 0))
+	totals = {}
+	for index, (name, _lft, rgt) in enumerate(nodes):
+		last = bisect_right(lfts, rgt)  # the groups whose lft is within this group's range
+		totals[name] = running[last] - running[index]
+	frappe.cache.set_value(GROUP_COUNT_KEY, totals, expires_in_sec=GROUP_COUNT_TTL)
+	return totals
+
+
+def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
+	totals = _totals([row.name for row in rows])
+	rates = selling_rates([row.name for row in rows])
+	for row in rows:
+		row.description = description_of(row, SHORT_DESCRIPTION)
+		row.update(totals.get(row.name) or _quantities(0, 0))
+		row.rate = rates.get(row.name)
+	return rows
+
+
+def selling_rates(item_codes: list[str]) -> dict:
+	"""{item: rate} from the default selling price list. Sales User can't open Item Price, but
+	ERPNext's own quotation form fills in this rate for anyone who may make a quotation, so the same
+	people get it here."""
+	if not item_codes:
+		return {}
+	if not (frappe.has_permission("Quotation", "create") or frappe.has_permission("Item Price", "read")):
+		return {}
+	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+	return {
+		row.item_code: row.price_list_rate
+		for row in frappe.get_all(
+			"Item Price",
+			filters={"price_list": price_list, "item_code": ["in", item_codes], "selling": 1},
+			fields=["item_code", "price_list_rate"],
+			order_by="valid_from asc",
+		)
+	}
+
+
+def item_stock(item_code: str) -> dict:
+	"""One item and its stock in every warehouse that has some, most first."""
+	item = _item(item_code)
+	bins = _bins([item_code])
+	warehouses = [
+		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **_quantities(b.actual, b.reserved)}
+		for b in bins
+		if _has_stock(b.actual, b.reserved)
+	]
+	warehouses.sort(key=lambda w: (-w["available"], -w["in_stock"], w["warehouse_name"] or ""))
+	total = _quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
+	item.description = description_of(item)
+	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
+
+
+def _item(item_code: str) -> frappe._dict:
+	rows = frappe.get_list(
+		"Item", filters={"name": item_code, "is_stock_item": 1}, fields=item_fields(), limit_page_length=1
+	)
+	if not rows:
+		frappe.throw(_("Stock item {0} wasn't found, or you can't see it.").format(item_code))
+	return rows[0]
+
+
+def item_fields() -> list[str]:
+	meta = frappe.get_meta("Item")
+	return ITEM_FIELDS + [field for field in OPTIONAL_ITEM_FIELDS if meta.has_field(field)]
+
+
+def description_of(item, limit: int | None = None) -> str:
+	"""The Item's description as plain text, cut to ``limit`` characters. Empty when it only repeats the
+	name, as ERPNext fills it with the item name when it is left empty."""
+	text = " ".join(strip_html(item.description or "").split())
+	if text in (item.item_name, item.name, item.get("commercial_name")):
+		return ""
+	if limit and len(text) > limit:
+		return text[: limit - 1].rstrip() + "…"
+	return text
+
+
+def _totals(item_codes: list[str]) -> dict:
+	sums = {}
+	for b in _bins(item_codes):
+		actual, reserved = sums.get(b.item_code, (0, 0))
+		sums[b.item_code] = (actual + b.actual, reserved + b.reserved)
+	return {code: _quantities(*values) for code, values in sums.items()}
+
+
+def _bins(item_codes: list[str]) -> list[frappe._dict]:
+	"""Stock per item and warehouse, one query. Callers check Bin read permission first."""
+	if not item_codes:
+		return []
+	stock_bin = frappe.qb.DocType("Bin")
+	warehouse = frappe.qb.DocType("Warehouse")
+	return (
+		frappe.qb.from_(stock_bin)
+		.left_join(warehouse)
+		.on(warehouse.name == stock_bin.warehouse)
+		.select(
+			stock_bin.item_code,
+			stock_bin.warehouse,
+			warehouse.warehouse_name,
+			stock_bin.actual_qty.as_("actual"),
+			stock_bin.reserved_qty.as_("reserved"),
+		)
+		.where(
+			stock_bin.item_code.isin(item_codes)
+			& ((stock_bin.actual_qty != 0) | (stock_bin.reserved_qty != 0))
+		)
+	).run(as_dict=True)
+
+
+def _quantities(actual: float, reserved: float) -> dict:
+	in_stock = flt(actual, QTY_PRECISION)
+	reserved = flt(reserved, QTY_PRECISION)
+	return {"in_stock": in_stock, "reserved": reserved, "available": max(flt(in_stock - reserved), 0)}
+
+
+def _has_stock(actual: float, reserved: float) -> bool:
+	return bool(flt(actual, QTY_PRECISION) or flt(reserved, QTY_PRECISION))
+
+
+def visible(text: str | None) -> str:
+	"""The text without invisible format characters (zero-width spaces and the like), which a code
+	copied from a web page or a chat can carry, so a pasted batch number still matches."""
+	return "".join(char for char in (text or "") if unicodedata.category(char) != "Cf")
+
+
+def _escaped(text: str) -> str:
+	"""The text for LIKE, taken literally: % dropped, _ escaped."""
+	return visible(text).replace("%", "").replace("_", r"\_")
+
+
+def _like_pattern(text: str) -> str:
+	"""'pc matte navy' matches 'PC MATTE COLLAR NAVY': the words in order, anything between."""
+	words = [word.replace("%", "").replace("_", r"\_") for word in visible(text).split()]
+	words = [word for word in words if word]
+	return f"%{'%'.join(words)}%" if words else ""
