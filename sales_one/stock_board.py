@@ -91,7 +91,8 @@ def chips() -> dict:
 	return {
 		"fabrics": top["fabrics"],
 		"colours": [{"name": colour, "hex": swatches.of(colour)} for colour in top["colours"]],
-		"dias": top["dias"],
+		# names cached before the dias were added have none
+		"dias": top.get("dias", []),
 	}
 
 
