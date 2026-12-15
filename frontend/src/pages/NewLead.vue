@@ -1,6 +1,12 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody title="New lead" subtitle="Someone you will follow up" width="sm">
+		<PageBody
+			title="New lead"
+			subtitle="Someone you will follow up"
+			back="Leads"
+			:back-to="{ name: 'Leads' }"
+			width="sm"
+		>
 			<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
 			<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
 				<PhotoUpload
@@ -402,29 +408,6 @@ function pickState(state) {
 	form.state = state;
 }
 
-// a lead saved for someone else: the form starts over for the next one
-function clearForm() {
-	reset();
-	Object.assign(form, {
-		mobile_no: "",
-		first_name: "",
-		job_title: "",
-		lead_temperature: "",
-		organization: "",
-		gstin: "",
-		city: "",
-		email: "",
-		source: "",
-	});
-	items.value = [];
-	cardPhoto.value = "";
-	cardBack.value = "";
-	cardStatus.value = "";
-	cardRead.value = null;
-	cardKey.value++;
-	companyFromGst.value = false;
-}
-
 function reset() {
 	clearFilled();
 	found.value = null;
@@ -455,7 +438,7 @@ async function save() {
 		// not a Sales Person: the territory gave the lead to its Territory Manager, whom it now belongs to
 		if (!result.can_open) {
 			toast.success(`Lead saved and given to ${result.owner_name}`);
-			clearForm();
+			router.replace({ name: "Leads" });
 			return;
 		}
 		router.replace({ name: "Lead", params: { name: result.name } });

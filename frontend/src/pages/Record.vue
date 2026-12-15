@@ -1,13 +1,13 @@
 <template>
 	<!-- a lead, to read: the first release saves leads but doesn't change them here -->
 	<PageBody>
-		<!-- no tab bar in the first release: the way back to the form is here -->
+		<!-- no tab bar in the first release: the way back to the list is here -->
 		<button
 			type="button"
 			class="tap -mb-2 -ml-1 flex items-center gap-1 self-start rounded-control px-1 py-0.5 text-sm text-ink-gray-6 hover:text-ink-gray-9"
-			@click="goBack(router, { name: 'NewLead' })"
+			@click="goBack(router, { name: 'Leads' })"
 		>
-			<LucideChevronLeft class="size-4" /> New lead
+			<LucideChevronLeft class="size-4" /> Leads
 		</button>
 		<div v-if="loading && !record" class="flex flex-col gap-3" aria-busy="true">
 			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />

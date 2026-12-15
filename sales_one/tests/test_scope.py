@@ -291,7 +291,7 @@ def _other_rows(doctype: str) -> list[tuple]:
 
 
 class TestScopedScreens(FrappeTestCase):
-	"""The scope through Sales One's own lead page."""
+	"""The scope through Sales One's own Leads page and lead page."""
 
 	def setUp(self):
 		frappe.db.savepoint("scoped_screens_test")
@@ -316,3 +316,21 @@ class TestScopedScreens(FrappeTestCase):
 		# the first release opens leads only
 		with self.assertRaises(frappe.ValidationError):
 			pipeline_api.get_record(DEAL, self.north)
+
+	def test_the_leads_list_follows_the_scope(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		def names(**kwargs) -> list[str]:
+			return [row.name for row in pipeline_api.get_leads(**kwargs)["rows"]]
+
+		frappe.set_user(NORTH_ONE)
+		self.assertIn(self.north, names())
+		frappe.set_user(NORTH_TWO)
+		self.assertNotIn(self.north, names())
+		# the region's leads, never another region's
+		self.assertIn(self.north, names(view="all"))
+		self.assertNotIn(self.south, names(view="all"))
+		self.assertEqual(names(view="all", text="North One Lead"), [self.north])
+		self.assertEqual(names(view="all", text="nothing like this"), [])
+		with self.assertRaises(frappe.ValidationError):
+			pipeline_api.get_leads(view="everyone")

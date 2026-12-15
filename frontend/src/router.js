@@ -10,12 +10,13 @@ const page = (name, path, file, meta = {}) => ({
 	props: true,
 });
 
-// The first release has the lead form only: it is the app's first page.
-const FIRST_PAGE = "NewLead";
+// The first release has leads only: their list is the app's first page.
+const FIRST_PAGE = "Leads";
 
 const routes = [
 	{ path: "/login", name: "Login", component: () => import("@/pages/Login.vue") },
 	{ path: "/", redirect: { name: FIRST_PAGE } },
+	page("Leads", "/leads", "Leads"),
 	page("NewLead", "/new/lead", "NewLead", { form: true }),
 	page("Lead", "/lead/:name", "Record", { doctype: "CRM Lead" }),
 	page("Profile", "/profile", "Profile"),
@@ -25,7 +26,7 @@ const routes = [
 ];
 
 export const NEXT_KEY = "sales_one_next";
-export const HOME = "/sales/new/lead";
+export const HOME = "/sales/leads";
 
 // Where the login goes on to: the page a signed-out user tried to open, when it is one of the app's.
 export function takeNext() {

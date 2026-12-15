@@ -2,9 +2,9 @@
 
 Everything a sales person needs, without Desk.
 
-The `version-15` branch is the released app. Its first release, v15.0.0, has the lead form only:
-sign in (password or passkey), add a lead (visiting card scan, mobile number look-up, GSTIN, products
-they're interested in) and open the saved lead. The rest of Sales One is on `develop` and comes in
+The `version-15` branch is the released app. Its first release, v15.0.0, has leads only: sign in
+(password or passkey), see your leads, add a lead (visiting card scan, mobile number look-up, GSTIN,
+products they're interested in) and open a lead. The rest of Sales One is on `develop` and comes in
 later releases.
 
 ### Installation

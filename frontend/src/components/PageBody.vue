@@ -110,6 +110,6 @@ onMounted(() => inBar.value && ui.barTitles++);
 onBeforeUnmount(() => inBar.value && ui.barTitles--);
 
 function goBack() {
-	goBackTo(router, props.backTo || { name: "NewLead" });
+	goBackTo(router, props.backTo || { name: "Leads" });
 }
 </script>
