@@ -7,7 +7,7 @@ the app starts with; every API call checks access again.
 import frappe
 from frappe import _
 
-from sales_one import access, ai, chat, create, customer_setup, mail, me, scope, team
+from sales_one import access, ai, chat, create, customer_setup, mail, me, scope, stock_jarvis, team
 
 no_cache = 1
 
@@ -44,6 +44,8 @@ def get_boot() -> dict:
 		boot["has_mail"] = mail.has_mail(user)
 		# AI reply suggestions and the Fix button in Chat: Sales One's own AI key (sales_one/ai.py)
 		boot["has_ai"] = ai.is_set_up()
+		# Ask AI on Stock is answered by Jarvis
+		boot["has_jarvis"] = stock_jarvis.is_ready(user)
 		# the Chat screen's live updates come through Frappe's socket server
 		boot["socketio_port"] = frappe.conf.socketio_port
 		boot["has_hrms"] = "hrms" in frappe.get_installed_apps()
