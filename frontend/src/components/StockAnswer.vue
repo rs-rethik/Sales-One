@@ -62,27 +62,33 @@
 
 		<p class="text-xs text-ink-gray-5">Live from ERPNext · updated {{ answer.at }}</p>
 
-		<div v-if="actions" class="flex flex-col gap-2">
-			<div class="grid grid-cols-2 gap-2">
-				<Button v-if="boot.has_inbox" size="lg" class="btn-round" @click="emit('reply')">
-					WhatsApp reply
-				</Button>
-				<Button
-					v-if="boot.can_create?.Quotation"
-					variant="solid"
-					size="lg"
-					class="btn-round"
-					@click="emit('quote', picked)"
-				>
-					Add to quotation
-				</Button>
-			</div>
+		<!-- one row of three: an icon over a short name, so every name shows on a narrow phone -->
+		<div v-if="actions" class="flex gap-2">
+			<button
+				v-if="boot.can_create?.Quotation"
+				type="button"
+				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium bg-brand text-white hover:opacity-90"
+				aria-label="Add to quotation"
+				@click="emit('quote', picked)"
+			>
+				<LucideFilePlus class="size-5" aria-hidden="true" /> Quotation
+			</button>
+			<button
+				v-if="boot.has_inbox"
+				type="button"
+				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3"
+				aria-label="Draft a WhatsApp reply"
+				@click="emit('reply')"
+			>
+				<LucideMessageCircle class="size-5" aria-hidden="true" /> WhatsApp
+			</button>
 			<button
 				type="button"
-				class="tap self-start rounded-full bg-surface-gray-2 px-3.5 py-2 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3"
+				aria-label="Show alternatives"
 				@click="emit('alternatives')"
 			>
-				Show alternatives
+				<LucidePalette class="size-5" aria-hidden="true" /> Alternatives
 			</button>
 		</div>
 	</section>
@@ -90,8 +96,7 @@
 
 <script setup>
 // One answer of Ask AI: a fabric and colour, what is available against what was asked, its dias, and
-// what to do next. The numbers are ERPNext's; the AI only read the question.
-import { Button } from "frappe-ui";
+// what to do next. The numbers are ERPNext's; Jarvis only named the fabric and colour.
 import { computed, ref } from "vue";
 import { boot } from "@/boot";
 import ColourDot from "@/components/ColourDot.vue";
