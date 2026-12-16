@@ -25,9 +25,10 @@ export function showPhoto(src, alt = "") {
 	if (src) ui.photo = { src, alt };
 }
 
-// Start a new chat or email, filled in for the lead or deal it is about, if any.
-export function openCompose(kind, { phone = "", email = "", record = null } = {}) {
-	ui.compose = { kind, phone, email, record };
+// Start a new chat or email, filled in for the lead or deal it is about, if any; a WhatsApp chat can
+// start with a drafted message.
+export function openCompose(kind, { phone = "", email = "", record = null, text = "" } = {}) {
+	ui.compose = { kind, phone, email, record, text };
 }
 
 export function openNew(context = null) {

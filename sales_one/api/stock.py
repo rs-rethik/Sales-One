@@ -1,8 +1,9 @@
 """Stock API for the Sales One app. The work is in sales_one/stock.py."""
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
-from sales_one import access, stock, stock_board
+from sales_one import access, stock, stock_ask, stock_board
 
 
 @frappe.whitelist(methods=["GET"])
@@ -37,6 +38,23 @@ def get_colour_stock(fabric: str, colour: str, uom: str) -> dict:
 	"""One colour row's items: each dia with its own stock."""
 	_require_stock_access()
 	return stock_board.colour_stock(fabric, colour, uom)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_ask.PER_MINUTE, seconds=60)
+def ask_stock(question: str, previous: str | None = None) -> dict:
+	"""Ask AI on the Stock page: the stock of the fabric and colour the question is about. `previous`
+	is the request of the question before, as JSON, so "what about rama blue?" keeps the fabric.
+	Nothing is saved."""
+	_require_stock_access()
+	return stock_ask.ask(question, stock_ask.parse_previous(previous))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_alternatives(fabric: str, colour: str, uom: str) -> dict:
+	"""Other colours of the fabric that have stock to sell."""
+	_require_stock_access()
+	return stock_ask.alternatives(fabric, colour, uom)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -473,8 +473,20 @@ async function prefillFromQuotation() {
 	}
 }
 
+// From Ask AI on Stock: the item asked about starts the list, with the asked quantity.
+async function prefillItem(code, qty) {
+	try {
+		const found = await get("sales_one.api.stock.search_items", { text: code });
+		const item = found.rows.find((row) => row.name === code);
+		if (item) add(item, Number(qty) || 0);
+	} catch {
+		/* the rep adds the item by hand */
+	}
+}
+
 // From a deal or lead: its products start the list, with their quantities.
 async function prefill() {
+	if (route.query.item) return prefillItem(String(route.query.item), route.query.qty);
 	if (!party.value || !["CRM Deal", "CRM Lead"].includes(party.value.doctype)) return;
 	try {
 		const rows = await get("sales_one.api.create.get_record_lines", {
