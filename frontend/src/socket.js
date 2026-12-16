@@ -2,13 +2,15 @@ import { io } from "socket.io-client";
 import { boot } from "@/boot";
 
 // Frappe's socket.io. Pranera Connect sends "periskope_inbox" with a chat's name when the chat
-// changes (a message in or out, read, assigned). Listeners reload what they show.
+// changes (a message in or out, read, assigned). Listeners reload what they show. Jarvis sends
+// "jarvis:event" for each step of a reply it writes; Ask AI on Stock shows the reply as it grows.
 const listeners = new Set();
 const mailListeners = new Set();
+const jarvisListeners = new Set();
 let socket = null;
 
 export function startSocket() {
-	if (socket || !(boot.has_inbox || boot.has_mail)) return;
+	if (socket || !(boot.has_inbox || boot.has_mail || boot.has_jarvis)) return;
 	// On a port (bench start) the socket server has its own port; behind nginx it is on the site's address.
 	const { protocol, hostname, port } = window.location;
 	const socketPort = port ? `:${boot.socketio_port || 9000}` : "";
@@ -29,6 +31,7 @@ export function startSocket() {
 	socket.on("periskope_inbox", (data) => listeners.forEach((fn) => fn(data || {})));
 	// Sales One's own event for email: a thread of one of the user's mailboxes changed
 	socket.on("sales_one_mail", (data) => mailListeners.forEach((fn) => fn(data || {})));
+	socket.on("jarvis:event", (data) => jarvisListeners.forEach((fn) => fn(data || {})));
 }
 
 export function onChatUpdate(fn) {
@@ -39,4 +42,9 @@ export function onChatUpdate(fn) {
 export function onMailUpdate(fn) {
 	mailListeners.add(fn);
 	return () => mailListeners.delete(fn);
+}
+
+export function onJarvisEvent(fn) {
+	jarvisListeners.add(fn);
+	return () => jarvisListeners.delete(fn);
 }

@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, stock, stock_ask, stock_board
+from sales_one import access, stock, stock_ask, stock_board, stock_jarvis
 
 
 @frappe.whitelist(methods=["GET"])
@@ -41,13 +41,19 @@ def get_colour_stock(fabric: str, colour: str, uom: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=stock_ask.PER_MINUTE, seconds=60)
-def ask_stock(question: str, previous: str | None = None) -> dict:
-	"""Ask AI on the Stock page: the stock of the fabric and colour the question is about. `previous`
-	is the request of the question before, as JSON, so "what about rama blue?" keeps the fabric.
-	Nothing is saved."""
+@rate_limit(limit=stock_jarvis.PER_MINUTE, seconds=60)
+def ask_stock(question: str, conversation: str | None = None) -> dict:
+	"""Ask AI on the Stock page: send the question to Jarvis, in the Jarvis chat of the question
+	before if there was one. Jarvis saves the question in the user's own chat."""
 	_require_stock_access()
-	return stock_ask.ask(question, stock_ask.parse_previous(previous))
+	return stock_jarvis.ask(question, conversation)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_answer(conversation: str, message: str) -> dict:
+	"""Jarvis's reply to a question of Ask AI, and the stock card for the fabric it names."""
+	_require_stock_access()
+	return stock_jarvis.answer(conversation, message)
 
 
 @frappe.whitelist(methods=["GET"])

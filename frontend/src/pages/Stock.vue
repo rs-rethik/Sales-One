@@ -12,7 +12,7 @@
 					<template #icon><LucideRefreshCw class="size-4" /></template>
 				</Button>
 				<router-link
-					v-if="boot.has_ai"
+					v-if="boot.has_jarvis"
 					:to="{ name: 'StockAsk' }"
 					class="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
 				>
