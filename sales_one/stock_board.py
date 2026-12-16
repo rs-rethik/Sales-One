@@ -45,7 +45,7 @@ def board(text: str | None, start: int = 0) -> dict:
 		return {"fabrics": [], "more": False}
 	batches = stock.batches_matching(text)
 	names = list({*stock.items_matching(words), *batches})
-	cards = _cards(_items({"name": ["in", names]}), batches)
+	cards = fabric_cards(read_items({"name": ["in", names]}), batches)
 	return {"fabrics": cards[start : start + FABRICS_A_PAGE], "more": len(cards) > start + FABRICS_A_PAGE}
 
 
@@ -53,11 +53,11 @@ def recent(pairs: list) -> list[dict]:
 	"""The colour rows for the (fabric, colour) pairs the user opened last, with today's numbers, in
 	the given order."""
 	wanted = [(str(fabric), str(colour)) for fabric, colour in pairs[:MAX_RECENT]]
-	if not wanted or not _has_fabrics():
+	if not wanted or not has_fabrics():
 		return []
-	items = _items({"commercial_name": ["in", list({fabric for fabric, _colour in wanted})]})
+	items = read_items({"commercial_name": ["in", list({fabric for fabric, _colour in wanted})]})
 	rows = {}
-	for card in _cards(items, {}, every_row=True):
+	for card in fabric_cards(items, {}, every_row=True):
 		for row in card["rows"]:
 			rows[(card["fabric"], row["colour"])] = {**row, "fabric": card["fabric"], "uom": card["uom"]}
 	return [rows[pair] for pair in wanted if pair in rows]
@@ -67,7 +67,7 @@ def colour_stock(fabric: str, colour: str, uom: str) -> dict:
 	"""The items behind one colour row: each dia (and finish) with its own numbers, most available
 	first."""
 	filters = {"commercial_name": fabric, "stock_uom": uom, "color": colour or ["is", "not set"]}
-	items = _items(filters, MAX_DIAS) if _has_fabrics() else []
+	items = read_items(filters, MAX_DIAS) if has_fabrics() else []
 	totals = stock.totals([item.name for item in items])
 	limits = _low_limits()
 	dias = []
@@ -98,13 +98,13 @@ def chips() -> dict:
 	}
 
 
-def _has_fabrics() -> bool:
+def has_fabrics() -> bool:
 	"""Commercial name and colour are Pranera's own Item fields; a site without them has no fabrics."""
 	meta = frappe.get_meta("Item")
 	return meta.has_field("commercial_name") and meta.has_field("color")
 
 
-def _items(filters: dict, limit: int = MAX_MATCHES) -> list[frappe._dict]:
+def read_items(filters: dict, limit: int = MAX_MATCHES) -> list[frappe._dict]:
 	"""Stock items the user may read (get_list keeps their Item permissions)."""
 	meta = frappe.get_meta("Item")
 	return frappe.get_list(
@@ -115,7 +115,7 @@ def _items(filters: dict, limit: int = MAX_MATCHES) -> list[frappe._dict]:
 	)
 
 
-def _cards(items: list[frappe._dict], batches: dict, every_row: bool = False) -> list[dict]:
+def fabric_cards(items: list[frappe._dict], batches: dict, every_row: bool = False) -> list[dict]:
 	names = [item.name for item in items]
 	totals = stock.totals(names)
 	orders = _order_counts(names)

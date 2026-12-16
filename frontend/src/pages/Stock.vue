@@ -11,6 +11,13 @@
 				>
 					<template #icon><LucideRefreshCw class="size-4" /></template>
 				</Button>
+				<router-link
+					v-if="boot.has_ai"
+					:to="{ name: 'StockAsk' }"
+					class="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+				>
+					<LucideSparkles class="size-4" aria-hidden="true" /> Ask AI
+				</router-link>
 				<!-- on a phone the ＋ sits here, not floating over the rows (BottomBar) -->
 				<button
 					type="button"
@@ -205,6 +212,7 @@ import PageBody from "@/components/PageBody.vue";
 import StockChips from "@/components/StockChips.vue";
 import StockRow from "@/components/StockRow.vue";
 import StockSheet from "@/components/StockSheet.vue";
+import { boot } from "@/boot";
 import { openNew } from "@/ui";
 import { errorText, get } from "@/utils/api";
 import { recentStock, rememberStock } from "@/utils/recentStock";

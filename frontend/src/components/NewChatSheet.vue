@@ -145,11 +145,11 @@ const ready = computed(() => {
 	);
 });
 
-// each time it opens: the record's number, an empty message
+// each time it opens: the record's number, and the drafted message if it came with one
 watch(open, async (isOpen) => {
 	if (!isOpen) return;
 	phone.value = ui.compose.phone || "";
-	text.value = "";
+	text.value = ui.compose.text || "";
 	picked.value = "";
 	error.value = "";
 	if (!numbers.value.length) chats.inboxes = await get("sales_one.api.chat.get_inboxes");

@@ -70,6 +70,7 @@ const routes = [
 	page("Notifications", "/notifications", "Notifications"),
 	page("NotificationSettings", "/notifications/settings", "NotificationSettings"),
 	page("Stock", "/stock", "Stock"),
+	page("StockAsk", "/stock/ask", "StockAsk", { form: true }),
 	page("Team", "/team", "Team"),
 	{ path: "/:pathMatch(.*)*", redirect: () => ({ name: firstPage() }) },
 ];
