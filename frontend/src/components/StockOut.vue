@@ -25,6 +25,24 @@
 		>
 			Log enquiry
 		</Button>
+		<!-- told once in the bell when Available goes above 0; a second tap stops it -->
+		<Button
+			size="lg"
+			class="btn-round"
+			:loading="saving"
+			:aria-pressed="watching"
+			@click="toggleAlert"
+		>
+			<template #prefix>
+				<LucideBellRing
+					v-if="watching"
+					class="size-4 text-ink-green-7"
+					aria-hidden="true"
+				/>
+				<LucideBell v-else class="size-4" aria-hidden="true" />
+			</template>
+			{{ watching ? "Notifying you ✓" : "Notify me when back in stock" }}
+		</Button>
 		<Button size="lg" class="btn-round" @click="emit('open')">
 			See its dias and batches
 		</Button>
@@ -64,10 +82,11 @@ import { computed, ref, watch } from "vue";
 import ColourDot from "@/components/ColourDot.vue";
 import StockRow from "@/components/StockRow.vue";
 import StockStatus from "@/components/StockStatus.vue";
-import { get } from "@/utils/api";
+import { errorText, get, post } from "@/utils/api";
 import { quantity } from "@/utils/format";
 import { inStockList, stockList } from "@/utils/stockList";
 import { isStarred } from "@/utils/stockStars";
+import { toast } from "@/utils/toast";
 
 const props = defineProps({ card: { type: Object, required: true } });
 const emit = defineEmits(["open", "action", "tick"]);
@@ -75,12 +94,18 @@ const row = computed(() => props.card.rows[0]);
 const colour = computed(() => row.value.colour || "No colour");
 const rows = ref([]);
 const loaded = ref(false);
+const watching = ref(false);
+const saving = ref(false);
 
 watch(
 	() => [props.card.fabric, row.value.colour, props.card.uom],
 	async ([fabric, name, uom]) => {
 		rows.value = [];
 		loaded.value = false;
+		watching.value = false;
+		get("sales_one.api.stock.get_stock_alert", { fabric, colour: name })
+			.then((on) => (watching.value = Boolean(on)))
+			.catch(() => {});
 		try {
 			const result = await get("sales_one.api.stock.get_stock_alternatives", {
 				fabric,
@@ -95,4 +120,24 @@ watch(
 	},
 	{ immediate: true }
 );
+
+async function toggleAlert() {
+	saving.value = true;
+	try {
+		watching.value = Boolean(
+			await post("sales_one.api.stock.set_stock_alert", {
+				fabric: props.card.fabric,
+				colour: row.value.colour,
+				on: !watching.value,
+			})
+		);
+		toast.success(
+			watching.value ? "We'll tell you when it's back" : "Stopped. You won't be told"
+		);
+	} catch (e) {
+		toast.error(errorText(e, "That didn't save. Try again."));
+	} finally {
+		saving.value = false;
+	}
+}
 </script>

@@ -24,7 +24,8 @@
 			<LucideBell class="size-8 text-ink-gray-4" />
 			<p class="text-lg font-semibold text-ink-gray-9">Nothing new</p>
 			<p class="max-w-xs text-base text-ink-gray-6">
-				A lead or deal given to you, and new messages from your customers, show here.
+				A lead or deal given to you, new messages from your customers and stock you waited
+				on show here.
 			</p>
 			<p v-if="notes.device !== 'on'" class="pt-2">
 				<router-link

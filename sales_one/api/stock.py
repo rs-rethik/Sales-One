@@ -6,6 +6,7 @@ from frappe.rate_limiter import rate_limit
 from sales_one import (
 	access,
 	stock,
+	stock_alerts,
 	stock_ask,
 	stock_board,
 	stock_jarvis,
@@ -126,6 +127,21 @@ def close_stock_enquiry(name: str, status: str, lost_reason: str | None = None) 
 	"""Close the user's own enquiry as Supplied, or as Lost with the reason."""
 	_require_stock_access()
 	stock_requests.close_enquiry(frappe.session.user, name, status, lost_reason)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_alert(fabric: str, colour: str | None = None) -> bool:
+	"""Whether the user waits to be told when this out-of-stock colour is back."""
+	_require_stock_access()
+	return stock_alerts.is_watching(frappe.session.user, fabric, colour)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_alerts.ALERTS_A_MINUTE, seconds=60)
+def set_stock_alert(fabric: str, on: bool, colour: str | None = None) -> bool:
+	"""Notify me when back in stock: start (on) or stop waiting on an out-of-stock colour."""
+	_require_stock_access()
+	return stock_alerts.set_alert(frappe.session.user, fabric, colour, bool(on))
 
 
 @frappe.whitelist(methods=["GET"])

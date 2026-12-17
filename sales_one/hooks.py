@@ -71,7 +71,11 @@ doc_events = {
 default_log_clearing_doctypes = {"Sales One Stock Search": 180}
 
 scheduler_events = {
-	"daily": ["sales_one.notify.delete_old"],
+	"daily": ["sales_one.notify.delete_old", "sales_one.stock_alerts.delete_old"],
 	# keeps the Stock page's in-stock order ready (stock.STOCK_ORDER_TTL)
-	"cron": {"*/5 * * * *": ["sales_one.stock.refresh_stock_order"]},
+	"cron": {
+		"*/5 * * * *": ["sales_one.stock.refresh_stock_order"],
+		# Notify me when back in stock (sales_one/stock_alerts.py)
+		"*/15 * * * *": ["sales_one.stock_alerts.check"],
+	},
 }
