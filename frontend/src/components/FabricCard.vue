@@ -14,6 +14,8 @@
 				:key="row.colour"
 				:row="row"
 				:starred="isStarred(card.fabric, row.colour)"
+				:ticked="stockList.ticking ? inStockList(card.fabric, row.colour) : null"
+				@tick="emit('tick', row)"
 				@open="emit('open', row)"
 				@action="(kind) => emit('action', kind, row)"
 			/>
@@ -40,10 +42,11 @@
 // One fabric with its colours, the most ordered first: eight rows, then the rest on request.
 import { computed, ref } from "vue";
 import StockRow from "@/components/StockRow.vue";
+import { inStockList, stockList } from "@/utils/stockList";
 import { isStarred } from "@/utils/stockStars";
 
 const props = defineProps({ card: { type: Object, required: true } });
-const emit = defineEmits(["open", "action"]);
+const emit = defineEmits(["open", "action", "tick"]);
 const FIRST = 8;
 const all = ref(false);
 const shown = computed(() => (all.value ? props.card.rows : props.card.rows.slice(0, FIRST)));

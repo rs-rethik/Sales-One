@@ -11,12 +11,21 @@ export function customerQuantity(available) {
 	return `${quantity(amount)} available`;
 }
 
-// The message for one fabric and its colour rows, ready to send.
-export function shareText(fabric, uom, rows, now = dayjs()) {
+export function shareTitle(now = dayjs()) {
+	return `Pranera stock, ${now.format("D MMM h:mm a")}`;
+}
+
+// The message for the fabrics and their colour rows, ready to send.
+// groups: [{ fabric, uom, rows }]
+export function shareText(groups, now = dayjs()) {
 	return [
-		`Pranera stock, ${now.format("D MMM h:mm a")}`,
-		`${fabric} (${uom})`,
-		...rows.map((row) => `${row.colour || "No colour"}: ${customerQuantity(row.available)}`),
+		shareTitle(now),
+		...groups.flatMap((group) => [
+			`${group.fabric} (${group.uom})`,
+			...group.rows.map(
+				(row) => `${row.colour || "No colour"}: ${customerQuantity(row.available)}`
+			),
+		]),
 		"Stock changes daily. Please confirm before ordering.",
 	].join("\n");
 }

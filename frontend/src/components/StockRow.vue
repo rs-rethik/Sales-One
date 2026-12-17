@@ -2,7 +2,7 @@
 	<div class="relative overflow-hidden border-t border-outline-gray-1 first:border-t-0">
 		<!-- the actions under the row: a swipe to the left (or a long press) shows them -->
 		<div
-			v-if="actions"
+			v-if="swipes"
 			class="absolute inset-y-0 right-0 flex"
 			:style="{ width: `${TRAY}px` }"
 			:inert="!isOpen"
@@ -33,14 +33,29 @@
 			class="row relative flex min-h-14 w-full items-center gap-3 bg-surface-base px-4 py-2 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
 			:class="!dragging && 'transition-transform duration-200'"
 			:style="{ transform: `translateX(${offset}px)` }"
-			:aria-expanded="actions ? isOpen : undefined"
+			:aria-expanded="swipes ? isOpen : undefined"
+			:role="ticking ? 'checkbox' : undefined"
+			:aria-checked="ticking ? ticked : undefined"
 			@pointerdown="start"
 			@pointermove="move"
 			@pointerup="end"
 			@pointercancel="end"
-			@contextmenu.prevent="actions && show()"
+			@contextmenu.prevent="swipes && show()"
 			@click="tap"
 		>
+			<!-- ticking lines for the stock list: the box says whether this one is on it -->
+			<span
+				v-if="ticking"
+				class="grid size-6 shrink-0 place-items-center rounded-md border-2"
+				:class="
+					ticked
+						? 'border-transparent bg-brand text-white'
+						: 'border-outline-gray-4 bg-surface-base'
+				"
+				aria-hidden="true"
+			>
+				<LucideCheck v-if="ticked" class="size-4" />
+			</span>
 			<ColourDot :hex="row.hex" />
 			<!-- the name has the row's width: the status sits under it, not beside it -->
 			<span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -112,8 +127,10 @@ const props = defineProps({
 	// off where a row is only a way in (a pick list)
 	actions: { type: Boolean, default: true },
 	starred: { type: Boolean, default: false },
+	// while lines are ticked for the stock list: whether this row is on it; null otherwise
+	ticked: { type: Boolean, default: null },
 });
-const emit = defineEmits(["open", "action"]);
+const emit = defineEmits(["open", "action", "tick"]);
 
 const TRAY = 252;
 // a finger that moved this far sideways is swiping, not tapping
@@ -134,6 +151,9 @@ const ACTIONS = [
 	{ kind: "order", label: "Order", icon: LucideShoppingCart, tone: "bg-brand text-white" },
 ];
 
+const ticking = computed(() => props.ticked !== null);
+// a row being ticked is not swiped
+const swipes = computed(() => props.actions && !ticking.value);
 const id = ++rows;
 const isOpen = computed(() => openRow.value === id);
 const dragging = ref(false);
@@ -158,7 +178,7 @@ function show() {
 }
 
 function start(event) {
-	if (!props.actions || (event.pointerType === "mouse" && event.button !== 0)) return;
+	if (!swipes.value || (event.pointerType === "mouse" && event.button !== 0)) return;
 	from = { x: event.clientX, y: event.clientY };
 	swiped = false;
 }
@@ -190,7 +210,7 @@ function tap() {
 	// the click that ends a swipe is not a tap
 	if (swiped) return (swiped = false);
 	if (isOpen.value) return closeStockRows();
-	emit("open");
+	emit(ticking.value ? "tick" : "open");
 }
 
 function act(kind) {

@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, stock, stock_ask, stock_board, stock_jarvis, stock_saved
+from sales_one import access, stock, stock_ask, stock_board, stock_jarvis, stock_saved, stock_share
 
 
 @frappe.whitelist(methods=["GET"])
@@ -55,6 +55,22 @@ def log_stock_search(
 	"""Note a search of the Stock page, or the colour row opened from it, in the search log."""
 	_require_stock_access()
 	stock_saved.log_search(frappe.session.user, text, fabric, colour, found)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_list(pairs: str) -> list[dict]:
+	"""Today's numbers for the lines ticked to share (a JSON list of [fabric, colour])."""
+	_require_stock_access()
+	return stock_share.rows(stock_board.parse_pairs(pairs, stock_share.MAX_LINES))
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_share.SHARES_A_MINUTE, seconds=60)
+def log_stock_share(pairs: str, channel: str, share_format: str, customer: str | None = None) -> str:
+	"""Note a stock list the user sent to a customer: the lines, the channel and the format."""
+	_require_stock_access()
+	lines = stock_board.parse_pairs(pairs, stock_share.MAX_LINES)
+	return stock_share.log(frappe.session.user, lines, channel, share_format, customer)
 
 
 @frappe.whitelist(methods=["GET"])

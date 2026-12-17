@@ -279,9 +279,9 @@ def _swatches() -> _Swatches:
 	return _Swatches({row.colour.strip().upper(): row.colour_code for row in rows if row.colour_code})
 
 
-def parse_pairs(pairs: str) -> list:
-	"""The recent list as the page sends it: a JSON list of [fabric, colour] pairs."""
+def parse_pairs(pairs: str, limit: int = MAX_RECENT) -> list:
+	"""A list of rows as the page sends it: a JSON list of [fabric, colour] pairs."""
 	parsed = frappe.parse_json(pairs)
 	if not isinstance(parsed, list) or not all(isinstance(p, list) and len(p) == 2 for p in parsed):
-		frappe.throw(_("The recent list must be pairs of fabric and colour."))
-	return parsed[:MAX_RECENT]
+		frappe.throw(_("The list must be pairs of fabric and colour."))
+	return parsed[:limit]

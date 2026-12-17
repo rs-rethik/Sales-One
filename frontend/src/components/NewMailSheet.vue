@@ -154,14 +154,14 @@ const ready = computed(
 		(text.value.trim() || files.value.length)
 );
 
-// each time it opens: the record's address, the rest empty
+// each time it opens: the record's address and a drafted message, if any; the rest empty
 watch(open, async (isOpen) => {
 	if (!isOpen) return;
 	to.value = ui.compose.email || "";
 	cc.value = "";
 	showCc.value = false;
-	subject.value = "";
-	text.value = "";
+	subject.value = ui.compose.subject || "";
+	text.value = ui.compose.text || "";
 	files.value = [];
 	error.value = "";
 	if (!mail.mailboxes.length) mail.mailboxes = await get("sales_one.api.mail.get_mailboxes");
