@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, stock, stock_ask, stock_board, stock_jarvis
+from sales_one import access, stock, stock_ask, stock_board, stock_jarvis, stock_saved
 
 
 @frappe.whitelist(methods=["GET"])
@@ -31,6 +31,30 @@ def get_recent_stock(pairs: str) -> list[dict]:
 	"""Today's numbers for the colour rows the user opened last (a JSON list of [fabric, colour])."""
 	_require_stock_access()
 	return stock_board.recent(stock_board.parse_pairs(pairs))
+
+
+@frappe.whitelist(methods=["GET"])
+def get_saved_stock() -> dict:
+	"""The Stock page's lists under the chips: the user's favourites and the rows opened most."""
+	_require_stock_access()
+	return stock_saved.lists(frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_stock_favourite(fabric: str, colour: str, starred: bool) -> list[list[str]]:
+	"""Star a fabric and colour for the user (or take the star off). Returns their starred pairs."""
+	_require_stock_access()
+	return stock_saved.set_favourite(frappe.session.user, fabric, colour, bool(starred))
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_saved.LOGS_A_MINUTE, seconds=60)
+def log_stock_search(
+	text: str | None = None, fabric: str | None = None, colour: str | None = None, found: int = 0
+) -> None:
+	"""Note a search of the Stock page, or the colour row opened from it, in the search log."""
+	_require_stock_access()
+	stock_saved.log_search(frappe.session.user, text, fabric, colour, found)
 
 
 @frappe.whitelist(methods=["GET"])

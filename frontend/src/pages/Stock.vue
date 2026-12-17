@@ -1,23 +1,7 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody title="Stock" :overline="updatedText" plain-overline width="md" hero>
+		<PageBody title="Stock" width="md" hero>
 			<template #actions>
-				<Button
-					variant="ghost"
-					class="tap"
-					aria-label="Refresh stock"
-					:loading="loading && Boolean(state.fabrics.length)"
-					@click="load()"
-				>
-					<template #icon><LucideRefreshCw class="size-4" /></template>
-				</Button>
-				<router-link
-					v-if="boot.has_jarvis"
-					:to="{ name: 'StockAsk' }"
-					class="tap flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
-				>
-					<LucideSparkles class="size-4" aria-hidden="true" /> Ask AI
-				</router-link>
 				<!-- on a phone the ＋ sits here, not floating over the rows (BottomBar) -->
 				<button
 					type="button"
@@ -29,55 +13,67 @@
 				</button>
 			</template>
 
-			<label class="relative flex items-center">
-				<span class="sr-only">Search item</span>
-				<LucideSearch class="pointer-events-none absolute left-3 size-4 text-ink-gray-5" />
-				<input
-					ref="input"
-					v-model="state.text"
-					type="search"
-					inputmode="search"
-					enterkeyhint="search"
-					autocomplete="off"
-					:placeholder="
-						listening ? 'Listening… say a name, colour or dia' : 'Try “mars navy”'
-					"
-					class="search-input h-12 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
-					:class="canListen && state.text ? 'pr-[4.75rem]' : 'pr-10'"
-					@keydown.enter.prevent="load()"
-				/>
-				<button
-					v-if="state.text"
-					type="button"
-					class="absolute grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
-					:class="canListen ? 'right-10' : 'right-1'"
-					aria-label="Clear search"
-					@click="clear"
-				>
-					<LucideX class="size-4" />
-				</button>
-				<!-- search by voice: tap, speak, and the words fill the box -->
-				<button
-					v-if="canListen"
-					type="button"
-					class="absolute right-1 grid size-8 place-items-center rounded-full"
-					:class="
-						listening
-							? 'bg-surface-red-2 text-ink-red-6'
-							: 'text-ink-gray-6 hover:bg-surface-gray-3'
-					"
-					:aria-label="listening ? 'Stop listening' : 'Search by voice'"
-					:aria-pressed="listening"
-					@click="toggleVoice"
-				>
-					<span
-						v-if="listening"
-						class="voice-ring absolute inset-0 rounded-full"
-						aria-hidden="true"
+			<!-- the search box, with Ask AI beside it: the two ways to find stock -->
+			<div class="flex items-center gap-2">
+				<label class="relative flex min-w-0 flex-1 items-center">
+					<span class="sr-only">Search item</span>
+					<LucideSearch
+						class="pointer-events-none absolute left-3 size-4 text-ink-gray-5"
 					/>
-					<LucideMic class="relative size-4" />
-				</button>
-			</label>
+					<input
+						ref="input"
+						v-model="state.text"
+						type="search"
+						inputmode="search"
+						enterkeyhint="search"
+						autocomplete="off"
+						:placeholder="
+							listening ? 'Listening… say a name, colour or dia' : 'Try “mars navy”'
+						"
+						class="search-input h-12 w-full rounded-field border border-transparent bg-surface-gray-2 pl-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
+						:class="canListen && state.text ? 'pr-[4.75rem]' : 'pr-10'"
+						@keydown.enter.prevent="load()"
+					/>
+					<button
+						v-if="state.text"
+						type="button"
+						class="absolute grid size-8 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 active:bg-surface-gray-3"
+						:class="canListen ? 'right-10' : 'right-1'"
+						aria-label="Clear search"
+						@click="clear"
+					>
+						<LucideX class="size-4" />
+					</button>
+					<!-- search by voice: tap, speak, and the words fill the box -->
+					<button
+						v-if="canListen"
+						type="button"
+						class="absolute right-1 grid size-8 place-items-center rounded-full"
+						:class="
+							listening
+								? 'bg-surface-red-2 text-ink-red-6'
+								: 'text-ink-gray-6 hover:bg-surface-gray-3'
+						"
+						:aria-label="listening ? 'Stop listening' : 'Search by voice'"
+						:aria-pressed="listening"
+						@click="toggleVoice"
+					>
+						<span
+							v-if="listening"
+							class="voice-ring absolute inset-0 rounded-full"
+							aria-hidden="true"
+						/>
+						<LucideMic class="relative size-4" />
+					</button>
+				</label>
+				<router-link
+					v-if="boot.has_jarvis"
+					:to="{ name: 'StockAsk' }"
+					class="tap flex h-12 shrink-0 items-center gap-1.5 rounded-field bg-brand-soft px-3.5 text-sm font-semibold text-brand-ink"
+				>
+					<LucideSparkles class="size-4" aria-hidden="true" /> Ask AI
+				</router-link>
+			</div>
 			<p
 				v-if="voiceError"
 				role="alert"
@@ -87,11 +83,37 @@
 				{{ voiceError }}
 			</p>
 
+			<!-- a weak signal: the last figures this phone read, and when -->
+			<p
+				v-if="state.stale && !noAccess"
+				role="status"
+				class="flex items-center gap-2 rounded-field bg-surface-amber-2 px-3 py-2 text-sm text-ink-amber-8"
+			>
+				<LucideTriangleAlert class="size-4 shrink-0" aria-hidden="true" />
+				<span class="min-w-0 flex-1">No connection. Figures as of {{ asOf }}.</span>
+				<button type="button" class="tap shrink-0 font-semibold underline" @click="load()">
+					Retry
+				</button>
+			</p>
+			<!-- how fresh the numbers are, and a way to read them again -->
+			<button
+				v-else-if="updatedText && !noAccess"
+				type="button"
+				class="-my-1.5 flex min-h-8 items-center gap-1.5 self-end text-xs text-ink-gray-6 hover:text-ink-gray-8"
+				:disabled="loading"
+				@click="load()"
+			>
+				{{ updatedText }}
+				<LucideRefreshCw class="size-3.5" :class="loading && 'animate-spin'" />
+				<span class="font-medium text-ink-gray-8">Refresh</span>
+			</button>
+
 			<!-- the quick chips: before a search, and above a search they made, to add or change one -->
 			<StockChips
 				v-if="!noAccess && (chipSearch || !state.text.trim())"
 				:chips="state.chips"
 				:picked="picked"
+				:grid="!state.text.trim()"
 				@pick="pick"
 			/>
 
@@ -111,20 +133,26 @@
 
 			<!-- nothing searched: what this Sales Person looked at last -->
 			<template v-else-if="!state.text.trim()">
-				<section v-if="state.recent.length" class="panel flex flex-col overflow-hidden">
-					<h2 class="px-4 py-3 text-base font-semibold text-ink-gray-9">My recent</h2>
-					<div class="flex flex-col border-t border-outline-gray-1">
-						<StockRow
-							v-for="row in state.recent"
-							:key="`${row.fabric}/${row.colour}`"
-							:row="row"
-							with-fabric
-							@click="openRow(row, row)"
-						/>
-					</div>
-				</section>
+				<template v-for="list in homeLists" :key="list.title">
+					<section class="panel flex flex-col overflow-hidden">
+						<h2 class="px-4 py-3 text-base font-semibold text-ink-gray-9">
+							{{ list.title }}
+						</h2>
+						<div class="flex flex-col border-t border-outline-gray-1">
+							<StockRow
+								v-for="row in list.rows"
+								:key="`${row.fabric}/${row.colour}`"
+								:row="row"
+								:starred="isStarred(row.fabric, row.colour)"
+								with-fabric
+								@open="openRow(row, row)"
+								@action="(kind) => act(kind, row, row)"
+							/>
+						</div>
+					</section>
+				</template>
 				<p
-					v-else-if="!state.chips.fabrics.length"
+					v-if="!homeLists.length && !state.chips.fabrics.length"
 					class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 				>
 					Search a fabric, a colour, a dia or a batch number.
@@ -159,13 +187,25 @@
 				No stock item matches “{{ state.query }}”. Check the spelling, or try fewer words.
 			</p>
 
+			<!-- one colour found, and none of it to sell -->
+			<StockOut
+				v-else-if="outCard"
+				:card="outCard"
+				@open="(row) => openRow(outCard, row || outCard.rows[0])"
+				@action="(kind, row) => act(kind, outCard, row)"
+			/>
+
 			<template v-else>
 				<FabricCard
 					v-for="card in state.fabrics"
 					:key="`${card.fabric}/${card.uom}`"
 					:card="card"
 					@open="(row) => openRow(card, row)"
+					@action="(kind, row) => act(kind, card, row)"
 				/>
+				<p class="text-center text-xs text-ink-gray-6">
+					Swipe a row to the left for Favourites, WhatsApp, quote and order.
+				</p>
 				<Button
 					v-if="state.more"
 					variant="subtle"
@@ -178,7 +218,7 @@
 				</Button>
 			</template>
 		</PageBody>
-		<ColourSheet v-model="colour" @item="shown = $event" />
+		<ColourSheet v-model="colour" @item="pickDia" />
 		<StockSheet v-model="shown" :batch="shownBatch" />
 	</div>
 </template>
@@ -195,6 +235,10 @@ const state = reactive({
 	loadedAt: 0,
 	chips: { fabrics: [], colours: [], dias: [] },
 	recent: [],
+	favourites: [],
+	frequent: [],
+	// the figures are the last this phone read, not today's
+	stale: false,
 });
 </script>
 
@@ -205,23 +249,30 @@ const state = reactive({
 import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { computed, onBeforeUnmount, reactive as local, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import ColourSheet from "@/components/ColourSheet.vue";
 import FabricCard from "@/components/FabricCard.vue";
 import PageBody from "@/components/PageBody.vue";
 import StockChips from "@/components/StockChips.vue";
-import StockRow from "@/components/StockRow.vue";
+import StockOut from "@/components/StockOut.vue";
+import StockRow, { closeStockRows } from "@/components/StockRow.vue";
 import StockSheet from "@/components/StockSheet.vue";
 import { boot } from "@/boot";
-import { openNew } from "@/ui";
-import { errorText, get } from "@/utils/api";
+import { openCompose, openNew } from "@/ui";
+import { errorText, get, post } from "@/utils/api";
 import { recentStock, rememberStock } from "@/utils/recentStock";
+import { keepStock, keptStock } from "@/utils/stockCache";
+import { shareText } from "@/utils/stockShare";
+import { isStarred, setStars, toggleStar } from "@/utils/stockStars";
+import { toast } from "@/utils/toast";
 import { canListen, useVoice } from "@/utils/voice";
 
+const HOME = "home";
 const loading = ref(false);
 const error = ref("");
 const noAccess = ref(false);
 const route = useRoute();
+const router = useRouter();
 // opened from search with an item: show its stock straight away
 const shown = ref(route.query.item || null);
 // the batch a search found: the drawer opens on it
@@ -235,7 +286,28 @@ const chipSearch = computed(
 );
 const input = ref(null);
 let timer = null;
+let logTimer = null;
 let latest = 0;
+
+// the lists under the chips, the ones with rows
+const homeLists = computed(() =>
+	[
+		{ title: "My recent", rows: state.recent },
+		{ title: "Favourites", rows: state.favourites },
+		{ title: "Frequently searched", rows: state.frequent },
+	].filter((list) => list.rows.length)
+);
+// "mars wine" found one colour with nothing to sell: it gets the large card and the other colours
+const outCard = computed(() => {
+	const [card, more] = state.fabrics;
+	return card && !more && card.rows.length === 1 && card.rows[0].status === "Out" ? card : null;
+});
+const asOf = computed(() => {
+	const read = dayjs(state.loadedAt);
+	return read.isSame(dayjs(now.value), "day")
+		? read.format("h:mm A")
+		: read.format("D MMM, h:mm A");
+});
 
 // "Updated 2 min ago": how fresh the numbers are, ticking while the page is open
 const now = ref(Date.now());
@@ -248,8 +320,16 @@ const updatedText = computed(() => {
 	return `Updated ${dayjs(state.loadedAt).format("h:mm A")}`;
 });
 
-function failed(e) {
+// a read failed: the last figures this phone read for the same search show, marked with their time
+function failed(e, name, show) {
 	noAccess.value = e?.exc_type === "PermissionError";
+	const kept = noAccess.value ? null : keptStock(name);
+	if (kept) {
+		show(kept.data);
+		state.loadedAt = kept.at;
+		state.stale = true;
+		return;
+	}
 	error.value = errorText(
 		e,
 		"The stock couldn't be loaded. Check your connection and try again."
@@ -266,19 +346,38 @@ async function load(start = 0) {
 	try {
 		const result = await get("sales_one.api.stock.get_stock_board", { text, start });
 		if (ticket !== latest) return; // typed on: an older answer
-		state.query = text;
-		state.fabrics = start ? [...state.fabrics, ...result.fabrics] : result.fabrics;
-		state.more = result.more;
-		if (!start) state.loadedAt = Date.now();
+		showBoard(text, result, start);
+		state.stale = false;
+		if (!start) {
+			state.loadedAt = Date.now();
+			keepStock(text, result);
+			logSoon(text, result.fabrics.length);
+		}
 		now.value = Date.now();
 	} catch (e) {
-		if (ticket === latest) failed(e);
+		if (ticket === latest && !start) failed(e, text, (kept) => showBoard(text, kept, 0));
+		else if (ticket === latest) toast.error("More fabrics couldn't be loaded. Try again.");
 	} finally {
 		if (ticket === latest) loading.value = false;
 	}
 }
 
-// the page before a search: the chips, and today's numbers for the rows opened last
+function showBoard(text, result, start) {
+	state.query = text;
+	state.fabrics = start ? [...state.fabrics, ...result.fabrics] : result.fabrics;
+	state.more = result.more;
+}
+
+function showHome({ chips, recent, saved }) {
+	state.chips = chips;
+	state.recent = recent;
+	state.favourites = saved.favourites;
+	state.frequent = saved.frequent;
+	setStars(saved.starred);
+}
+
+// the page before a search: the chips, and today's numbers for the rows opened last, the starred
+// rows and the rows every Sales Person opens most
 async function loadHome() {
 	const ticket = ++latest;
 	loading.value = false;
@@ -286,20 +385,35 @@ async function loadHome() {
 	state.fabrics = [];
 	try {
 		const pairs = recentStock();
-		const [chips, recent] = await Promise.all([
+		const [chips, recent, saved] = await Promise.all([
 			get("sales_one.api.stock.get_stock_chips"),
 			pairs.length
 				? get("sales_one.api.stock.get_recent_stock", { pairs: JSON.stringify(pairs) })
 				: [],
+			get("sales_one.api.stock.get_saved_stock"),
 		]);
 		if (ticket !== latest) return;
-		state.chips = chips;
-		state.recent = recent;
+		showHome({ chips, recent, saved });
+		keepStock(HOME, { chips, recent, saved });
+		state.stale = false;
 		state.loadedAt = Date.now();
 		now.value = Date.now();
 	} catch (e) {
-		if (ticket === latest) failed(e);
+		if (ticket === latest) failed(e, HOME, showHome);
 	}
+}
+
+// The search log (sales_one/stock_saved.py) ranks the chips and Frequently searched. A search counts
+// once it has stayed on the screen, not for each pause while typing; an opened row counts at once.
+function logSoon(text, found) {
+	clearTimeout(logTimer);
+	logTimer = setTimeout(() => log({ text, found }), 2000);
+}
+
+function log(entry) {
+	clearTimeout(logTimer);
+	// the log is for ranking: a line that fails to save is not the Sales Person's problem
+	post("sales_one.api.stock.log_stock_search", entry).catch(() => {});
 }
 
 // set while a chip fills the search box, so the watcher keeps the chips picked
@@ -314,9 +428,43 @@ function pick(kind, name) {
 
 function openRow(card, row) {
 	rememberStock(card.fabric, row.colour);
+	log({ text: state.text.trim(), fabric: card.fabric, colour: row.colour });
 	shownBatch.value = row.batch_no || null;
 	if (row.batch_item || row.item) shown.value = row.batch_item || row.item;
 	else colour.value = { ...row, fabric: card.fabric, uom: card.uom };
+}
+
+// what a swiped row's buttons do
+async function act(kind, card, row) {
+	if (kind === "star") return star(card.fabric, row.colour);
+	if (kind === "whatsapp") {
+		return openCompose("whatsapp", { text: shareText(card.fabric, card.uom, [row]) });
+	}
+	const page = kind === "order" ? "NewOrder" : "NewQuotation";
+	// one item behind the row goes straight to the form; several dias ask which one first
+	if (row.item) return router.push({ name: page, query: { item: row.item } });
+	const pick = kind === "order" ? "add it to the order" : "add it to the quotation";
+	colour.value = { ...row, fabric: card.fabric, uom: card.uom, pick, page };
+}
+
+async function star(fabric, name) {
+	try {
+		const starred = await toggleStar(fabric, name);
+		toast.success(starred ? "Added to Favourites" : "Taken off Favourites");
+		const saved = await get("sales_one.api.stock.get_saved_stock");
+		state.favourites = saved.favourites;
+		state.frequent = saved.frequent;
+	} catch (e) {
+		toast.error(errorText(e, "Favourites couldn't be changed. Try again."));
+	}
+}
+
+// a dia of the colour sheet: its stock, or the form the swipe asked for
+function pickDia(item) {
+	const page = colour.value?.page;
+	if (!page) return (shown.value = item);
+	colour.value = null;
+	router.push({ name: page, query: { item } });
 }
 
 // a spoken search fills the box like typed text
@@ -344,14 +492,18 @@ watch(
 	() => {
 		if (!fromChips) picked.fabric = picked.colour = picked.dia = "";
 		fromChips = false;
+		closeStockRows();
 		clearTimeout(timer);
+		clearTimeout(logTimer);
 		timer = setTimeout(() => load(), state.text.trim() ? 300 : 0);
 	}
 );
 // coming back to the tab: what was there shows at once; numbers older than a minute are read again
 if (!state.loadedAt || Date.now() - state.loadedAt > 60000) load();
 onBeforeUnmount(() => {
+	closeStockRows();
 	clearTimeout(timer);
+	clearTimeout(logTimer);
 	clearInterval(clock);
 });
 </script>

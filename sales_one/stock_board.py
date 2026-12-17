@@ -24,7 +24,7 @@ DIAS_A_ROW = 3
 MAX_MATCHES = 5000
 MAX_DIAS = 200
 MAX_RECENT = 8
-CHIPS = 6
+CHIPS = 12
 # "most ordered" looks at the sales orders of the last days
 ORDER_DAYS = 90
 CHIPS_TTL = 3600
@@ -53,14 +53,20 @@ def recent(pairs: list) -> list[dict]:
 	"""The colour rows for the (fabric, colour) pairs the user opened last, with today's numbers, in
 	the given order."""
 	wanted = [(str(fabric), str(colour)) for fabric, colour in pairs[:MAX_RECENT]]
-	if not wanted or not has_fabrics():
-		return []
-	items = read_items({"commercial_name": ["in", list({fabric for fabric, _colour in wanted})]})
+	rows = rows_of(wanted)
+	return [rows[pair] for pair in wanted if pair in rows]
+
+
+def rows_of(pairs: list[tuple[str, str]]) -> dict:
+	"""{(fabric, colour): its colour row with today's numbers}, for the pairs the user may read."""
+	if not pairs or not has_fabrics():
+		return {}
+	items = read_items({"commercial_name": ["in", list({fabric for fabric, _colour in pairs})]})
 	rows = {}
 	for card in fabric_cards(items, {}, every_row=True):
 		for row in card["rows"]:
 			rows[(card["fabric"], row["colour"])] = {**row, "fabric": card["fabric"], "uom": card["uom"]}
-	return [rows[pair] for pair in wanted if pair in rows]
+	return rows
 
 
 def colour_stock(fabric: str, colour: str, uom: str) -> dict:
