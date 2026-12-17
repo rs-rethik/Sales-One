@@ -9,8 +9,8 @@
 			</h2>
 			<span
 				class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-				:class="TONES[answer.verdict] || TONES['In stock']"
-				>{{ verdictText }}</span
+				:class="madeToOrder ? TONES.Short : TONES[answer.verdict] || TONES['In stock']"
+				>{{ madeToOrder ? "Made to order" : verdictText }}</span
 			>
 		</header>
 
@@ -60,14 +60,34 @@
 			Dia {{ answer.dias[0].width }}
 		</p>
 
+		<p
+			v-if="madeToOrder"
+			class="flex items-start gap-2 rounded-field bg-surface-amber-2 px-3 py-2 text-sm text-ink-amber-8"
+		>
+			<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			{{ quantity(answer.asked, answer.uom) }} is {{ MTO_FROM_KG }} kg or more, so it is made
+			to order, not ready stock. The delivery date comes from the sales head.
+		</p>
+
 		<p class="text-xs text-ink-gray-5">Live from ERPNext · updated {{ answer.at }}</p>
+
+		<!-- a bulk order goes to the sales head first; the other actions stay below it -->
+		<button
+			v-if="actions && madeToOrder"
+			type="button"
+			class="tap flex min-h-12 items-center justify-center gap-2 rounded-field bg-brand px-3 text-base font-medium text-white hover:opacity-90"
+			@click="emit('mto')"
+		>
+			<LucideFactory class="size-5" aria-hidden="true" /> MTO request
+		</button>
 
 		<!-- one row of three: an icon over a short name, so every name shows on a narrow phone -->
 		<div v-if="actions" class="flex gap-2">
 			<button
 				v-if="boot.can_create?.Quotation"
 				type="button"
-				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium bg-brand text-white hover:opacity-90"
+				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium hover:opacity-90"
+				:class="madeToOrder ? 'bg-surface-gray-2 text-ink-gray-8' : 'bg-brand text-white'"
 				aria-label="Add to quotation"
 				@click="emit('quote', picked)"
 			>
@@ -101,13 +121,17 @@ import { computed, ref } from "vue";
 import { boot } from "@/boot";
 import ColourDot from "@/components/ColourDot.vue";
 import { quantity } from "@/utils/format";
+import { MTO_FROM_KG, isMadeToOrder } from "@/utils/stockRequest";
 
 const props = defineProps({
 	answer: { type: Object, required: true },
 	// the last answer carries the buttons
 	actions: { type: Boolean, default: false },
 });
-const emit = defineEmits(["reply", "quote", "alternatives"]);
+const emit = defineEmits(["reply", "quote", "alternatives", "mto"]);
+
+// 300 kg and above is made to order: it is never promised from ready stock
+const madeToOrder = computed(() => isMadeToOrder(props.answer.asked, props.answer.uom));
 
 // the dia with the most to sell leads the list and starts picked
 const picked = ref(props.answer.dias[0]?.name || null);

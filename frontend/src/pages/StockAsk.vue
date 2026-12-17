@@ -55,6 +55,7 @@
 					@reply="draftReply(turn)"
 					@quote="(item) => addToQuotation(turn, item)"
 					@alternatives="showAlternatives(turn)"
+					@mto="requestMto(turn)"
 				/>
 				<section
 					v-else-if="turn.kind === 'alternatives'"
@@ -165,7 +166,7 @@ import StockRow from "@/components/StockRow.vue";
 import { onJarvisEvent, startSocket } from "@/socket";
 import { openCompose } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
-import { quantity } from "@/utils/format";
+import { customerReply, requestRoute } from "@/utils/stockRequest";
 import { canListen, useVoice } from "@/utils/voice";
 
 // the socket can drop on a phone: the saved reply is also read every few seconds
@@ -317,16 +318,11 @@ async function showAlternatives(answer) {
 
 // a first message from the card's own numbers; the Sales Person edits it before it is sent
 function draftReply(answer) {
-	const name = `${answer.fabric} in ${answer.colour || "this colour"}`;
-	const have = quantity(answer.available, answer.uom);
-	const asked = quantity(answer.asked, answer.uom);
-	let reply = `${name} is in stock: ${have} available now.`;
-	if (answer.verdict === "Out of stock") reply = `${name} is out of stock right now.`;
-	else if (answer.verdict === "Can supply")
-		reply = `Yes, we can supply ${asked} of ${name} from ready stock.`;
-	else if (answer.verdict === "Short")
-		reply = `We have ${have} of ${name} in ready stock now, against the ${asked} you asked for.`;
-	openCompose("whatsapp", { text: reply });
+	openCompose("whatsapp", { text: customerReply(answer) });
+}
+
+function requestMto(answer) {
+	router.push(requestRoute("mto", answer, answer.asked));
 }
 
 function addToQuotation(answer, item) {

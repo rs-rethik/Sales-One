@@ -3,12 +3,14 @@
 import dayjs from "dayjs";
 import { quantity } from "@/utils/format";
 
-export function customerQuantity(available) {
+// With a unit, it is written after the figure: "1000+ kg available".
+export function customerQuantity(available, uom = "") {
 	const amount = Number(available) || 0;
+	const unit = uom ? ` ${uom}` : "";
 	if (amount <= 0) return "out of stock";
-	if (amount >= 1000) return "1000+ available";
-	if (amount >= 500) return "500+ available";
-	return `${quantity(amount)} available`;
+	if (amount >= 1000) return `1000+${unit} available`;
+	if (amount >= 500) return `500+${unit} available`;
+	return `${quantity(amount, uom)} available`;
 }
 
 export function shareTitle(now = dayjs()) {
