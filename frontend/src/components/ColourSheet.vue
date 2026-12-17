@@ -52,6 +52,47 @@
 					/>
 				</button>
 			</div>
+			<!-- what the customer asked for: an enquiry to keep, or a made-to-order request -->
+			<template v-if="row && !row.pick && !loading && !error">
+				<label class="flex flex-col gap-1.5">
+					<span class="text-sm font-medium text-ink-gray-8">
+						Customer wants ({{ row.uom }})
+					</span>
+					<input
+						v-model="wants"
+						type="text"
+						inputmode="decimal"
+						class="field tabular-nums"
+						placeholder="Quantity"
+						autocomplete="off"
+					/>
+				</label>
+				<p
+					v-if="madeToOrder"
+					class="flex items-start gap-2 rounded-field bg-surface-amber-2 px-3 py-2 text-sm text-ink-amber-8"
+				>
+					<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+					{{ quantity(amount, row.uom) }} is {{ MTO_FROM_KG }} kg or more, so it goes as
+					made to order, not ready stock.
+				</p>
+				<div class="grid grid-cols-2 gap-2">
+					<button
+						v-for="tile in TILES"
+						:key="tile.kind"
+						type="button"
+						class="tap flex min-h-16 flex-col gap-0.5 rounded-field border px-3 py-2.5 text-left"
+						:class="
+							tile.kind === 'mto' && madeToOrder
+								? 'border-brand bg-brand-soft'
+								: 'border-outline-gray-2 bg-surface-base'
+						"
+						@click="request(tile.kind)"
+					>
+						<span class="text-sm font-semibold text-ink-gray-9">{{ tile.title }}</span>
+						<span class="text-xs text-ink-gray-6">{{ tile.text }}</span>
+					</button>
+				</div>
+			</template>
 			<p v-if="!loading && !error" class="text-sm text-ink-gray-6">
 				{{
 					row.pick
@@ -85,6 +126,7 @@ import ColourDot from "@/components/ColourDot.vue";
 import { errorText, get } from "@/utils/api";
 import { quantity } from "@/utils/format";
 import { MAX_LINES, inStockList, toggleStockLine } from "@/utils/stockList";
+import { MTO_FROM_KG, isMadeToOrder, requestRoute } from "@/utils/stockRequest";
 import { toast } from "@/utils/toast";
 
 // v-model holds the colour row to show ({fabric, colour, uom, hex}), or null. With `pick` ("add to
@@ -110,6 +152,21 @@ const subtitle = computed(() => {
 	} dias`;
 });
 
+const TILES = [
+	{ kind: "mto", title: "MTO request", text: "For the sales head's delivery date" },
+	{ kind: "enquiry", title: "Log enquiry", text: "Record what the customer asked for" },
+];
+// the quantity the customer asked for, typed here and carried to the request form
+const wants = ref("");
+const amount = computed(() => parseFloat(wants.value) || 0);
+const madeToOrder = computed(() => isMadeToOrder(amount.value, row.value?.uom));
+
+function request(kind) {
+	const to = requestRoute(kind, row.value, amount.value);
+	row.value = null;
+	router.push(to);
+}
+
 const listed = computed(() => !!row.value && inStockList(row.value.fabric, row.value.colour));
 
 function list() {
@@ -132,6 +189,7 @@ function share() {
 
 watch(row, async (value) => {
 	if (!value) return;
+	wants.value = "";
 	loading.value = true;
 	error.value = "";
 	dias.value = [];

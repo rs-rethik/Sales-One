@@ -72,6 +72,8 @@ const routes = [
 	page("Stock", "/stock", "Stock"),
 	page("StockAsk", "/stock/ask", "StockAsk", { form: true }),
 	page("StockShare", "/stock/share", "StockShare", { form: true }),
+	page("StockRequests", "/stock/requests", "StockRequests", { form: true }),
+	page("StockRequest", "/stock/request/:kind(enquiry|mto)", "StockRequest", { form: true }),
 	page("Team", "/team", "Team"),
 	{ path: "/:pathMatch(.*)*", redirect: () => ({ name: firstPage() }) },
 ];
