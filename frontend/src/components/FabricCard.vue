@@ -13,7 +13,9 @@
 				v-for="row in shown"
 				:key="row.colour"
 				:row="row"
-				@click="emit('open', row)"
+				:starred="isStarred(card.fabric, row.colour)"
+				@open="emit('open', row)"
+				@action="(kind) => emit('action', kind, row)"
 			/>
 		</div>
 		<button
@@ -38,9 +40,10 @@
 // One fabric with its colours, the most ordered first: eight rows, then the rest on request.
 import { computed, ref } from "vue";
 import StockRow from "@/components/StockRow.vue";
+import { isStarred } from "@/utils/stockStars";
 
 const props = defineProps({ card: { type: Object, required: true } });
-const emit = defineEmits(["open"]);
+const emit = defineEmits(["open", "action"]);
 const FIRST = 8;
 const all = ref(false);
 const shown = computed(() => (all.value ? props.card.rows : props.card.rows.slice(0, FIRST)));

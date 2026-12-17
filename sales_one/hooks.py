@@ -67,6 +67,9 @@ doc_events = {
 	"Communication": {"after_insert": "sales_one.mail_threads.on_communication_insert"},
 }
 
+# the Stock page's search log is kept for half a year (Log Settings can change it)
+default_log_clearing_doctypes = {"Sales One Stock Search": 180}
+
 scheduler_events = {
 	"daily": ["sales_one.notify.delete_old"],
 	# keeps the Stock page's in-stock order ready (stock.STOCK_ORDER_TTL)

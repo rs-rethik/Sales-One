@@ -53,7 +53,11 @@
 				</button>
 			</div>
 			<p v-if="!loading && !error" class="text-sm text-ink-gray-6">
-				Tap a dia for its warehouses and batches.
+				{{
+					row.pick
+						? `Tap the dia to ${row.pick}.`
+						: "Tap a dia for its warehouses and batches."
+				}}
 			</p>
 		</div>
 	</BottomSheet>
@@ -68,7 +72,8 @@ import ColourDot from "@/components/ColourDot.vue";
 import { errorText, get } from "@/utils/api";
 import { quantity } from "@/utils/format";
 
-// v-model holds the colour row to show ({fabric, colour, uom, hex}), or null.
+// v-model holds the colour row to show ({fabric, colour, uom, hex}), or null. With `pick` ("add to
+// the quotation") the sheet is a pick list: the page says what a tapped dia does.
 const row = defineModel({ type: Object, default: null });
 const emit = defineEmits(["item"]);
 const dias = ref([]);
