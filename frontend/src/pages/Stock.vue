@@ -583,7 +583,12 @@ watch(
 	}
 );
 // coming back to the tab: what was there shows at once; numbers older than a minute are read again
-if (!state.loadedAt || Date.now() - state.loadedAt > 60000) load();
+// opened from a "back in stock" notification: search that fabric and colour once; the link is then
+// dropped, so coming back to the tab keeps the Sales Person's own search
+const fromBell = route.query.q ? String(route.query.q) : "";
+if (fromBell) router.replace({ name: route.name, query: {} });
+if (fromBell && fromBell !== state.text) state.text = fromBell;
+else if (!state.loadedAt || Date.now() - state.loadedAt > 60000) load();
 onBeforeUnmount(() => {
 	closeStockRows();
 	clearTimeout(timer);

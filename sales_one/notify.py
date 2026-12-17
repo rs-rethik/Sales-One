@@ -8,6 +8,8 @@ app's notification list reads these) and sends it to the user's phones (sales_on
 On the lock screen a notification shows what happened and the customer's name. It never carries a phone
 number, an amount or the text of a message."""
 
+from urllib.parse import urlencode
+
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Count, Sum
@@ -23,6 +25,10 @@ NEW_MESSAGE = "new_message"
 REASSIGNED = "reassigned"
 ASSIGNED = {scope.LEAD: "lead_assigned", scope.DEAL: "deal_assigned"}
 KINDS = (*ASSIGNED.values(), REASSIGNED, NEW_MESSAGE)
+# a colour the user waited on has stock again (sales_one/stock_alerts.py): the user asked for it, so it
+# has no on/off choice of its own, and it shows in the app's bell only (phones come later)
+BACK_IN_STOCK = "back_in_stock"
+STOCK_ALERT = "Sales One Stock Alert"
 ROUTES = {scope.LEAD: "lead", scope.DEAL: "deal"}
 LIST_URL = "/sales/notifications"
 # the same record assigned to the same person twice in this time is one event (an owner change also
@@ -128,6 +134,30 @@ def deliver_message(message: str) -> str | None:
 	return row.name
 
 
+def back_in_stock(user: str, alert: str, line: str, message: str) -> str:
+	"""Tell the user that a colour they waited on has stock again: "MARS 200 · FRENCH WINE" over
+	"Back in stock. 800 Kg available."."""
+	row = frappe.get_doc(
+		{
+			"doctype": NOTIFICATION,
+			"user": user,
+			"kind": BACK_IN_STOCK,
+			"title": message[:140],
+			"customer": line[:140],
+			"reference_doctype": STOCK_ALERT,
+			"reference_name": alert,
+			"times": 1,
+		}
+	)
+	# the app's own record of what it told the user: nobody creates it in Desk
+	row.insert(ignore_permissions=True)
+	row.db_set(
+		{"push_status": "Skipped", "devices": 0, "push_detail": "Shown in the app only"},
+		update_modified=False,
+	)
+	return row.name
+
+
 def _record_of_message(message: str) -> tuple[str | None, str | None]:
 	"""The deal or lead a WhatsApp message belongs to: its own link, or its chat's while the message
 	is not linked yet."""
@@ -190,7 +220,11 @@ def customer_of(doctype: str, name: str) -> str:
 	return (row.get("organization") or row.get("lead_name") or name)[:140]
 
 
-def url_of(doctype: str, name: str) -> str:
+def url_of(doctype: str, name: str, line: str | None = None) -> str:
+	"""Where a notification opens. A stock alert's line ("FABRIC · COLOUR", kept on the notification) is
+	searched again on the Stock page, with today's numbers."""
+	if doctype == STOCK_ALERT:
+		return "/sales/stock?" + urlencode({"q": (line or "").replace(" · ", " ")})
 	return f"/sales/{ROUTES[doctype]}/{name}"
 
 
@@ -214,7 +248,7 @@ def _assignment_payload(row) -> dict:
 		"title": row.title,
 		"body": row.customer,
 		"tag": f"{row.reference_doctype}:{row.reference_name}",
-		"url": url_of(row.reference_doctype, row.reference_name),
+		"url": url_of(row.reference_doctype, row.reference_name, row.customer),
 		"renotify": True,
 	}
 
@@ -241,7 +275,7 @@ def _message_payload(user: str, row) -> dict:
 		"id": row.name,
 		"title": title,
 		"body": row.customer,
-		"url": url_of(row.reference_doctype, row.reference_name),
+		"url": url_of(row.reference_doctype, row.reference_name, row.customer),
 	}
 
 
@@ -296,7 +330,7 @@ def rows(user: str, start: int = 0) -> dict:
 	)
 	for row in found:
 		# the record page checks access again: a record taken away since then lists but doesn't open
-		row.url = url_of(row.reference_doctype, row.reference_name)
+		row.url = url_of(row.reference_doctype, row.reference_name, row.customer)
 	return {"rows": found[:PAGE], "more": len(found) > PAGE, "unread": unread(user)}
 
 
@@ -322,7 +356,7 @@ def newest_unread(user: str, limit: int = 5) -> list[dict]:
 		limit_page_length=limit,
 	)
 	for row in found:
-		row.url = url_of(row.reference_doctype, row.reference_name)
+		row.url = url_of(row.reference_doctype, row.reference_name, row.customer)
 	return found
 
 
