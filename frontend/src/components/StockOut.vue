@@ -36,6 +36,8 @@
 				:key="other.colour"
 				:row="other"
 				:starred="isStarred(card.fabric, other.colour)"
+				:ticked="stockList.ticking ? inStockList(card.fabric, other.colour) : null"
+				@tick="emit('tick', other)"
 				@open="emit('open', other)"
 				@action="(kind) => emit('action', kind, other)"
 			/>
@@ -58,10 +60,11 @@ import StockRow from "@/components/StockRow.vue";
 import StockStatus from "@/components/StockStatus.vue";
 import { get } from "@/utils/api";
 import { quantity } from "@/utils/format";
+import { inStockList, stockList } from "@/utils/stockList";
 import { isStarred } from "@/utils/stockStars";
 
 const props = defineProps({ card: { type: Object, required: true } });
-const emit = defineEmits(["open", "action"]);
+const emit = defineEmits(["open", "action", "tick"]);
 const row = computed(() => props.card.rows[0]);
 const colour = computed(() => row.value.colour || "No colour");
 const rows = ref([]);

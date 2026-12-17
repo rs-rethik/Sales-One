@@ -60,22 +60,38 @@
 				}}
 			</p>
 		</div>
+		<!-- this colour for a customer: now, or on a list with others -->
+		<template v-if="row && !row.pick && !loading && !error" #footer>
+			<div class="flex shrink-0 gap-2 border-t border-outline-gray-1 px-5 py-3">
+				<Button size="lg" class="btn-round flex-1" @click="list">
+					{{ listed ? "Take off stock list" : "Add to stock list" }}
+				</Button>
+				<Button variant="solid" size="lg" class="btn-round flex-1" @click="share">
+					Share this colour
+				</Button>
+			</div>
+		</template>
 	</BottomSheet>
 </template>
 
 <script setup>
 // One colour of a fabric, split by dia: each is its own item, and opens its warehouses and batches.
+import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import CodeText from "@/components/CodeText.vue";
 import ColourDot from "@/components/ColourDot.vue";
 import { errorText, get } from "@/utils/api";
 import { quantity } from "@/utils/format";
+import { MAX_LINES, inStockList, toggleStockLine } from "@/utils/stockList";
+import { toast } from "@/utils/toast";
 
 // v-model holds the colour row to show ({fabric, colour, uom, hex}), or null. With `pick` ("add to
 // the quotation") the sheet is a pick list: the page says what a tapped dia does.
 const row = defineModel({ type: Object, default: null });
-const emit = defineEmits(["item"]);
+const emit = defineEmits(["item", "listed"]);
+const router = useRouter();
 const dias = ref([]);
 const loading = ref(false);
 const error = ref("");
@@ -93,6 +109,26 @@ const subtitle = computed(() => {
 		dias.value.length
 	} dias`;
 });
+
+const listed = computed(() => !!row.value && inStockList(row.value.fabric, row.value.colour));
+
+function list() {
+	const adding = !listed.value;
+	if (!toggleStockLine(row.value)) return toast.error(`A stock list holds ${MAX_LINES} lines.`);
+	if (adding) {
+		toast.success("Added to your stock list");
+		emit("listed");
+	}
+}
+
+// the send screen, with this colour on the list
+function share() {
+	if (!listed.value && !toggleStockLine(row.value)) {
+		return toast.error(`A stock list holds ${MAX_LINES} lines.`);
+	}
+	row.value = null;
+	router.push({ name: "StockShare" });
+}
 
 watch(row, async (value) => {
 	if (!value) return;

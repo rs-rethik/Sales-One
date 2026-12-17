@@ -95,18 +95,31 @@
 					Retry
 				</button>
 			</p>
-			<!-- how fresh the numbers are, and a way to read them again -->
-			<button
-				v-else-if="updatedText && !noAccess"
-				type="button"
-				class="-my-1.5 flex min-h-8 items-center gap-1.5 self-end text-xs text-ink-gray-6 hover:text-ink-gray-8"
-				:disabled="loading"
-				@click="load()"
-			>
-				{{ updatedText }}
-				<LucideRefreshCw class="size-3.5" :class="loading && 'animate-spin'" />
-				<span class="font-medium text-ink-gray-8">Refresh</span>
-			</button>
+			<div v-if="!noAccess" class="-my-1.5 flex min-h-8 items-center justify-between gap-3">
+				<!-- tick rows, over several searches, into one list to send to a customer -->
+				<button
+					type="button"
+					class="flex min-h-8 items-center gap-1.5 text-xs font-medium"
+					:class="stockList.ticking ? 'text-brand-ink' : 'text-ink-gray-8'"
+					:aria-pressed="stockList.ticking"
+					@click="stockList.ticking = !stockList.ticking"
+				>
+					<LucideListChecks class="size-4" aria-hidden="true" />
+					{{ stockList.ticking ? "Tap rows to tick" : "Tick to share" }}
+				</button>
+				<!-- how fresh the numbers are, and a way to read them again -->
+				<button
+					v-if="updatedText && !state.stale"
+					type="button"
+					class="flex min-h-8 items-center gap-1.5 text-xs text-ink-gray-6 hover:text-ink-gray-8"
+					:disabled="loading"
+					@click="load()"
+				>
+					{{ updatedText }}
+					<LucideRefreshCw class="size-3.5" :class="loading && 'animate-spin'" />
+					<span class="font-medium text-ink-gray-8">Refresh</span>
+				</button>
+			</div>
 
 			<!-- the quick chips: before a search, and above a search they made, to add or change one -->
 			<StockChips
@@ -144,7 +157,11 @@
 								:key="`${row.fabric}/${row.colour}`"
 								:row="row"
 								:starred="isStarred(row.fabric, row.colour)"
+								:ticked="
+									stockList.ticking ? inStockList(row.fabric, row.colour) : null
+								"
 								with-fabric
+								@tick="tick(row, row)"
 								@open="openRow(row, row)"
 								@action="(kind) => act(kind, row, row)"
 							/>
@@ -193,6 +210,7 @@
 				:card="outCard"
 				@open="(row) => openRow(outCard, row || outCard.rows[0])"
 				@action="(kind, row) => act(kind, outCard, row)"
+				@tick="(row) => tick(outCard, row)"
 			/>
 
 			<template v-else>
@@ -202,8 +220,9 @@
 					:card="card"
 					@open="(row) => openRow(card, row)"
 					@action="(kind, row) => act(kind, card, row)"
+					@tick="(row) => tick(card, row)"
 				/>
-				<p class="text-center text-xs text-ink-gray-6">
+				<p v-if="!stockList.ticking" class="text-center text-xs text-ink-gray-6">
 					Swipe a row to the left for Favourites, WhatsApp, quote and order.
 				</p>
 				<Button
@@ -218,7 +237,39 @@
 				</Button>
 			</template>
 		</PageBody>
-		<ColourSheet v-model="colour" @item="pickDia" />
+		<!-- your stock list: what is ticked so far, whatever the search shows now -->
+		<div
+			v-if="stockList.ticking || stockList.lines.length"
+			class="flex shrink-0 items-center gap-3 border-t border-outline-gray-2 bg-surface-base px-4 py-2.5"
+			role="region"
+			aria-label="Your stock list"
+		>
+			<span class="flex min-w-0 flex-1 flex-col">
+				<span class="text-sm font-semibold text-ink-gray-9">{{ listCount }}</span>
+				<button
+					v-if="stockList.lines.length"
+					type="button"
+					class="self-start text-xs text-ink-gray-6 underline"
+					@click="clearStockList()"
+				>
+					Clear list
+				</button>
+				<span v-else class="text-xs text-ink-gray-6">Tap a colour row to tick it</span>
+			</span>
+			<Button
+				v-if="stockList.lines.length"
+				variant="solid"
+				size="lg"
+				class="btn-round shrink-0"
+				@click="router.push({ name: 'StockShare' })"
+			>
+				Share stock list
+			</Button>
+			<Button v-else size="lg" class="btn-round shrink-0" @click="stockList.ticking = false">
+				Cancel
+			</Button>
+		</div>
+		<ColourSheet v-model="colour" @item="pickDia" @listed="stockList.ticking = true" />
 		<StockSheet v-model="shown" :batch="shownBatch" />
 	</div>
 </template>
@@ -262,6 +313,13 @@ import { openCompose, openNew } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { recentStock, rememberStock } from "@/utils/recentStock";
 import { keepStock, keptStock } from "@/utils/stockCache";
+import {
+	MAX_LINES,
+	clearStockList,
+	inStockList,
+	stockList,
+	toggleStockLine,
+} from "@/utils/stockList";
 import { shareText } from "@/utils/stockShare";
 import { isStarred, setStars, toggleStar } from "@/utils/stockStars";
 import { toast } from "@/utils/toast";
@@ -434,11 +492,25 @@ function openRow(card, row) {
 	else colour.value = { ...row, fabric: card.fabric, uom: card.uom };
 }
 
+// "3 selected · 2 fabrics"
+const listCount = computed(() => {
+	const lines = stockList.lines.length;
+	if (!lines) return "Your stock list";
+	const fabrics = new Set(stockList.lines.map((line) => line.fabric)).size;
+	return `${lines} selected · ${fabrics} ${fabrics === 1 ? "fabric" : "fabrics"}`;
+});
+
+function tick(card, row) {
+	const line = { fabric: card.fabric, colour: row.colour, uom: card.uom, hex: row.hex };
+	if (!toggleStockLine(line)) toast.error(`A stock list holds ${MAX_LINES} lines.`);
+}
+
 // what a swiped row's buttons do
 async function act(kind, card, row) {
 	if (kind === "star") return star(card.fabric, row.colour);
 	if (kind === "whatsapp") {
-		return openCompose("whatsapp", { text: shareText(card.fabric, card.uom, [row]) });
+		const group = { fabric: card.fabric, uom: card.uom, rows: [row] };
+		return openCompose("whatsapp", { text: shareText([group]) });
 	}
 	const page = kind === "order" ? "NewOrder" : "NewQuotation";
 	// one item behind the row goes straight to the form; several dias ask which one first
