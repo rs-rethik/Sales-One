@@ -1,5 +1,5 @@
 <template>
-	<BottomSheet v-model="open" :title="title" :subtitle="subtitle">
+	<BottomSheet v-model="open" v-model:tall="tall" :title="title" expandable>
 		<template #lead><ColourDot :hex="row?.hex" class="mt-1" /></template>
 		<div class="flex flex-col gap-3 px-5 pb-5 pt-1">
 			<div v-if="loading" class="flex flex-col gap-2" aria-busy="true">
@@ -10,8 +10,20 @@
 				/>
 			</div>
 			<p v-else-if="error" role="alert" class="text-base text-ink-red-7">{{ error }}</p>
+			<!-- the one number the Sales Person reads out to the customer -->
+			<div v-if="row && !loading && !error" class="flex flex-col">
+				<p
+					class="text-3xl font-bold tabular-nums leading-tight"
+					:class="row.available > 0 ? 'text-ink-blue-8' : 'text-ink-red-7'"
+				>
+					{{ quantity(row.available, row.uom) }}
+				</p>
+				<p class="text-sm text-ink-gray-6">
+					available · {{ dias.length }} {{ dias.length === 1 ? "dia" : "dias" }}
+				</p>
+			</div>
 			<div
-				v-else
+				v-if="!loading && !error"
 				class="overflow-hidden rounded-card border border-outline-gray-2"
 				aria-label="Stock by dia"
 			>
@@ -54,7 +66,7 @@
 			</div>
 			<!-- what the customer asked for: an enquiry to keep, or a made-to-order request -->
 			<template v-if="row && !row.pick && !loading && !error">
-				<label class="flex flex-col gap-1.5">
+				<label ref="wantsField" class="flex scroll-mt-2 flex-col gap-1.5">
 					<span class="text-sm font-medium text-ink-gray-8">
 						Customer wants ({{ row.uom }})
 					</span>
@@ -65,6 +77,7 @@
 						class="field tabular-nums"
 						placeholder="Quantity"
 						autocomplete="off"
+						@focus="typing"
 					/>
 				</label>
 				<p
@@ -72,8 +85,8 @@
 					class="flex items-start gap-2 rounded-field bg-surface-amber-2 px-3 py-2 text-sm text-ink-amber-8"
 				>
 					<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-					{{ quantity(amount, row.uom) }} is {{ MTO_FROM_KG }} kg or more, so it goes as
-					made to order, not ready stock.
+					{{ quantity(amount) }} kg is {{ MTO_FROM_KG }} kg or more, so it goes as made
+					to order, not ready stock.
 				</p>
 				<div class="grid grid-cols-2 gap-2">
 					<button
@@ -118,7 +131,7 @@
 <script setup>
 // One colour of a fabric, split by dia: each is its own item, and opens its warehouses and batches.
 import { Button } from "frappe-ui";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import CodeText from "@/components/CodeText.vue";
@@ -145,12 +158,19 @@ const open = computed({
 const title = computed(() =>
 	row.value ? `${row.value.fabric} · ${row.value.colour || "No colour"}` : "Stock"
 );
-const subtitle = computed(() => {
-	if (loading.value || error.value || !row.value) return "";
-	return `${quantity(row.value.available, row.value.uom)} available in ${
-		dias.value.length
-	} dias`;
-});
+// full height while the quantity is typed, so the warning and the tiles stay above the keyboard
+const tall = ref(false);
+const wantsField = ref(null);
+
+async function typing() {
+	tall.value = true;
+	await nextTick();
+	// the page shrinks once the keyboard is up (interactive-widget=resizes-content)
+	setTimeout(
+		() => wantsField.value?.scrollIntoView({ block: "start", behavior: "smooth" }),
+		300
+	);
+}
 
 const TILES = [
 	{ kind: "mto", title: "MTO request", text: "For the sales head's delivery date" },
