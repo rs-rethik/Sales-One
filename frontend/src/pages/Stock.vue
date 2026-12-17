@@ -2,6 +2,14 @@
 	<div class="flex min-h-0 flex-1 flex-col">
 		<PageBody title="Stock" width="md" hero>
 			<template #actions>
+				<router-link
+					v-if="!noAccess"
+					:to="{ name: 'StockRequests' }"
+					class="tap grid size-9 shrink-0 place-items-center rounded-pill bg-surface-gray-2 text-ink-gray-8"
+					aria-label="My requests"
+				>
+					<LucideClipboardList class="size-5" />
+				</router-link>
 				<!-- on a phone the ＋ sits here, not floating over the rows (BottomBar) -->
 				<button
 					type="button"
@@ -320,6 +328,7 @@ import {
 	stockList,
 	toggleStockLine,
 } from "@/utils/stockList";
+import { requestRoute } from "@/utils/stockRequest";
 import { shareText } from "@/utils/stockShare";
 import { isStarred, setStars, toggleStar } from "@/utils/stockStars";
 import { toast } from "@/utils/toast";
@@ -508,6 +517,9 @@ function tick(card, row) {
 // what a swiped row's buttons do
 async function act(kind, card, row) {
 	if (kind === "star") return star(card.fabric, row.colour);
+	if (kind === "enquiry" || kind === "mto") {
+		return router.push(requestRoute(kind, { fabric: card.fabric, colour: row.colour }));
+	}
 	if (kind === "whatsapp") {
 		const group = { fabric: card.fabric, uom: card.uom, rows: [row] };
 		return openCompose("whatsapp", { text: shareText([group]) });

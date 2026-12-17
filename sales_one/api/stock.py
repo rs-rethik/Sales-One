@@ -3,7 +3,16 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, stock, stock_ask, stock_board, stock_jarvis, stock_saved, stock_share
+from sales_one import (
+	access,
+	stock,
+	stock_ask,
+	stock_board,
+	stock_jarvis,
+	stock_requests,
+	stock_saved,
+	stock_share,
+)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -71,6 +80,52 @@ def log_stock_share(pairs: str, channel: str, share_format: str, customer: str |
 	_require_stock_access()
 	lines = stock_board.parse_pairs(pairs, stock_share.MAX_LINES)
 	return stock_share.log(frappe.session.user, lines, channel, share_format, customer)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_requests.REQUESTS_A_MINUTE, seconds=60)
+def log_stock_enquiry(
+	fabric: str,
+	colour: str,
+	quantity: float,
+	customer: str | None = None,
+	needed_by: str | None = None,
+	note: str | None = None,
+) -> str:
+	"""Note what a customer asked for on the Stock page: the fabric, colour and quantity."""
+	_require_stock_access()
+	line = {"fabric": fabric, "colour": colour, "quantity": quantity, "needed_by": needed_by, "note": note}
+	return stock_requests.log_enquiry(frappe.session.user, line, customer)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=stock_requests.REQUESTS_A_MINUTE, seconds=60)
+def request_stock_mto(
+	fabric: str,
+	colour: str,
+	quantity: float,
+	customer: str,
+	needed_by: str | None = None,
+	note: str | None = None,
+) -> str:
+	"""Raise a made-to-order request for a customer from the Stock page."""
+	_require_stock_access()
+	line = {"fabric": fabric, "colour": colour, "quantity": quantity, "needed_by": needed_by, "note": note}
+	return stock_requests.request_mto(frappe.session.user, line, customer)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_stock_requests() -> dict:
+	"""The user's own made-to-order requests and enquiries."""
+	_require_stock_access()
+	return stock_requests.mine(frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+def close_stock_enquiry(name: str, status: str, lost_reason: str | None = None) -> None:
+	"""Close the user's own enquiry as Supplied, or as Lost with the reason."""
+	_require_stock_access()
+	stock_requests.close_enquiry(frappe.session.user, name, status, lost_reason)
 
 
 @frappe.whitelist(methods=["GET"])

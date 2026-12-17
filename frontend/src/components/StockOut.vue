@@ -16,13 +16,18 @@
 		<p v-if="row.in_stock > 0" class="text-sm text-ink-gray-6">
 			{{ quantity(row.in_stock, card.uom) }} in stock, all of it held for orders.
 		</p>
-		<button
-			type="button"
-			class="tap flex min-h-11 items-center justify-center gap-2 self-start rounded-field bg-surface-gray-2 px-4 text-sm font-semibold text-ink-gray-9"
-			@click="emit('open')"
+		<!-- the demand is worth keeping even when there is nothing to sell -->
+		<Button
+			variant="solid"
+			size="lg"
+			class="btn-round mt-1"
+			@click="emit('action', 'enquiry', row)"
 		>
+			Log enquiry
+		</Button>
+		<Button size="lg" class="btn-round" @click="emit('open')">
 			See its dias and batches
-		</button>
+		</Button>
 	</section>
 
 	<section v-if="rows.length" class="panel flex flex-col overflow-hidden">
@@ -54,6 +59,7 @@
 <script setup>
 // The search found one colour and it has nothing to sell: say so in large, and show the colours of
 // the same fabric that are in stock now.
+import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import ColourDot from "@/components/ColourDot.vue";
 import StockRow from "@/components/StockRow.vue";
