@@ -337,8 +337,8 @@ const reaches = boot.reaches || [];
 // Team's "Their deals" opens the team list narrowed to one person (the server keeps it in scope)
 const reach = ref(reaches.some((r) => r.value === route.query.reach) ? route.query.reach : "mine");
 const owner = ref(reach.value === route.query.reach ? route.query.owner || "" : "");
-// who the user may pick on a team list: the team for a regional manager, and for a manager everyone
-// who owns a lead (or a deal) in Frappe CRM
+// who the user may pick on a team list: the team for a regional manager, and for a manager every
+// Sales Person who owns a lead (or a deal) in Frappe CRM
 const people = ref([]);
 function loadPeople() {
 	if (reaches.length < 2) return;

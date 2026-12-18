@@ -388,8 +388,10 @@ class TestScopedScreens(FrappeTestCase):
 		frappe.set_user(HEAD)
 		self.assertIn(outside, self.names(reach="team"))
 		self.assertEqual(self.names(reach="team", owner=NO_ROLE), {outside})
-		# the person filter offers every lead owner to a manager, and the team to a regional manager
-		self.assertIn(NO_ROLE, {row.name for row in pipeline_api.get_owners(LEAD)})
+		# the person filter offers a manager the Sales Persons who own a lead, not an owner without one
+		offered = {row.name for row in pipeline_api.get_owners(LEAD)}
+		self.assertTrue({NORTH_ONE, SOUTH_ONE} <= offered)
+		self.assertFalse({NO_ROLE, NORTH_TWO} & offered)
 		frappe.set_user(NORTH_HEAD)
 		self.assertEqual(
 			{row.name for row in pipeline_api.get_owners(LEAD)}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
