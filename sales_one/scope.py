@@ -289,6 +289,24 @@ def assignees(user: str | None = None) -> list[dict]:
 	return frappe.get_all("User", filters=filters, fields=["name", "full_name"], order_by="full_name asc")
 
 
+def owners(doctype: str, user: str | None = None) -> list[dict]:
+	"""Whose records a team list can be narrowed to. A manager reaches every lead and deal in Frappe
+	CRM, so they get everyone who owns one, Sales One user or not; the others get ``assignees``."""
+	_require(doctype, "read")
+	if not get(user).everything:
+		return assignees(user)
+	table, person = frappe.qb.DocType(doctype), frappe.qb.DocType("User")
+	return (
+		frappe.qb.from_(table)
+		.join(person)
+		.on(person.name == table[OWNER[doctype]])
+		.select(person.name, person.full_name)
+		.distinct()
+		.orderby(person.full_name)
+		.run(as_dict=True)
+	)
+
+
 def may_reassign(user: str | None = None) -> bool:
 	"""Giving a record to someone else is for Regional Managers and above."""
 	return bool(get(user).regional)

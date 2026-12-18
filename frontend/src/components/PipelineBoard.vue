@@ -43,6 +43,7 @@
 			<p v-if="!column.rows.length" class="px-1.5 pb-2 text-sm text-ink-gray-5">
 				{{ drag.lifted ? "Drop here" : `No ${noun} here.` }}
 			</p>
+			<ShowMore :column="column" @more="emit('more', column)" />
 		</section>
 	</div>
 </template>
@@ -54,6 +55,7 @@
 // focused card moves with ← and →. The page saves the move (the move event).
 import { nextTick, onBeforeUnmount, reactive, ref } from "vue";
 import BoardCard from "@/components/BoardCard.vue";
+import ShowMore from "@/components/ShowMore.vue";
 import { cardBadge, money } from "@/utils/format";
 
 const props = defineProps({
@@ -63,7 +65,7 @@ const props = defineProps({
 	showOwner: { type: Boolean, default: false },
 	noun: { type: String, default: "deals" },
 });
-const emit = defineEmits(["open", "move"]);
+const emit = defineEmits(["open", "move", "more"]);
 
 const LONG_PRESS_MS = 350; // a phone's press-and-hold before a card lifts
 const SLOP_PX = 8; // movement still counted as a tap

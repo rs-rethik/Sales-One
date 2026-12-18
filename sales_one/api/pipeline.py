@@ -21,10 +21,28 @@ def get_deals(
 
 
 @frappe.whitelist(methods=["GET"])
-def get_leads(text: str | None = None, reach: str = "mine", owner: str | None = None) -> dict:
+def get_leads(
+	text: str | None = None, reach: str = "mine", owner: str | None = None, view: str = "open"
+) -> dict:
+	"""The open, converted or lost leads the user reaches: a column per status, a page of each."""
 	access.require_user()
 	frappe.has_permission(LEAD, "read", throw=True)
-	return pipeline.leads(frappe.session.user, text, reach, owner)
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).board()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_more_leads(
+	start: int,
+	stage: str | None = None,
+	text: str | None = None,
+	reach: str = "mine",
+	owner: str | None = None,
+	view: str = "open",
+) -> list[dict]:
+	"""The next leads of one status column, after the ``start`` already on the screen."""
+	access.require_user()
+	frappe.has_permission(LEAD, "read", throw=True)
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).more(stage, start)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -63,6 +81,13 @@ def get_assignees() -> list[dict]:
 	"""Who the user may give a lead or deal to (nobody, unless they are a Regional Manager or above)."""
 	access.require_user()
 	return scope.assignees()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_owners(doctype: str) -> list[dict]:
+	"""Whose leads or deals a team list can be narrowed to (scope.owners checks read access)."""
+	access.require_user()
+	return scope.owners(doctype)
 
 
 @frappe.whitelist(methods=["POST"])

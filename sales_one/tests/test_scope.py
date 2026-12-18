@@ -12,6 +12,8 @@ team, and Sales Persons under them, plus a second region to prove nothing leaks 
 	      └─ SO South One    (Sales One User)
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -378,6 +380,50 @@ class TestScopedScreens(FrappeTestCase):
 		self.assertEqual(self.names(reach="unassigned"), {self.unowned})
 		frappe.set_user(HEAD)
 		self.assertTrue({self.north, self.south, self.unowned} <= self.names(reach="team"))
+
+	def test_a_manager_lists_the_leads_of_people_outside_sales_one(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		outside = make_lead("Desk Owner Lead", NO_ROLE)
+		frappe.set_user(HEAD)
+		self.assertIn(outside, self.names(reach="team"))
+		self.assertEqual(self.names(reach="team", owner=NO_ROLE), {outside})
+		# the person filter offers every lead owner to a manager, and the team to a regional manager
+		self.assertIn(NO_ROLE, {row.name for row in pipeline_api.get_owners(LEAD)})
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(
+			{row.name for row in pipeline_api.get_owners(LEAD)}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
+		)
+
+	def test_a_status_shows_a_page_and_counts_every_lead(self):
+		from sales_one import pipeline
+		from sales_one.api import pipeline as pipeline_api
+
+		mine = {make_lead(f"Paged Lead {n}", NORTH_ONE) for n in range(5)} | {self.north}
+		frappe.set_user(NORTH_ONE)
+		with patch.object(pipeline, "PAGE", 2):
+			column = next(c for c in pipeline_api.get_leads()["columns"] if c["stage"] == "New")
+			self.assertEqual((len(column["rows"]), column["count"]), (2, 6))
+			shown = [row.name for row in column["rows"]]
+			while len(shown) < column["count"]:
+				shown += [row.name for row in pipeline_api.get_more_leads(len(shown), "New")]
+		self.assertEqual((len(shown), set(shown)), (6, mine))
+
+	def test_converted_and_lost_leads_have_their_own_lists(self):
+		from sales_one import pipeline
+
+		lost = next(s.name for s in pipeline.stages(LEAD) if s.type == "Lost")
+		frappe.db.set_value(LEAD, self.north, "converted", 1)
+		frappe.db.set_value(LEAD, self.south, "status", lost)
+		frappe.set_user(HEAD)
+		wide = self.names(reach="team")
+		self.assertIn(self.unowned, wide)
+		self.assertFalse({self.north, self.south} & wide)
+		self.assertIn(self.north, self.names(reach="team", view="converted"))
+		self.assertNotIn(self.south, self.names(reach="team", view="converted"))
+		self.assertIn(self.south, self.names(reach="team", view="lost"))
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick one of"):
+			self.names(view="closed")
 
 	def test_search_and_a_record_stop_at_the_scope(self):
 		from sales_one.api import pipeline as pipeline_api

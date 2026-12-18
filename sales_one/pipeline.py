@@ -8,7 +8,9 @@ import frappe
 from frappe import _
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count, Min
-from frappe.utils import now_datetime
+from frappe.utils import cint, now_datetime
+from pypika.analytics import RowNumber
+from pypika.terms import Field
 
 from sales_one import scope
 from sales_one.activity import DEAL, LEAD, last_activity
@@ -18,6 +20,9 @@ OPEN_TYPES = ("Open", "Ongoing", "On Hold")
 OPEN_TASK = ("Backlog", "Todo", "In Progress")
 CLOSED_LIMIT = 50
 OPEN_LIMIT = 300
+# leads come a page at a time for each status: a manager reaches every lead in Frappe CRM
+PAGE = 50
+LEAD_VIEWS = ("open", "converted", "lost")
 DEAL_FIELDS = [
 	"name",
 	"status",
@@ -80,24 +85,102 @@ def deals(
 	}
 
 
-def leads(user: str, text: str | None = None, reach: str = "mine", owner: str | None = None) -> dict:
-	"""Leads not yet converted, as columns per status: open ones first, then on hold. ``owner`` narrows the
-	list to one person's leads, within what the user reaches."""
-	wanted = [s for s in stages(LEAD) if s.type in OPEN_TYPES]
-	extra = {"converted": 0, **({"lead_owner": owner} if owner else {})}
-	rows = _records(LEAD, user, [s.name for s in wanted], LEAD_FIELDS, text, True, reach, extra)
-	_add_follow_up(LEAD, rows)
-	# every open status is a column, empty ones too, so a lead can be dragged into any of them
-	columns = [
-		{"stage": s.name, "type": s.type, "rows": [r for r in rows if r.status == s.name]} for s in wanted
-	]
-	for column in columns:
-		column["count"] = len(column["rows"])
-	return {
-		"columns": columns,
-		"count": len(rows),
-		"days": no_action_days()[0],
-	}
+class LeadList:
+	"""One list of the leads a user reaches: the open ones (not yet converted), the lost ones, or the
+	converted ones. ``owner`` narrows it to one person's leads, within what the user reaches."""
+
+	def __init__(
+		self,
+		user: str,
+		view: str = "open",
+		text: str | None = None,
+		reach: str = "mine",
+		owner: str | None = None,
+	):
+		if view not in LEAD_VIEWS:
+			frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(LEAD_VIEWS), view))
+		self.user, self.view, self.text, self.reach, self.owner = user, view, text, reach, owner
+		self.stages = stages(LEAD)
+
+	def board(self) -> dict:
+		"""A column per status with its newest ``PAGE`` leads and the count of all of them. Every status
+		is a column, empty ones too, so a lead can be dragged into any of them. Converted leads keep the
+		status they had, so they are one column."""
+		rows, totals = self._first_pages(), self._totals()
+		if self.view == "converted":
+			columns = [{"stage": _("Converted"), "type": "Won", "rows": rows, "count": sum(totals.values())}]
+		else:
+			columns = [
+				{
+					"stage": stage.name,
+					"type": stage.type,
+					"rows": [row for row in rows if row.status == stage.name],
+					"count": totals.get(stage.name, 0),
+				}
+				for stage in self.stages
+				if stage.type in self._types()
+			]
+		return {
+			"columns": columns,
+			"count": sum(column["count"] for column in columns),
+			"days": no_action_days()[0],
+		}
+
+	def more(self, stage: str | None, start: int) -> list:
+		"""The next leads of one column, after the ``start`` already shown."""
+		found, table = self._found(LEAD_FIELDS)
+		if self.view != "converted":
+			found = found.where(table.status == stage)
+		rows = (
+			found.orderby(table.modified, order=frappe.qb.desc)
+			.orderby(table.name)
+			.limit(PAGE)
+			.offset(max(cint(start), 0))
+			.run(as_dict=True)
+		)
+		return self._dressed(rows)
+
+	def _first_pages(self) -> list:
+		if self.view == "converted":
+			return self.more(None, 0)
+		found, table = self._found(LEAD_FIELDS)
+		# one query for every column: the leads are numbered inside their status, newest first
+		place = (
+			RowNumber().over(table.status).orderby(table.modified, order=frappe.qb.desc).orderby(table.name)
+		)
+		numbered = found.select(place.as_("place"))
+		rows = (
+			frappe.qb.from_(numbered)
+			.select(*[Field(name, table=numbered) for name in LEAD_FIELDS])
+			.where(Field("place", table=numbered) <= PAGE)
+			.orderby(Field("modified", table=numbered), order=frappe.qb.desc)
+			.orderby(Field("name", table=numbered))
+			.run(as_dict=True)
+		)
+		return self._dressed(rows)
+
+	def _totals(self) -> dict:
+		found, table = self._found(["status"])
+		return dict(found.select(Count(table.name)).groupby(table.status).run())
+
+	def _found(self, fields: list[str]):
+		extra = {"lead_owner": self.owner} if self.owner else None
+		found, table = _found(LEAD, self.user, fields, self.text, self.reach, extra)
+		if self.view == "converted":
+			return found.where((table.converted == 1) | table.status.isin(self._statuses())), table
+		return found.where((table.converted == 0) & table.status.isin(self._statuses())), table
+
+	def _types(self) -> tuple:
+		return {"open": OPEN_TYPES, "converted": ("Won",), "lost": ("Lost",)}[self.view]
+
+	def _statuses(self) -> list[str]:
+		return [stage.name for stage in self.stages if stage.type in self._types()] or [""]
+
+	@staticmethod
+	def _dressed(rows: list) -> list:
+		_dress(LEAD, rows)
+		_add_follow_up(LEAD, rows)
+		return rows
 
 
 def counts(user: str) -> dict:
@@ -121,10 +204,22 @@ def counts(user: str) -> dict:
 
 
 def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra=None) -> list:
+	found, table = _found(doctype, user, fields, text, reach, extra)
+	rows = (
+		found.where(table.status.isin(statuses or [""]))
+		.orderby(table.modified, order=frappe.qb.desc)
+		.limit(OPEN_LIMIT if is_open else CLOSED_LIMIT)
+		.run(as_dict=True)
+	)
+	return _dress(doctype, rows)
+
+
+def _found(doctype, user, fields, text, reach="mine", extra=None):
+	"""The query over one of the user's Pipeline lists, with the search text and the caller's filters."""
 	if reach not in [r["value"] for r in scope.reaches(user)]:
 		frappe.throw(_("That list isn't one of yours. Pick another."), frappe.PermissionError)
 	found, table = scope.query(doctype, fields, user, mine=reach == "mine")
-	found = scope.narrow(found, table, doctype, reach).where(table.status.isin(statuses or [""]))
+	found = scope.narrow(found, table, doctype, reach)
 	for field, value in (extra or {}).items():
 		found = found.where(table[field] == value)
 	if text and text.strip():
@@ -132,11 +227,11 @@ def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra
 		found = found.where(
 			Criterion.any([table[f].like(pattern) for f in ("name", *SPEC[doctype]["title"])])
 		)
-	rows = (
-		found.orderby(table.modified, order=frappe.qb.desc)
-		.limit(OPEN_LIMIT if is_open else CLOSED_LIMIT)
-		.run(as_dict=True)
-	)
+	return found, table
+
+
+def _dress(doctype: str, rows: list) -> list:
+	"""Each row gets its title and its owner's full name."""
 	owners = _full_names({row.get(scope.OWNER[doctype]) for row in rows})
 	for row in rows:
 		row.doctype = doctype

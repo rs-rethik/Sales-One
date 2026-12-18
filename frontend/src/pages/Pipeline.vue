@@ -83,8 +83,26 @@
 							</button>
 						</div>
 					</section>
+					<!-- leads: the open ones, or the converted or lost ones -->
+					<section v-if="view === 'leads'" class="flex flex-col gap-2">
+						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Leads</h3>
+						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Leads">
+							<button
+								v-for="option in LEAD_VIEWS"
+								:key="option.value"
+								type="button"
+								role="radio"
+								:aria-checked="leadView === option.value"
+								class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+								:class="leadView === option.value ? selected : unselected"
+								@click="leadView = option.value"
+							>
+								{{ option.label }}
+							</button>
+						</div>
+					</section>
 					<!-- a phone's list: one stage, or all of them -->
-					<section v-if="phone && stageOptions.length" class="flex flex-col gap-2">
+					<section v-if="phone && stageOptions.length > 1" class="flex flex-col gap-2">
 						<h3 class="text-sm font-semibold text-ink-gray-8">Stage</h3>
 						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Stage">
 							<button
@@ -253,7 +271,7 @@
 				v-if="!leads.count && text && !phone"
 				class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
 			>
-				No open leads match your search.
+				No {{ leadView }} leads match your search.
 			</p>
 			<PipelineList
 				v-if="phone"
@@ -262,8 +280,10 @@
 				:days="leads.days"
 				:show-owner="reach !== 'mine'"
 				:searching="Boolean(text.trim())"
+				:state="leadView"
 				noun="leads"
 				@open="open"
+				@more="more"
 			/>
 			<PipelineBoard
 				v-else
@@ -273,6 +293,7 @@
 				noun="leads"
 				@open="open"
 				@move="move"
+				@more="more"
 			/>
 			<p class="text-sm text-ink-gray-5">{{ hint }}</p>
 		</template>
@@ -302,16 +323,29 @@ import { ui } from "@/ui";
 
 const router = useRouter();
 const route = useRoute();
+const LEAD = "CRM Lead";
+const DEAL = "CRM Deal";
 const view = ref("open");
+// which leads: open, converted or lost
+const leadView = ref("open");
+const LEAD_VIEWS = [
+	{ value: "open", label: "Open" },
+	{ value: "converted", label: "Converted" },
+	{ value: "lost", label: "Lost" },
+];
 const reaches = boot.reaches || [];
 // Team's "Their deals" opens the team list narrowed to one person (the server keeps it in scope)
 const reach = ref(reaches.some((r) => r.value === route.query.reach) ? route.query.reach : "mine");
 const owner = ref(reach.value === route.query.reach ? route.query.owner || "" : "");
-// who the user may pick on a team list (nobody, unless a regional manager or above)
+// who the user may pick on a team list: the team for a regional manager, and for a manager everyone
+// who owns a lead (or a deal) in Frappe CRM
 const people = ref([]);
-get("sales_one.api.pipeline.get_assignees")
-	.then((rows) => (people.value = rows))
-	.catch(() => {});
+function loadPeople() {
+	if (reaches.length < 2) return;
+	get("sales_one.api.pipeline.get_owners", { doctype: view.value === "leads" ? LEAD : DEAL })
+		.then((rows) => (people.value = rows))
+		.catch(() => {});
+}
 // a person picked from Team stays on the row even if they aren't on the list
 const shownPeople = computed(() =>
 	owner.value && !people.value.some((p) => p.name === owner.value)
@@ -369,7 +403,8 @@ const DEAL_VIEWS = [
 const subtitle = computed(() => {
 	if (view.value === "open" && deals.value)
 		return `${money(deals.value.value)} open · ${deals.value.count} deals`;
-	if (view.value === "leads" && leads.value) return `${leads.value.count} open leads`;
+	if (view.value === "leads" && leads.value)
+		return `${leads.value.count.toLocaleString("en-IN")} ${leadView.value} leads`;
 	return "";
 });
 
@@ -383,6 +418,7 @@ const stageOptions = computed(() => {
 const filterCount = computed(
 	() =>
 		Number(["won", "lost"].includes(view.value)) +
+		Number(view.value === "leads" && leadView.value !== "open") +
 		Number(Boolean(stage.value)) +
 		Number(reach.value !== "mine") +
 		Number(Boolean(owner.value))
@@ -391,7 +427,10 @@ const filterSummary = computed(() => {
 	const person = shownPeople.value.find((p) => p.name === owner.value);
 	return [
 		["won", "lost"].includes(view.value) && `${view.value === "won" ? "Won" : "Lost"} deals`,
-		["open", "leads"].includes(view.value) && (stage.value || "All stages"),
+		view.value === "leads" &&
+			leadView.value !== "open" &&
+			`${LEAD_VIEWS.find((option) => option.value === leadView.value).label} leads`,
+		stageOptions.value.length > 1 && (stage.value || "All stages"),
 		reaches.find((r) => r.value === reach.value)?.label,
 		person && firstName(person.full_name),
 	]
@@ -401,26 +440,53 @@ const filterSummary = computed(() => {
 
 function clearFilters() {
 	if (view.value !== "leads") view.value = "open";
+	leadView.value = "open";
 	stage.value = "";
 	reach.value = "mine";
 	owner.value = "";
+}
+
+const query = () => ({
+	text: text.value.trim() || undefined,
+	reach: reach.value,
+	owner: owner.value || undefined,
+});
+
+// A status column shows a page of its leads; this reads the next page under them.
+async function more(column) {
+	column.loading = true;
+	try {
+		const rows = await get("sales_one.api.pipeline.get_more_leads", {
+			...query(),
+			view: leadView.value,
+			stage: column.stage,
+			start: column.rows.length,
+		});
+		const shownNames = new Set(column.rows.map((row) => row.name));
+		const fresh = rows.filter((row) => !shownNames.has(row.name));
+		column.rows.push(...fresh);
+		// nothing new came: the list changed meanwhile, so the count follows what is there
+		if (!fresh.length) column.count = column.rows.length;
+	} catch (e) {
+		toast.error("More leads couldn't be loaded", errorText(e, "Try again."));
+	} finally {
+		column.loading = false;
+	}
 }
 
 async function load() {
 	loading.value = true;
 	error.value = "";
 	try {
-		const query = { text: text.value.trim() || undefined, reach: reach.value };
 		if (view.value === "leads")
 			leads.value = await get("sales_one.api.pipeline.get_leads", {
-				...query,
-				owner: owner.value || undefined,
+				...query(),
+				view: leadView.value,
 			});
 		else
 			deals.value = await get("sales_one.api.pipeline.get_deals", {
-				...query,
+				...query(),
 				view: view.value,
-				owner: owner.value || undefined,
 			});
 		loaded.value = true;
 	} catch (e) {
@@ -483,8 +549,10 @@ function shift(row, from, to) {
 	from.rows = from.rows.filter((r) => r !== row);
 	to.rows = [row, ...to.rows];
 	row.status = to.stage;
+	// a lead column counts every lead of its status, not only the ones on the screen
+	from.count -= 1;
+	to.count += 1;
 	for (const column of [from, to]) {
-		column.count = column.rows.length;
 		if ("value" in column)
 			column.value = column.rows.reduce((sum, r) => sum + (r.deal_value || 0), 0);
 	}
@@ -497,8 +565,9 @@ watch(reach, (value) => {
 watch(owner, (value) => {
 	if (!value) router.replace({ query: {} });
 });
-watch(view, () => (stage.value = ""));
-watch([view, reach, owner], () => {
+watch([view, leadView], () => (stage.value = ""));
+watch(() => view.value === "leads", loadPeople, { immediate: true });
+watch([view, leadView, reach, owner], () => {
 	loaded.value = false;
 	deals.value = null;
 	leads.value = null;
