@@ -291,17 +291,20 @@ def assignees(user: str | None = None) -> list[dict]:
 
 def owners(doctype: str, user: str | None = None) -> list[dict]:
 	"""Whose records a team list can be narrowed to. A manager reaches every lead and deal in Frappe
-	CRM, so they get everyone who owns one, Sales One user or not; the others get ``assignees``."""
+	CRM, so they get every Sales Person who owns one, Sales One user or not (an owner with no Sales
+	Person, such as office staff, is left out); the others get ``assignees``."""
 	_require(doctype, "read")
 	if not get(user).everything:
 		return assignees(user)
+	sales_people, sales_person, employee = _user_of_sales_person()
 	table, person = frappe.qb.DocType(doctype), frappe.qb.DocType("User")
+	owning = frappe.qb.from_(table).select(table[OWNER[doctype]]).distinct()
 	return (
-		frappe.qb.from_(table)
-		.join(person)
-		.on(person.name == table[OWNER[doctype]])
+		sales_people.join(person)
+		.on(person.name == employee.user_id)
 		.select(person.name, person.full_name)
 		.distinct()
+		.where((sales_person.enabled == 1) & person.name.isin(owning))
 		.orderby(person.full_name)
 		.run(as_dict=True)
 	)
