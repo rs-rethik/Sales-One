@@ -25,9 +25,10 @@
 			<p v-if="!column.rows.length" class="px-1 text-sm text-ink-gray-5">
 				No {{ noun }} here.
 			</p>
+			<ShowMore :column="column" @more="emit('more', column)" />
 		</section>
 		<p v-if="!shown.length" class="panel px-4 py-4 text-base text-ink-gray-6">
-			No open {{ noun }}{{ searching ? " match" : "" }}.
+			No {{ state }} {{ noun }}{{ searching ? " match" : "" }}.
 		</p>
 	</div>
 </template>
@@ -37,6 +38,7 @@
 // under another. A card opens its quick look; the stage changes from the record's status chip.
 import { computed } from "vue";
 import BoardCard from "@/components/BoardCard.vue";
+import ShowMore from "@/components/ShowMore.vue";
 import { cardBadge, money } from "@/utils/format";
 
 const props = defineProps({
@@ -46,9 +48,11 @@ const props = defineProps({
 	days: { type: Number, default: 0 },
 	showOwner: { type: Boolean, default: false },
 	noun: { type: String, default: "deals" },
+	// which of them the list holds: open, converted or lost
+	state: { type: String, default: "open" },
 	searching: { type: Boolean, default: false },
 });
-const emit = defineEmits(["open"]);
+const emit = defineEmits(["open", "more"]);
 
 const shown = computed(() =>
 	props.stage
