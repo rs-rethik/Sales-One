@@ -1,586 +1,499 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody title="New deal" subtitle="Business you expect to win" back="Back" width="sm">
+		<PageBody
+			title="New deal"
+			subtitle="Customer knows the fabric, colour and quantity"
+			back="Back"
+			width="sm"
+		>
 			<ExistingRecord
 				v-if="found"
 				:found="found"
-				@deal="useOrganization(found.organization)"
+				@deal="searchCustomer(found.organization)"
 			/>
 
-			<!-- 1. organisation: an existing one shows what the CRM knows, a new one asks for it -->
-			<SectionLabel label="Organisation" />
-			<section v-if="organization" class="panel flex flex-col">
-				<div class="flex items-center gap-3 px-4 py-3">
-					<InitialsAvatar :name="organization.title" size="sm" />
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base font-medium text-ink-gray-9">{{
-							organization.title
-						}}</span>
-						<span class="text-sm text-ink-gray-6">{{
-							organization.name ? "In the CRM" : "New organisation"
-						}}</span>
-					</span>
-					<button
-						type="button"
-						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						@click="changeOrganization"
-					>
-						Change
-					</button>
-				</div>
-
-				<template v-if="organization.name">
-					<div
-						v-if="!details"
-						class="mx-4 mb-4 h-16 animate-pulse rounded-field bg-surface-gray-2"
-						aria-busy="true"
-					/>
-					<dl
-						v-else-if="facts.length"
-						class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-gray-1 px-4 py-3"
-					>
-						<div v-for="fact in facts" :key="fact.label" class="flex min-w-0 flex-col">
-							<dt class="text-sm text-ink-gray-5">{{ fact.label }}</dt>
-							<dd class="truncate text-base text-ink-gray-9">{{ fact.value }}</dd>
-						</div>
-					</dl>
-					<p
-						v-else
-						class="border-t border-outline-gray-1 px-4 py-3 text-sm text-ink-gray-6"
-					>
-						No other details saved for it yet.
-					</p>
-				</template>
-
-				<div v-else class="flex flex-col gap-4 border-t border-outline-gray-1 px-4 py-4">
-					<FormField v-slot="{ id }" label="Website">
-						<input
-							:id="id"
-							v-model="newOrg.website"
-							type="url"
-							inputmode="url"
-							class="field"
-							placeholder="prakashknits.in"
-						/>
-					</FormField>
-					<div class="grid grid-cols-2 gap-3">
-						<FormField v-slot="{ id }" label="Industry">
-							<SelectField
-								:id="id"
-								v-model="newOrg.industry"
-								:options="options.industries"
-								label="Industry"
-							/>
-						</FormField>
-						<FormField v-slot="{ id }" label="Territory">
-							<SelectField
-								:id="id"
-								v-model="newOrg.territory"
-								:options="options.territories"
-								label="Territory"
-							/>
-						</FormField>
-					</div>
-					<FormField v-if="options.employee_ranges.length" label="Employees">
-						<ChoicePills
-							v-model="newOrg.no_of_employees"
-							:options="options.employee_ranges"
-						/>
-					</FormField>
-					<FormField v-slot="{ id }" label="Annual revenue (₹)">
-						<input
-							:id="id"
-							v-model="newOrg.annual_revenue"
-							type="number"
-							min="0"
-							inputmode="decimal"
-							class="field tabular-nums"
-							placeholder="0"
-						/>
-					</FormField>
-				</div>
-			</section>
-			<FormField v-else v-slot="{ id }" label="Organisation name">
-				<input
-					:id="id"
-					v-model="orgText"
-					type="search"
-					class="field"
-					placeholder="Search or type a new name"
-					autocomplete="off"
-				/>
-				<ul v-if="orgText.trim()" class="panel flex flex-col">
-					<li v-for="row in orgRows" :key="row.name">
-						<button
-							type="button"
-							class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-							@click="useOrganization(row.name, row.organization_name)"
-						>
-							<InitialsAvatar :name="row.organization_name" size="sm" />
-							<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
-								row.organization_name
-							}}</span>
-							<span class="shrink-0 text-sm text-ink-gray-5">{{
-								row.territory
-							}}</span>
-						</button>
-					</li>
-					<li v-if="!orgExact">
-						<button
-							type="button"
-							class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
-							:class="!orgRows.length && 'border-t-0'"
-							@click="newOrganization"
-						>
-							<LucidePlus class="size-4" /> New organisation “{{ orgText.trim() }}”
-						</button>
-					</li>
-				</ul>
-			</FormField>
-
-			<!-- 2. contact: someone already saved, or a new person -->
-			<SectionLabel label="Contact" />
-			<section v-if="contact" class="panel flex flex-col">
-				<div class="flex items-center gap-3 px-4 py-3">
-					<InitialsAvatar :name="contact.full_name || contact.name" size="sm" />
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base font-medium text-ink-gray-9">{{
-							contact.full_name || contact.name
-						}}</span>
-						<span class="truncate text-sm text-ink-gray-6">{{
-							contact.designation || contact.company_name || "Saved contact"
-						}}</span>
-					</span>
-					<button
-						type="button"
-						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						@click="contact = null"
-					>
-						Change
-					</button>
-				</div>
-				<dl
-					class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-gray-1 px-4 py-3"
+			<!-- 1. customer: an ERPNext customer, or a new name set up after saving -->
+			<SectionLabel label="Customer *" />
+			<button
+				v-if="!customer"
+				type="button"
+				class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+				@click="openCustomers()"
+			>
+				<LucideSearch class="size-4" /> Choose the customer
+			</button>
+			<section v-else class="panel flex items-center gap-3 px-4 py-3">
+				<InitialsAvatar :name="customer.customer_name" />
+				<span class="flex min-w-0 flex-1 flex-col">
+					<span class="truncate text-base font-semibold text-ink-gray-9">{{
+						customer.customer_name
+					}}</span>
+					<span class="truncate text-sm text-ink-gray-6">{{ customerLine }}</span>
+				</span>
+				<button
+					type="button"
+					class="rounded-control px-2 py-1 text-sm font-semibold text-brand-ink hover:bg-surface-gray-2 active:bg-surface-gray-3"
+					@click="openCustomers()"
 				>
-					<div class="flex min-w-0 flex-col">
-						<dt class="text-sm text-ink-gray-5">Mobile</dt>
-						<dd class="truncate text-base tabular-nums text-ink-gray-9">
-							{{ contact.mobile_no || "—" }}
-						</dd>
-					</div>
-					<div class="flex min-w-0 flex-col">
-						<dt class="text-sm text-ink-gray-5">Email</dt>
-						<dd class="truncate text-base text-ink-gray-9">
-							{{ contact.email_id || "—" }}
-						</dd>
-					</div>
-				</dl>
+					Change
+				</button>
 			</section>
+			<p
+				v-if="details?.long_overdue > 0"
+				class="flex items-start gap-2 rounded-card bg-surface-amber-2 px-4 py-3 text-sm text-ink-amber-8"
+			>
+				<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" />
+				{{ rupees(details.long_overdue) }} overdue for more than 60 days. Accounts may hold
+				dispatch.
+			</p>
 
-			<section v-else-if="newContact" class="panel flex flex-col gap-4 p-4">
-				<div class="flex items-center justify-between">
-					<span class="text-base font-medium text-ink-gray-9">New contact</span>
-					<button
-						type="button"
-						class="rounded-control px-2 py-1 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-						@click="newContact = false"
-					>
-						Search instead
-					</button>
-				</div>
-				<div class="grid grid-cols-2 gap-3">
-					<FormField v-slot="{ id }" label="First name">
-						<input
-							:id="id"
-							v-model="form.first_name"
-							type="text"
-							class="field"
-							placeholder="Senthil"
-						/>
-					</FormField>
-					<FormField v-slot="{ id }" label="Last name">
-						<input
-							:id="id"
-							v-model="form.last_name"
-							type="text"
-							class="field"
-							placeholder="Kumar"
-						/>
-					</FormField>
-				</div>
-				<FormField v-slot="{ id }" label="Mobile">
-					<MobileInput :id="id" v-model="form.mobile_no" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Email">
-					<EmailInput
-						:id="id"
-						v-model="form.email"
-						placeholder="senthil@prakashknits.in"
-					/>
-				</FormField>
-			</section>
-
-			<template v-else>
-				<FormField v-slot="{ id }" label="Find the contact">
-					<input
-						:id="id"
-						v-model="contactText"
-						type="search"
-						class="field"
-						placeholder="Name, mobile or email"
-						autocomplete="off"
-					/>
-				</FormField>
-				<section class="panel flex flex-col">
-					<p
-						v-if="!contactText.trim() && contactRows.length && organization"
-						class="px-4 pb-1 pt-3 text-sm text-ink-gray-6"
-					>
-						People at {{ organization.title }}
-					</p>
-					<button
-						v-for="row in contactRows"
-						:key="row.name"
-						type="button"
-						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-						@click="pickContact(row)"
-					>
-						<InitialsAvatar :name="row.full_name || row.name" size="sm" />
+			<!-- 2. contact: the one last used for this customer, or a new person -->
+			<template v-if="customer">
+				<SectionLabel label="Contact *" />
+				<div
+					v-if="loadingCustomer"
+					class="h-16 animate-pulse rounded-card bg-surface-gray-2"
+				/>
+				<template v-else>
+					<section v-if="contact" class="panel flex items-center gap-3 px-4 py-3">
+						<InitialsAvatar :name="contact.full_name || contact.name" />
 						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								row.full_name || row.name
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6">{{
-								contactLine(row)
+							<span class="truncate text-base text-ink-gray-9">
+								<strong class="font-semibold">{{
+									contact.full_name || contact.name
+								}}</strong>
+								<template v-if="contact.designation">
+									· {{ contact.designation }}</template
+								>
+							</span>
+							<span class="truncate text-sm tabular-nums text-ink-gray-6">{{
+								[
+									contact.mobile_no,
+									contact.last_deal &&
+										`last deal ${shortDate(contact.last_deal)}`,
+									contact.isNew && "new contact",
+								]
+									.filter(Boolean)
+									.join(" · ")
 							}}</span>
 						</span>
-					</button>
+						<button
+							type="button"
+							class="rounded-control px-2 py-1 text-sm font-semibold text-brand-ink hover:bg-surface-gray-2 active:bg-surface-gray-3"
+							@click="contactSheet = true"
+						>
+							Change
+						</button>
+					</section>
 					<button
+						v-else
 						type="button"
-						class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-4 py-3 text-left text-base font-medium text-brand-ink first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-						@click="startNewContact"
+						class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+						@click="contactSheet = true"
 					>
-						<LucidePlus class="size-4" />
-						{{
-							contactText.trim()
-								? `New contact “${contactText.trim()}”`
-								: "New contact"
-						}}
+						<LucideUserPlus class="size-4" />
+						{{ contacts.length ? "Choose the contact" : "Add the contact" }}
 					</button>
-				</section>
+					<p v-if="contact && contactAuto" class="px-1 text-sm text-ink-gray-6">
+						Filled in automatically: the contact last used for this customer
+					</p>
+				</template>
 			</template>
 
-			<!-- 3. the deal: its products (at least one), source and an existing customer -->
-			<SectionLabel label="Deal" />
-			<CaptureProducts v-model="items" simple title="Products" />
-			<FormField
-				v-if="formOptions.can_pick_customer"
-				v-slot="{ id }"
-				label="Existing customer"
+			<!-- 3. fabrics: one line per colour, each with its quantity and the typed rate -->
+			<SectionLabel label="Fabrics *" />
+			<DealFabricCard
+				v-for="(line, index) in lines"
+				:key="line.item_code"
+				:line="line"
+				@update="lines[index] = $event"
+				@remove="lines.splice(index, 1)"
+			/>
+			<button
+				type="button"
+				class="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-outline-gray-3 px-4 py-4 text-base font-semibold text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+				@click="fabricSheet = true"
 			>
-				<CustomerPicker :id="id" v-model="customer" />
-			</FormField>
-			<FormField v-slot="{ id }" label="Source">
-				<SelectField
-					:id="id"
-					v-model="form.source"
-					:options="formOptions.sources"
-					label="Source"
-					placeholder="Not known"
-					allow-empty
-				/>
-			</FormField>
-			<div class="grid grid-cols-2 gap-3">
-				<FormField v-slot="{ id }" label="Expected value (₹)">
-					<input
-						:id="id"
-						v-model="form.expected_deal_value"
-						type="number"
-						min="0"
-						inputmode="decimal"
-						class="field tabular-nums"
-						:placeholder="productsTotal ? String(productsTotal) : '0'"
-					/>
-				</FormField>
-				<FormField v-slot="{ id }" label="Expected closing">
-					<input
-						:id="id"
-						v-model="form.expected_closure_date"
-						type="date"
-						:min="today"
-						class="field"
-					/>
-				</FormField>
+				<LucidePlus class="size-4" /> Add fabric
+			</button>
+			<div v-if="lines.length" class="flex flex-col gap-0.5 px-1">
+				<div class="flex items-baseline justify-between gap-3">
+					<span class="text-base font-semibold text-ink-gray-9">Deal value</span>
+					<span class="text-2xl font-bold tabular-nums text-ink-gray-9">{{
+						rupees(dealValue)
+					}}</span>
+				</div>
+				<p class="text-sm text-ink-gray-6">{{ totalLine }} · worked out from qty × rate</p>
 			</div>
+
+			<!-- 4. source and the next action, which becomes a task -->
+			<SectionLabel label="Source *" />
+			<ChoicePills v-model="form.source" :options="sourceChips" />
+			<button
+				v-if="moreSources"
+				type="button"
+				class="self-start px-1 text-sm font-semibold text-brand-ink"
+				@click="allSources = true"
+			>
+				More sources…
+			</button>
+
+			<SectionLabel label="Next action *" />
+			<div class="grid grid-cols-2 gap-2" role="radiogroup">
+				<button
+					v-for="{ label: action } in options.next_actions"
+					:key="action"
+					type="button"
+					role="radio"
+					:aria-checked="form.next_action === action"
+					class="tap min-h-12 rounded-card border px-3 py-2 text-sm font-medium"
+					:class="
+						form.next_action === action
+							? 'border-brand bg-surface-green-1 text-ink-green-8'
+							: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+					"
+					@click="pickAction(action)"
+				>
+					{{ action }}
+				</button>
+			</div>
+			<template v-if="form.next_action">
+				<FormField label="Due *">
+					<div class="flex flex-wrap gap-2" role="radiogroup">
+						<button
+							v-for="choice in dueChoices()"
+							:key="choice.label"
+							type="button"
+							role="radio"
+							:aria-checked="!pickingDate && form.due_date === choice.date"
+							class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+							:class="
+								!pickingDate && form.due_date === choice.date
+									? 'border-transparent bg-brand-soft text-brand-ink'
+									: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+							"
+							@click="
+								pickingDate = false;
+								form.due_date = choice.date;
+							"
+						>
+							{{ choice.label }}
+						</button>
+						<button
+							type="button"
+							class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+							:class="
+								pickingDate
+									? 'border-transparent bg-brand-soft text-brand-ink'
+									: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+							"
+							@click="pickingDate = true"
+						>
+							Date
+						</button>
+					</div>
+				</FormField>
+				<input
+					v-if="pickingDate"
+					v-model="form.due_date"
+					type="date"
+					:min="today"
+					class="field"
+					aria-label="Due date"
+				/>
+				<p v-if="form.due_date" class="px-1 text-sm text-ink-gray-6">
+					Creates a task for you: “{{ taskTitle }}” · due
+					{{ dayjs(form.due_date).format("D MMM") }}
+				</p>
+			</template>
+
+			<!-- 5. remarks, kept as a note on the deal -->
+			<SectionLabel label="More details (optional)" />
+			<textarea
+				v-model="form.remarks"
+				rows="3"
+				maxlength="2000"
+				class="field min-h-24 py-3"
+				placeholder="Remarks: customer wants a softer hand feel than the last lot…"
+				aria-label="Remarks"
+			/>
+			<p class="px-1 text-sm text-ink-gray-6">
+				Stage is set to the first stage of the deal flow · Owner: you
+			</p>
 		</PageBody>
-		<FormFooter
-			label="Save deal"
-			:note="footerNote"
-			:error="error"
-			:loading="saving"
-			:disabled="!ready"
-			@submit="save"
+
+		<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
+			<div class="page-frame">
+				<div class="page-col page-col-sm flex flex-col gap-2 py-3">
+					<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
+						{{ error }}
+					</p>
+					<p v-else class="text-center text-sm text-ink-gray-5">{{ footerNote }}</p>
+					<div class="grid grid-cols-[2fr_3fr] gap-2">
+						<Button
+							size="lg"
+							class="btn-lg"
+							:disabled="!ready || Boolean(saving)"
+							:loading="saving === 'quote'"
+							@click="save('quote')"
+						>
+							Save &amp; quote
+						</Button>
+						<Button
+							variant="solid"
+							size="lg"
+							class="btn-lg"
+							:disabled="!ready || Boolean(saving)"
+							:loading="saving === 'deal'"
+							@click="save('deal')"
+						>
+							Save deal
+						</Button>
+					</div>
+				</div>
+			</div>
+		</footer>
+
+		<DealCustomerSheet
+			v-model="customerSheet"
+			:initial-text="customerText"
+			@pick="pickCustomer"
+			@new="newCustomer"
+		/>
+		<DealContactSheet
+			v-model="contactSheet"
+			:customer-name="customer?.customer_name || ''"
+			:contacts="contacts"
+			:selected="contact?.isNew ? '' : contact?.name || ''"
+			:draft="contact?.isNew ? contact : null"
+			@pick="pickContact"
+			@new="pickNewContact"
+		/>
+		<AddFabricSheet
+			v-model="fabricSheet"
+			:customer="customer?.isNew ? '' : customer?.name || ''"
+			:customer-name="customer?.customer_name || ''"
+			:lines="lines"
+			@add="addLine"
 		/>
 	</div>
 </template>
 
 <script setup>
 import dayjs from "dayjs";
-import { computed, reactive, ref, watch } from "vue";
+import { Button } from "frappe-ui";
+import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import CaptureProducts from "@/components/CaptureProducts.vue";
+import AddFabricSheet from "@/components/AddFabricSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
-import CustomerPicker from "@/components/CustomerPicker.vue";
+import DealContactSheet from "@/components/DealContactSheet.vue";
+import DealCustomerSheet from "@/components/DealCustomerSheet.vue";
+import DealFabricCard from "@/components/DealFabricCard.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
-import EmailInput from "@/components/EmailInput.vue";
 import FormField from "@/components/FormField.vue";
-import FormFooter from "@/components/FormFooter.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
-import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
-import SelectField from "@/components/SelectField.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
 import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
-import { emailProblem } from "@/utils/email";
-import { money } from "@/utils/format";
-import { formOptions, loadFormOptions } from "@/utils/options";
+import { quantity, rupees } from "@/utils/format";
+import {
+	SOURCE_CHIPS,
+	dueChoices,
+	lastSaved,
+	lineAmount,
+	quoteRoute,
+	shortDate,
+	unitLabel,
+} from "@/utils/quickDeal";
 
 const route = useRoute();
 const router = useRouter();
 const today = dayjs().format("YYYY-MM-DD");
 
-const organization = ref(null); // { name, title }: name is empty for a new one
-const details = ref(null); // what the CRM has on an existing organisation
-const orgText = ref("");
-const orgRows = ref([]);
-const options = reactive({ industries: [], territories: [], employee_ranges: [] });
-const newOrg = reactive({
-	website: "",
-	industry: "",
-	territory: "",
-	no_of_employees: "",
-	annual_revenue: "",
-});
+const options = reactive({ sources: [], next_actions: [] });
+const customer = ref(null); // { name, customer_name, territory, gstin } or { isNew, customer_name }
+const details = ref(null); // the picked customer's card: long overdue, city, contacts
+const loadingCustomer = ref(false);
+const contact = ref(null); // a saved contact, or { isNew, first_name, mobile_no, ... }
+const contactAuto = ref(false);
+const lines = ref([]);
+const form = reactive({ source: "", next_action: "", due_date: "", remarks: "" });
+const pickingDate = ref(false);
+const allSources = ref(false);
 
-const contact = ref(null); // a saved contact
-const newContact = ref(false);
-const contactText = ref("");
-const contactRows = ref([]);
-const form = reactive({
-	first_name: "",
-	last_name: "",
-	mobile_no: route.query.mobile || "",
-	email: "",
-	expected_deal_value: "",
-	expected_closure_date: "",
-	source: "",
-});
-const items = ref([]); // the catalogue's lines: item_code, qty, rate
-const customer = ref(null); // an existing ERPNext customer, picked or not
-
+const customerSheet = ref(false);
+const customerText = ref("");
+const contactSheet = ref(false);
+const fabricSheet = ref(false);
 const found = ref(null);
-const saving = ref(false);
+const saving = ref(""); // "deal" or "quote" while saving
 const error = ref("");
-let orgTimer = null;
-let contactTimer = null;
 
-const orgExact = computed(() =>
-	orgRows.value.some(
-		(r) => r.organization_name.toLowerCase() === orgText.value.trim().toLowerCase()
-	)
-);
-const facts = computed(() => {
-	const d = details.value || {};
-	return [
-		{ label: "Website", value: d.website },
-		{ label: "Industry", value: d.industry },
-		{ label: "Territory", value: d.territory },
-		{ label: "City", value: d.city },
-		{ label: "Employees", value: d.no_of_employees },
-		{
-			label: "Annual revenue",
-			value: d.annual_revenue ? money(d.annual_revenue, d.currency || "INR") : "",
-		},
-	].filter((f) => f.value);
+const contacts = computed(() => details.value?.contacts || []);
+const customerLine = computed(() => {
+	if (customer.value?.isNew) return "New customer · set up after saving";
+	const city = details.value?.city || customer.value?.territory;
+	const gstin = customer.value?.gstin || details.value?.gstin;
+	return [city, gstin ? `GSTIN ${gstin}` : "No GSTIN"].filter(Boolean).join(" · ");
 });
-const hasContact = computed(() =>
-	Boolean(contact.value || (newContact.value && form.first_name.trim()))
+const sourceChips = computed(() =>
+	allSources.value ? options.sources : options.sources.slice(0, SOURCE_CHIPS)
 );
-const ratesMissing = computed(() => items.value.some((line) => line.rate == null));
-// the expected value, when left empty, is the products' total before tax (sales_one/deal_form.py)
-const productsTotal = computed(() =>
-	items.value.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0)
-);
-const ready = computed(
-	() =>
-		Boolean(organization.value) &&
-		hasContact.value &&
-		!emailProblem(form.email) &&
-		items.value.length > 0 &&
-		!ratesMissing.value
-);
-const footerNote = computed(() => {
-	if (ready.value) return "The deal starts at the first stage and is yours.";
-	if (organization.value && hasContact.value)
-		return items.value.length
-			? "Type the rate for every product."
-			: "Now add at least one product.";
-	if (!organization.value && !hasContact.value)
-		return "Add the organisation and the contact, in any order.";
-	return !organization.value
-		? "Now add the organisation."
-		: "Now pick the contact, or add a new one with a first name.";
+const moreSources = computed(() => !allSources.value && options.sources.length > SOURCE_CHIPS);
+const dealValue = computed(() => lines.value.reduce((sum, line) => sum + lineAmount(line), 0));
+const totalLine = computed(() => {
+	const count = `${lines.value.length} ${lines.value.length === 1 ? "fabric" : "fabrics"}`;
+	const units = new Set(lines.value.map((line) => unitLabel(line.uom)));
+	if (units.size !== 1) return count;
+	const qty = lines.value.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+	return `${quantity(qty, [...units][0])} · ${count}`;
 });
-const contactLine = (row) =>
+const taskTitle = computed(() => {
+	const action = options.next_actions.find((row) => row.label === form.next_action);
+	return (action?.task || "").replace("{0}", customer.value?.customer_name || "the customer");
+});
+const missing = computed(() =>
 	[
-		row.designation,
-		row.mobile_no,
-		row.email_id,
-		row.company_name !== organization.value?.name && row.company_name,
-	]
-		.filter(Boolean)
-		.join(" · ");
+		!customer.value && "customer",
+		!contact.value && "contact",
+		!lines.value.length && "fabric",
+		lines.value.some((line) => !(line.qty > 0)) && "quantity",
+		lines.value.some((line) => !(line.rate > 0)) && "rate",
+		!form.source && "source",
+		!form.next_action && "next action",
+		form.next_action && !form.due_date && "due date",
+	].filter(Boolean)
+);
+const ready = computed(() => !missing.value.length);
+const footerNote = computed(() =>
+	ready.value ? "All required fields done" : `Still needed: ${missing.value.join(", ")}`
+);
 
-watch(orgText, (value) => {
-	clearTimeout(orgTimer);
-	if (!value.trim()) {
-		orgRows.value = [];
-		return;
-	}
-	orgTimer = setTimeout(async () => {
-		try {
-			orgRows.value = await get("sales_one.api.create.search_organizations", {
-				text: value.trim(),
-			});
-		} catch {
-			orgRows.value = [];
-		}
-	}, 250);
-});
-
-watch(contactText, (value) => {
-	clearTimeout(contactTimer);
-	contactTimer = setTimeout(() => loadContacts(value.trim()), 250);
-});
-
-async function loadContacts(text = "") {
-	if (!text && !organization.value?.name) {
-		contactRows.value = [];
-		return;
-	}
-	try {
-		contactRows.value = await get("sales_one.api.create.search_contacts", {
-			text,
-			organization: organization.value?.name || undefined,
-		});
-	} catch {
-		contactRows.value = [];
-	}
+function openCustomers(text = "") {
+	customerText.value = text;
+	customerSheet.value = true;
 }
 
-// Either one can come first: a picked contact keeps its place when the organisation is set.
-async function useOrganization(name, title = name) {
+function searchCustomer(name) {
 	found.value = null;
-	organization.value = { name, title };
+	openCustomers(name || "");
+}
+
+async function pickCustomer(row) {
+	customerSheet.value = false;
+	found.value = null;
+	customer.value = row;
+	contact.value = null;
+	contactAuto.value = false;
 	details.value = null;
+	loadingCustomer.value = true;
 	try {
-		details.value = await get("sales_one.api.create.get_organization", { name });
-		organization.value.title = details.value.title;
-		if (!contactText.value.trim()) contactRows.value = details.value.contacts;
-	} catch (e) {
-		error.value = errorText(e, "The organisation couldn't be loaded. Try again.");
-		details.value = {};
-	}
-}
-
-async function newOrganization() {
-	organization.value = { name: "", title: orgText.value.trim() };
-	if (!contactText.value.trim()) contactRows.value = [];
-	// a new organisation has no saved people yet: start with a new contact, unless one is picked
-	if (!contact.value) newContact.value = true;
-	if (!options.industries.length) {
-		try {
-			Object.assign(options, await get("sales_one.api.create.get_deal_options"));
-		} catch {
-			/* the lists stay empty; the name alone still makes the organisation */
+		details.value = await get("sales_one.api.deal_capture.get_deal_customer", {
+			name: row.name,
+		});
+		// the contact last used for this customer, else its main one
+		const first = details.value.contacts[0];
+		if (first && (first.last_deal || first.is_primary_contact)) {
+			contact.value = first;
+			contactAuto.value = true;
 		}
+	} catch (e) {
+		error.value = errorText(e, "The customer couldn't be loaded. Try again.");
+	} finally {
+		loadingCustomer.value = false;
 	}
 }
 
-function changeOrganization() {
-	organization.value = null;
-	details.value = null;
-	if (!contactText.value.trim()) contactRows.value = [];
+function newCustomer(name) {
+	customerSheet.value = false;
+	found.value = null;
+	customer.value = { isNew: true, name: "", customer_name: name };
+	details.value = { contacts: [] };
+	contact.value = null;
+	contactAuto.value = false;
+	contactSheet.value = true;
 }
 
-// A contact picked first brings their organisation with them, when it is in the CRM.
 function pickContact(row) {
 	contact.value = row;
-	newContact.value = false;
-	if (row.organization && !organization.value) useOrganization(row.organization);
+	contactAuto.value = false;
+	contactSheet.value = false;
 }
 
-function startNewContact() {
-	const text = contactText.value.trim();
-	newContact.value = true;
-	if (!text) return;
-	// what was typed in the search fills the matching field
-	if (/^[\d\s+()-]+$/.test(text)) form.mobile_no = text;
-	else if (text.includes("@")) form.email = text;
-	else {
-		const [first, ...rest] = text.split(/\s+/);
-		form.first_name = first;
-		form.last_name = rest.join(" ");
-	}
+function pickNewContact(person) {
+	contact.value = { isNew: true, name: "", ...person };
+	contactAuto.value = false;
+	contactSheet.value = false;
 }
 
-async function save() {
-	saving.value = true;
+// one line per item: the same fabric, colour and dia again updates its line
+function addLine(line) {
+	const index = lines.value.findIndex((row) => row.item_code === line.item_code);
+	if (index >= 0) lines.value[index] = line;
+	else lines.value.push(line);
+}
+
+function pickAction(action) {
+	form.next_action = form.next_action === action ? "" : action;
+	if (form.next_action && !form.due_date) form.due_date = dueChoices()[1].date;
+}
+
+async function save(then) {
+	saving.value = then;
 	error.value = "";
 	found.value = null;
-	const org = organization.value;
-	const person = contact.value
-		? { contact: contact.value.name }
-		: {
-				first_name: form.first_name,
-				last_name: form.last_name,
-				mobile_no: form.mobile_no,
-				email: form.email,
-		  };
+	const person = contact.value.isNew
+		? {
+				first_name: contact.value.first_name,
+				last_name: contact.value.last_name,
+				mobile_no: contact.value.mobile_no,
+				email: contact.value.email,
+				designation: contact.value.designation,
+		  }
+		: { contact: contact.value.name };
 	try {
-		const result = await post("sales_one.api.create.create_deal", {
+		const result = await post("sales_one.api.deal_capture.create_quick_deal", {
 			values: {
-				...(org.name
-					? { organization: org.name }
-					: { organization_name: org.title, ...newOrg }),
+				...(customer.value.isNew
+					? { organization_name: customer.value.customer_name }
+					: { customer: customer.value.name }),
 				...person,
-				expected_deal_value: form.expected_deal_value,
-				expected_closure_date: form.expected_closure_date,
 				source: form.source,
-				customer: customer.value?.name || "",
-				items: items.value.map((line) => ({
+				next_action: form.next_action,
+				due_date: form.due_date,
+				remarks: form.remarks,
+				items: lines.value.map((line) => ({
 					item_code: line.item_code,
-					qty: line.qty || 0,
+					qty: line.qty,
 					rate: line.rate,
 				})),
 			},
 		});
 		if (result.existing) {
 			found.value = result.existing;
+			window.scrollTo({ top: 0, behavior: "smooth" });
 			return;
 		}
 		refreshCounts();
-		router.replace({ name: "Deal", params: { name: result.name } });
+		lastSaved.value = { ...result, uom: unitOfAll() };
+		if (then === "quote") router.replace(quoteRoute(result));
+		else router.replace({ name: "DealSaved", params: { name: result.name } });
 	} catch (e) {
 		error.value = errorText(e, "The deal couldn't be saved. Try again.");
 	} finally {
-		saving.value = false;
+		saving.value = "";
 	}
 }
 
-if (route.query.organization) useOrganization(route.query.organization);
-loadFormOptions().catch(() => {
-	/* without the lists the form still saves: no source, no customer picker */
-});
+function unitOfAll() {
+	const units = new Set(lines.value.map((line) => unitLabel(line.uom)));
+	return units.size === 1 ? [...units][0] : "";
+}
+
+get("sales_one.api.deal_capture.get_deal_options")
+	.then((result) => Object.assign(options, result))
+	.catch((e) => (error.value = errorText(e, "The form's choices couldn't be loaded.")));
+// from the lead form: a number that belongs to an organisation's contact
+if (route.query.organization) openCustomers(route.query.organization);
 </script>

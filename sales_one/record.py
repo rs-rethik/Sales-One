@@ -1,6 +1,7 @@
 """One CRM deal or lead for its Sales One screen: details, next step, timeline, products, quotes and
 files."""
 
+import html
 import re
 
 import frappe
@@ -175,7 +176,8 @@ def _reached_timeline(doctype: str, name: str) -> list[dict]:
 def _item(kind: str, title: str, text, row) -> dict:
 	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
 	text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.I) if text else ""
-	text = strip_html(text).strip()
+	# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
+	text = html.unescape(strip_html(text)).strip()
 	by = row.get("owner") or row.get("caller")
 	return {
 		"kind": kind,
