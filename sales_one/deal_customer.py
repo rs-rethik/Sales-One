@@ -98,3 +98,14 @@ def _contact(name: str) -> frappe._dict | None:
 		["name", "first_name", "last_name", "full_name", "mobile_no", "phone", "email_id"],
 		as_dict=True,
 	)
+
+
+def keep_main_contact(deal: str, contact: str):
+	"""Make a contact already on the deal its main contact again: fill() gives that place to the
+	customer's own contact, but the quick deal form asks who the deal is with."""
+	deal_doc = frappe.get_doc(DEAL, deal)
+	rows = {row.contact: row for row in deal_doc.contacts}
+	if contact not in rows or rows[contact].is_primary:
+		return
+	_make_main_contact(deal_doc, _contact(contact))
+	scope.save(deal_doc)
