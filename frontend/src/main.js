@@ -2,6 +2,7 @@ import "./index.css";
 import "./theme.css";
 // before the router: the phone's Back closes sheets before the router sees it (utils/back.js)
 import "./utils/back";
+import "./utils/same-user";
 
 import { createApp } from "vue";
 import { frappeRequest } from "frappe-ui";
