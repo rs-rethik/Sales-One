@@ -164,17 +164,7 @@
 				label="Exhibition / Event name"
 				hint="Set by the office for the current event."
 			>
-				<div
-					:id="id"
-					role="textbox"
-					aria-readonly="true"
-					class="field flex items-center gap-2 !bg-surface-gray-2 text-ink-gray-8"
-				>
-					<span class="min-w-0 flex-1 truncate">{{
-						formOptions.event.name || "Not set yet"
-					}}</span>
-					<LucideLock class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
-				</div>
+				<LockedText :id="id" :text="formOptions.event.name || 'Not set yet'" />
 			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
@@ -218,6 +208,7 @@ import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import GstinField from "@/components/GstinField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import LockedText from "@/components/LockedText.vue";
 import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
 import PhotoUpload from "@/components/PhotoUpload.vue";

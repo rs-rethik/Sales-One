@@ -202,12 +202,29 @@
 			</template>
 
 			<section v-else-if="tab === 'details'" class="panel p-4">
+				<div
+					v-if="canEditDetails && !record.converted"
+					class="mb-3 flex items-center gap-2"
+				>
+					<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">Lead details</h2>
+					<button
+						type="button"
+						class="tap flex items-center gap-1 rounded-control bg-brand-soft px-3 py-1.5 text-sm font-medium text-brand-ink active:opacity-80"
+						aria-label="Edit the lead's details"
+						@click="editDetails"
+					>
+						<LucidePencil class="size-4" /> Edit
+					</button>
+				</div>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-base">
 					<template v-for="item in details" :key="item.label">
 						<dt class="text-ink-gray-6">{{ item.label }}</dt>
 						<dd class="min-w-0 break-words text-ink-gray-9">{{ item.value }}</dd>
 					</template>
 				</dl>
+				<p v-if="canEditDetails && record.converted" class="mt-4 text-sm text-ink-gray-6">
+					This lead is a deal now, so its details can't be changed.
+				</p>
 			</section>
 
 			<template v-else-if="tab === 'products'">
@@ -491,7 +508,8 @@ const {
 	`This ${kind.toLowerCase()} couldn't be opened. It may have been removed, or you may not have access.`
 );
 const busy = ref("");
-const tab = ref("activity");
+// Back from Edit lead opens the tab it was opened from (editDetails)
+const tab = ref(window.history.state?.tab || "activity");
 const moving = ref(false);
 const assigning = ref(false);
 const converting = ref(false);
@@ -595,12 +613,16 @@ const details = computed(() => {
 	const r = record.value;
 	return [
 		{ label: "Organization", value: r.organization },
+		{ label: "GSTIN", value: r.custom_gstin },
 		{ label: "Contact", value: r.lead_name },
+		// "N/A" is saved when no job title was typed (sales_one/capture.py)
+		{ label: "Job title", value: r.job_title !== "N/A" && r.job_title },
 		{ label: "Mobile", value: r.mobile_no },
 		{ label: "Email", value: r.email },
 		{ label: "Owner", value: r.owner_name },
 		{ label: "Territory", value: r.territory },
 		{ label: "Source", value: r.source },
+		{ label: "Temperature", value: r.lead_temperature },
 		{ label: "Industry", value: r.industry },
 		{ label: "Value", value: r.deal_value && money(r.deal_value, r.currency) },
 		{ label: "Probability", value: r.probability && `${r.probability}%` },
@@ -615,6 +637,12 @@ const details = computed(() => {
 		{ label: "Created", value: dayjs(r.creation).format("D MMM YYYY") },
 	].filter((item) => item.value);
 });
+
+const canEditDetails = computed(() => doctype === "CRM Lead" && record.value?.can_edit);
+function editDetails() {
+	window.history.replaceState({ ...window.history.state, tab: tab.value }, "");
+	router.push({ name: "EditLead", params: { name: props.name } });
+}
 
 async function load() {
 	if (!(await read())) return;

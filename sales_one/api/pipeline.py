@@ -3,7 +3,7 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import access, assignment, pipeline, record, scope, stage
+from sales_one import access, assignment, lead_edit, pipeline, record, scope, stage
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -65,6 +65,20 @@ def move_stage(
 	"""Move a deal or lead to another status (stage.move checks write access)."""
 	access.require_user()
 	return stage.move(doctype, name, status, lost_reason, lost_notes)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_lead_details(name: str) -> dict:
+	"""A lead's details for its edit form (lead_edit.details checks write access)."""
+	access.require_user()
+	return lead_edit.details(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_lead(name: str, values: dict) -> dict:
+	"""Change a lead's details (lead_edit.save checks write access)."""
+	access.require_user()
+	return lead_edit.save(name, values)
 
 
 @frappe.whitelist(methods=["POST"])
