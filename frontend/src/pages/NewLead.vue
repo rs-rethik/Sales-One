@@ -229,10 +229,17 @@ import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { formOptions, loadFormOptions } from "@/utils/options";
 import { emailProblem } from "@/utils/email";
+import { locate } from "@/utils/location";
 import { mobileComplete, mobileFromText } from "@/utils/phone";
 
 const FILLED = ["first_name", "organization", "city", "email", "source"];
 const router = useRouter();
+// Where the lead is made: the phone's position is asked for when the form opens and kept on the lead
+// (no screen shows it). A phone that gives none still saves the lead.
+const POSITION_WAIT_MS = 3000;
+const located = locate().catch(() => null);
+const position = () =>
+	Promise.race([located, new Promise((resolve) => setTimeout(resolve, POSITION_WAIT_MS, null))]);
 const form = reactive({
 	mobile_no: "",
 	first_name: "",
@@ -427,6 +434,7 @@ async function save() {
 		const result = await post("sales_one.api.create.create_lead", {
 			values: {
 				...form,
+				position: await position(),
 				// kept on the lead for reference
 				card_photos: [cardPhoto.value, cardBack.value].filter(Boolean),
 				items: items.value.map((line) => ({

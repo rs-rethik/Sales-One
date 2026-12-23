@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import card_reader, deal_form, expenses, places, scope
+from sales_one import card_reader, deal_form, expenses, lead_origin, places, scope
 from sales_one import gstin as lead_gstin
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
@@ -313,6 +313,7 @@ def lead(values: dict) -> dict:
 	_set_event(doc)
 	places.place_new_lead(doc, data.state, data.city)
 	lead_gstin.set_on(doc, data.gstin)
+	lead_origin.set_on(doc, values.get("position"))
 	add_products(doc, items, names)
 	doc.insert()
 	# the visiting card, front and back, kept on the lead for reference
