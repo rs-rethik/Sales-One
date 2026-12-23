@@ -185,22 +185,22 @@ class LeadList:
 
 def counts(user: str) -> dict:
 	"""How many open deals and leads are the user's own, for the menu badges."""
-	result = {}
-	for doctype, key in ((DEAL, "deals"), (LEAD, "leads")):
-		if not frappe.has_permission(doctype, "read"):
-			result[key] = 0
-			continue
-		names = [s.name for s in stages(doctype) if s.type in OPEN_TYPES]
-		table = frappe.qb.DocType(doctype)
-		found = (
-			frappe.qb.from_(table)
-			.select(Count(table.name))
-			.where(scope.condition(doctype, user, mine=True) & table.status.isin(names or [""]))
-		)
-		for field, value in SPEC[doctype]["filters"].items():
-			found = found.where(table[field] == value)
-		result[key] = found.run()[0][0]
-	return result
+	return {"deals": open_count(DEAL, user), "leads": open_count(LEAD, user)}
+
+
+def open_count(doctype: str, user: str, mine: bool = True) -> int:
+	"""How many open deals or leads are the user's own, or, without ``mine``, all those they reach."""
+	if not frappe.has_permission(doctype, "read"):
+		return 0
+	names = [s.name for s in stages(doctype) if s.type in OPEN_TYPES]
+	table = frappe.qb.DocType(doctype)
+	found = frappe.qb.from_(table).select(Count(table.name)).where(table.status.isin(names or [""]))
+	reached = scope.condition(doctype, user, mine)
+	if reached is not None:
+		found = found.where(reached)
+	for field, value in SPEC[doctype]["filters"].items():
+		found = found.where(table[field] == value)
+	return found.run()[0][0]
 
 
 def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra=None) -> list:

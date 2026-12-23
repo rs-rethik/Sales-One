@@ -326,7 +326,8 @@ const router = useRouter();
 const route = useRoute();
 const LEAD = "CRM Lead";
 const DEAL = "CRM Deal";
-const view = ref("open");
+// Home's "Open leads" opens the leads
+const view = ref(route.query.view === "leads" ? "leads" : "open");
 // which leads: open, converted or lost
 const leadView = ref("open");
 const LEAD_VIEWS = [

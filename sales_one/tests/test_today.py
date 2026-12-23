@@ -2,7 +2,17 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, get_datetime, getdate, now_datetime, nowdate
 
+from sales_one import scope
+from sales_one.api import pipeline as pipeline_api
 from sales_one.api import today as api
+from sales_one.tests.test_scope import (
+	HEAD,
+	NORTH_HEAD,
+	NORTH_ONE,
+	NORTH_TWO,
+	SOUTH_ONE,
+	make_hierarchy,
+)
 from sales_one.tests.utils import make_user
 
 REP = "sales.one.rep@example.com"
@@ -249,3 +259,91 @@ class TestToday(FrappeTestCase):
 		frappe.set_user(REP)
 		with self.assertRaisesRegex(frappe.ValidationError, "only deals and leads"):
 			api.get_record("User", "Administrator")
+
+
+class TestHomeFigures(FrappeTestCase):
+	"""The three numbers on Home: a salesperson's own, a regional manager's team's, a manager's all."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		make_hierarchy()
+
+	@classmethod
+	def tearDownClass(cls):
+		super().tearDownClass()
+		scope.clear()
+
+	def setUp(self):
+		frappe.db.savepoint("home_figures_test")
+		self.noon = get_datetime(f"{nowdate()} 12:00:00")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="home_figures_test")
+
+	def figures(self, user: str) -> dict:
+		frappe.set_user(user)
+		try:
+			return api.get_today()["figures"]
+		finally:
+			frappe.set_user("Administrator")
+
+	def added(self, user: str, make) -> tuple:
+		"""How much each number grew for the user: a manager's also count what the site already has."""
+		keys = ("leads", "follow_ups", "tasks")
+		before = self.figures(user)
+		make()
+		after = self.figures(user)
+		return tuple(after[key] - before[key] for key in keys)
+
+	def make_day(self):
+		"""One open lead, one overdue and two of today's tasks north; a lead and a late task south."""
+		make_lead(NORTH_ONE, "North")
+		converted = make_lead(NORTH_ONE, "A deal now")
+		frappe.db.set_value("CRM Lead", converted, "converted", 1)
+		make_task(NORTH_ONE, "Late", add_days(self.noon, -2))
+		make_task(NORTH_ONE, "Today", self.noon)
+		make_task(NORTH_TWO, "Today too", self.noon)
+		make_task(NORTH_ONE, "Next week", add_days(self.noon, 7))
+		make_task(NORTH_ONE, "Done", self.noon, status="Done")
+		make_lead(SOUTH_ONE, "South")
+		make_task(SOUTH_ONE, "South late", add_days(self.noon, -1))
+
+	def test_a_salesperson_sees_their_own(self):
+		self.make_day()
+		self.assertEqual(self.figures(NORTH_ONE), {"reach": "me", "leads": 1, "follow_ups": 1, "tasks": 1})
+
+	def test_a_regional_manager_sees_the_team(self):
+		self.make_day()
+		make_task(NORTH_HEAD, "The head's own", self.noon)
+		self.assertEqual(self.figures(NORTH_HEAD), {"reach": "team", "leads": 1, "follow_ups": 1, "tasks": 3})
+
+	def test_a_manager_sees_everyone_and_themselves(self):
+		def day_with_their_own():
+			self.make_day()
+			make_task(HEAD, "The manager's own", self.noon)
+
+		self.assertEqual(self.added(HEAD, day_with_their_own), (2, 2, 3))
+		self.assertEqual(self.figures(HEAD)["reach"], "all")
+
+	def test_a_user_who_left_is_not_counted(self):
+		self.make_day()
+		frappe.db.set_value("User", NORTH_TWO, "enabled", 0)
+		self.assertEqual(self.figures(NORTH_HEAD)["tasks"], 1)
+
+	def test_open_leads_match_the_list_they_open(self):
+		self.make_day()
+		for user, reach in ((NORTH_ONE, "mine"), (NORTH_HEAD, "team"), (HEAD, "team")):
+			leads = self.figures(user)["leads"]
+			frappe.set_user(user)
+			self.assertEqual(pipeline_api.get_leads(reach=reach)["count"], leads, user)
+			frappe.set_user("Administrator")
+
+	def test_the_numbers_follow_a_task_that_is_done_or_moved(self):
+		late = make_task(NORTH_ONE, "Late", add_days(self.noon, -2))
+		due = make_task(NORTH_ONE, "Today", self.noon)
+		frappe.set_user(NORTH_ONE)
+		self.assertEqual(api.move_task(late, nowdate())["figures"]["follow_ups"], 0)
+		self.assertEqual(api.complete_task(due)["figures"]["tasks"], 1)
+		self.assertEqual(api.move_overdue_to_tomorrow()["figures"]["tasks"], 1)
