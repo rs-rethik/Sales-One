@@ -1,31 +1,27 @@
 <template>
-	<FrappeUIProvider>
-		<Toaster position="top" :offset="8" swipe="up" />
-		<div class="safe-x app-canvas flex h-full w-full flex-col overflow-hidden">
-			<AppLayout v-if="route.meta.shell && boot.can_use">
-				<router-view v-slot="{ Component }">
-					<Transition name="page">
-						<!-- the inbox, a chat and its info are one page that stays: the list keeps its
-						     place and an open chat stays loaded behind its info -->
-						<component
-							:is="Component"
-							:key="route.meta.inbox ? 'chat' : route.fullPath"
-						/>
-					</Transition>
-				</router-view>
-			</AppLayout>
-			<template v-else-if="route.meta.shell">
-				<!-- signed in without the Sales One role: Today explains, the header keeps Log out -->
-				<AppHeader :show-search="false" />
-				<router-view />
-			</template>
-			<router-view v-else />
-		</div>
-	</FrappeUIProvider>
+	<!-- not frappe-ui's FrappeUIProvider: its toasts and dialogs called from code are not used here -->
+	<Toaster position="top" :offset="8" swipe="up" />
+	<div class="safe-x app-canvas flex h-full w-full flex-col overflow-hidden">
+		<AppLayout v-if="route.meta.shell && boot.can_use">
+			<router-view v-slot="{ Component }">
+				<Transition name="page">
+					<!-- the inbox, a chat and its info are one page that stays: the list keeps its
+					     place and an open chat stays loaded behind its info -->
+					<component :is="Component" :key="route.meta.inbox ? 'chat' : route.fullPath" />
+				</Transition>
+			</router-view>
+		</AppLayout>
+		<template v-else-if="route.meta.shell">
+			<!-- signed in without the Sales One role: Today explains, the header keeps Log out -->
+			<AppHeader :show-search="false" />
+			<router-view />
+		</template>
+		<router-view v-else />
+	</div>
 </template>
 
 <script setup>
-import { FrappeUIProvider, useTheme } from "frappe-ui";
+import { useTheme } from "frappe-ui";
 import { Toaster } from "dynaura/vue";
 import "dynaura/styles-no-font.css";
 import { nextTick, onBeforeUnmount, onMounted, watch } from "vue";
@@ -35,6 +31,7 @@ import AppLayout from "@/components/AppLayout.vue";
 import { boot } from "@/boot";
 import { startChats } from "@/chats";
 import { startMail } from "@/mail";
+import { preloadScreens } from "@/utils/preload";
 import { startNotifications, stopNotifications } from "@/notifications";
 
 // applies the saved light/dark choice (shared with Pranera Connect and the CRM)
@@ -64,6 +61,7 @@ onMounted(() => {
 	// the chats load now, so the Chat tab shows them at once
 	startChats();
 	startMail();
+	preloadScreens();
 });
 onBeforeUnmount(stopNotifications);
 </script>

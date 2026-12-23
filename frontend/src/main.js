@@ -4,16 +4,14 @@ import "./theme.css";
 import "./utils/back";
 
 import { createApp } from "vue";
-import { FrappeUI, setConfig, frappeRequest } from "frappe-ui";
+import { frappeRequest } from "frappe-ui";
 import App from "./App.vue";
-
-setConfig("resourceFetcher", frappeRequest);
 
 async function start() {
 	// The router reads the boot data, so load it only once window.sales_boot is set.
 	const { default: router } = await import("./router");
 	const app = createApp(App);
-	app.use(FrappeUI, { socketio: false });
+	// not frappe-ui's own plugin: it brings resources and socket.io, which the app does not use from it
 	app.use(router);
 	app.mount("#app");
 }

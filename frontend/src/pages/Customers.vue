@@ -31,7 +31,7 @@
 			<PillTabs v-model="view" :tabs="views" />
 		</div>
 
-		<SkeletonRows v-if="loading && !rows.length" />
+		<SkeletonRows v-if="loading && !data" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load()">Try again</Button>
@@ -85,8 +85,8 @@
 				variant="subtle"
 				size="lg"
 				class="self-center btn-round"
-				:loading="loading"
-				@click="load(rows.length)"
+				:loading="loading || loadingMore"
+				@click="loadMore"
 			>
 				Show more customers
 			</Button>
@@ -106,6 +106,8 @@ import SectionLabel from "@/components/SectionLabel.vue";
 import { boot } from "@/boot";
 import { errorText, get } from "@/utils/api";
 import { money } from "@/utils/format";
+import { useKept } from "@/utils/kept";
+import { toast } from "@/utils/toast";
 
 const views = [
 	{ value: "all", label: "All", section: "Your customers" },
@@ -116,14 +118,22 @@ const views = [
 const router = useRouter();
 const text = ref("");
 const view = ref("all");
-const rows = ref([]);
+const { data, loading, error, load, show } = useKept(
+	() => `customers:${view.value}:${text.value.trim()}`,
+	() => page(0),
+	"Customers couldn't be loaded. Try again."
+);
+// pages read after the first with "Show more"; coming back starts at the first page again
+const added = ref([]);
+const loadingMore = ref(false);
+const rows = computed(() => [
+	...(data.value?.rows || []),
+	...added.value.flatMap((result) => result.rows),
+]);
+const more = computed(() => (added.value.at(-1) || data.value)?.more);
+const total = computed(() => data.value?.total || 0);
 const anySales = computed(() => rows.value.some((row) => row.sales_this_month));
-const more = ref(false);
-const total = ref(0);
-const loading = ref(false);
-const error = ref("");
 let timer = null;
-let latest = 0;
 
 const subtitle = computed(() => {
 	if (!total.value) return "Sales, dues and orders from ERPNext";
@@ -138,25 +148,24 @@ const emptyText = computed(() => {
 	return "No customers yet.";
 });
 
-async function load(start = 0) {
-	const ticket = ++latest;
-	loading.value = true;
-	error.value = "";
+function page(start) {
+	return get("sales_one.api.customers.search_customers", {
+		text: text.value.trim() || undefined,
+		view: view.value,
+		start,
+	});
+}
+
+async function loadMore() {
+	const list = data.value;
+	loadingMore.value = true;
 	try {
-		const result = await get("sales_one.api.customers.search_customers", {
-			text: text.value.trim() || undefined,
-			view: view.value,
-			start,
-		});
-		if (ticket !== latest) return;
-		rows.value = start ? [...rows.value, ...result.rows] : result.rows;
-		more.value = result.more;
-		total.value = result.total;
+		const result = await page(rows.value.length);
+		if (data.value === list) added.value.push(result);
 	} catch (e) {
-		if (ticket === latest)
-			error.value = errorText(e, "Customers couldn't be loaded. Try again.");
+		toast.error("More customers couldn't be loaded", errorText(e, "Try again."));
 	} finally {
-		if (ticket === latest) loading.value = false;
+		loadingMore.value = false;
 	}
 }
 
@@ -164,6 +173,11 @@ watch(text, () => {
 	clearTimeout(timer);
 	timer = setTimeout(() => load(), 300);
 });
-watch(view, () => load());
+watch(view, () => {
+	show();
+	load();
+});
+// a new list: the pages added to the old one go
+watch(data, () => (added.value = []), { flush: "sync" });
 load();
 </script>

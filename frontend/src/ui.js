@@ -19,6 +19,8 @@ export const ui = reactive({
 	photo: null,
 	// main pages showing their title in the top bar (PageBody); the brand steps aside meanwhile
 	barTitles: 0,
+	// screens showing what they had last while they read it again (utils/kept.js, RefreshLine)
+	refreshing: 0,
 });
 
 export function showPhoto(src, alt = "") {

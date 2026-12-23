@@ -6,6 +6,7 @@ from sales_one.api import customers as customers_api
 from sales_one.api import me as me_api
 from sales_one.api import pipeline as pipeline_api
 from sales_one.api import search as search_api
+from sales_one.record import _files as record_files
 from sales_one.tests.test_today import make_deal, make_lead, make_task
 from sales_one.tests.utils import make_user
 
@@ -110,6 +111,41 @@ class TestLayoutScreens(FrappeTestCase):
 		self.assertIn("task", {item["kind"] for item in record["timeline"]})
 		with self.assertRaisesRegex(frappe.ValidationError, "only deals and leads"):
 			pipeline_api.get_record("User", "Administrator")
+
+	def test_a_records_files_are_the_ones_the_user_may_see(self):
+		deal = make_deal(REP, "Files Knits Test")
+		other = make_deal(REP, "Other Files Knits Test")
+		frappe.set_user(REP)
+		# no file: no reading of the user's shares for every doctype, only the look for a file
+		with self.assertQueryCount(1):
+			self.assertEqual(record_files("CRM Deal", deal), [])
+
+		frappe.set_user("Administrator")
+		names = {
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": f"{title}.txt",
+					"content": title,
+					"is_private": private,
+					"attached_to_doctype": "CRM Deal",
+					"attached_to_name": deal,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+			for title, private in (("open-test", 0), ("private-test", 1))
+		}
+		frappe.set_user(REP)
+		allowed = set(
+			frappe.get_list(
+				"File", filters={"attached_to_doctype": "CRM Deal", "attached_to_name": deal}, pluck="name"
+			)
+		)
+		shown = {row.name for row in pipeline_api.get_record("CRM Deal", deal)["files"]}
+		self.assertEqual(shown, allowed)
+		self.assertTrue(shown and shown <= names)
+		self.assertEqual(pipeline_api.get_record("CRM Deal", other)["files"], [])
 
 	def test_reps_cannot_open_someone_elses_deal(self):
 		theirs = make_deal(OTHER_REP, "KPR Knits Test")

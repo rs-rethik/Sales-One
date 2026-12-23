@@ -199,7 +199,7 @@
 			</p>
 		</div>
 
-		<div v-if="loading && !loaded" class="flex gap-3 overflow-hidden" aria-busy="true">
+		<div v-if="loading && !board" class="flex gap-3 overflow-hidden" aria-busy="true">
 			<div
 				v-for="n in 3"
 				:key="n"
@@ -318,6 +318,7 @@ import StageBars from "@/components/StageBars.vue";
 import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { firstName, money } from "@/utils/format";
+import { useKept } from "@/utils/kept";
 import { boot } from "@/boot";
 import { ui } from "@/ui";
 
@@ -370,11 +371,43 @@ narrow.addEventListener("change", onWidth);
 onBeforeUnmount(() => narrow.removeEventListener("change", onWidth));
 const filtering = ref(false);
 const stage = ref("");
-const deals = ref(null);
-const leads = ref(null);
-const loading = ref(false);
-const loaded = ref(false);
-const error = ref("");
+function query() {
+	return {
+		text: text.value.trim() || undefined,
+		reach: reach.value,
+		owner: owner.value || undefined,
+	};
+}
+const onLeads = () => view.value === "leads";
+const listView = () => (onLeads() ? leadView.value : view.value);
+// the list the filters ask for, as the server sends it: a board of deals or of leads
+const {
+	data: board,
+	loading,
+	error,
+	load,
+	show,
+	dropRead,
+} = useKept(
+	() => `pipeline:${JSON.stringify([onLeads(), listView(), query()])}`,
+	async () => {
+		const method = onLeads() ? "get_leads" : "get_deals";
+		const answer = await get(`sales_one.api.pipeline.${method}`, {
+			...query(),
+			view: listView(),
+		});
+		// how many the first page has: coming back shows that page, as the server sends it again
+		for (const column of answer.columns || []) column.first = column.rows.length;
+		return answer;
+	},
+	"The pipeline couldn't be loaded. Try again."
+);
+const deals = computed(() => (onLeads() ? null : board.value));
+const leads = computed(() => (onLeads() ? board.value : null));
+function firstPages() {
+	for (const column of board.value?.columns || [])
+		if (column.rows.length > column.first) column.rows = column.rows.slice(0, column.first);
+}
 let timer = null;
 
 const tabs = computed(() => [
@@ -446,15 +479,21 @@ function clearFilters() {
 	owner.value = "";
 }
 
-const query = () => ({
-	text: text.value.trim() || undefined,
-	reach: reach.value,
-	owner: owner.value || undefined,
-});
+const refreshed = () => new Promise((done) => watch(loading, () => done(), { once: true }));
 
 // A status column shows a page of its leads; this reads the next page under them.
 async function more(column) {
 	column.loading = true;
+	if (loading.value) {
+		// a refresh is on its way and starts at the first page again: the next page goes under that
+		const asked = JSON.stringify([leadView.value, query()]);
+		await refreshed();
+		column.loading = false;
+		if (asked !== JSON.stringify([leadView.value, query()])) return;
+		column = board.value?.columns?.find((other) => other.stage === column.stage);
+		if (!column || column.rows.length >= column.count) return;
+		column.loading = true;
+	}
 	try {
 		const rows = await get("sales_one.api.pipeline.get_more_leads", {
 			...query(),
@@ -471,28 +510,6 @@ async function more(column) {
 		toast.error("More leads couldn't be loaded", errorText(e, "Try again."));
 	} finally {
 		column.loading = false;
-	}
-}
-
-async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		if (view.value === "leads")
-			leads.value = await get("sales_one.api.pipeline.get_leads", {
-				...query(),
-				view: leadView.value,
-			});
-		else
-			deals.value = await get("sales_one.api.pipeline.get_deals", {
-				...query(),
-				view: view.value,
-			});
-		loaded.value = true;
-	} catch (e) {
-		error.value = errorText(e, "The pipeline couldn't be loaded. Try again.");
-	} finally {
-		loading.value = false;
 	}
 }
 
@@ -520,6 +537,7 @@ async function move(row, to) {
 	if (!from || !target) return;
 	// a lead dropped on a Won status becomes a deal first (the server refuses a plain move there)
 	if (convertsLead(row.doctype, target.type, false)) return makeDeal(row, to);
+	const again = dropRead();
 	shift(row, from, target);
 	try {
 		await post("sales_one.api.pipeline.move_stage", {
@@ -534,6 +552,8 @@ async function move(row, to) {
 			`${row.title} wasn't moved`,
 			errorText(e, "Check your connection and try again.")
 		);
+	} finally {
+		if (again) load();
 	}
 }
 
@@ -568,14 +588,14 @@ watch(owner, (value) => {
 watch([view, leadView], () => (stage.value = ""));
 watch(() => view.value === "leads", loadPeople, { immediate: true });
 watch([view, leadView, reach, owner], () => {
-	loaded.value = false;
-	deals.value = null;
-	leads.value = null;
+	show();
+	firstPages();
 	load();
 });
 watch(text, () => {
 	clearTimeout(timer);
 	timer = setTimeout(load, 300);
 });
+firstPages();
 load();
 </script>

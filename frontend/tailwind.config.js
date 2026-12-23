@@ -7,9 +7,16 @@ export default {
 	content: [
 		"./index.html",
 		"./src/**/*.{vue,js,ts}",
-		"./node_modules/frappe-ui/src/**/*.{vue,js,ts}",
-		"./node_modules/frappe-ui/frappe/**/*.{vue,js,ts}",
+		// frappe-ui's components, without its examples, its tests and the parts Sales One does not use:
+		// their classes and icons were most of the CSS a phone downloads first. Take a line out here
+		// when the app starts to use that part.
+		"./node_modules/frappe-ui/src/components/**/*.{vue,js,ts}",
+		"!./node_modules/frappe-ui/src/components/**/stories/**",
+		"!./node_modules/frappe-ui/src/components/**/*.{playground,story,cy,test}.*",
+		"!./node_modules/frappe-ui/src/components/{Charts,CodeEditor,TextEditor}/**",
 	],
+	// frappe-ui keeps the styles of its text editor even when no screen has one
+	safelist: [],
 	theme: {
 		extend: {
 			colors: {

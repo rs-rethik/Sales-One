@@ -192,13 +192,13 @@ const callLink = computed(() => callHref(chat.value));
 const headerMenu = computed(() => [
 	{
 		label: chat.value?.is_group ? "Group info" : "Contact info",
-		icon: "info",
+		icon: "lucide-info",
 		onClick: () => router.push({ name: "ChatInfo", params: { name: props.name } }),
 	},
 	{
 		// assigning, the CRM panel, scheduling: Pranera Connect
 		label: "Open in Pranera Connect",
-		icon: "external-link",
+		icon: "lucide-external-link",
 		onClick: () => openConnect(`/inbox/${encodeURIComponent(props.name)}`),
 	},
 ]);

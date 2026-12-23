@@ -236,9 +236,14 @@ def _products(doc) -> list[dict]:
 
 
 def _files(doctype: str, name: str) -> list[dict]:
+	filters = {"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}
+	# File's permission rule reads the user's shares of each doctype they can't open, about 70 queries,
+	# and most records have no file: look for one first. The user's own list decides what they see.
+	if not frappe.db.exists("File", filters):
+		return []
 	return frappe.get_list(
 		"File",
-		filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
+		filters=filters,
 		fields=["name", "file_name", "file_url", "creation"],
 		order_by="creation desc",
 		limit_page_length=20,
