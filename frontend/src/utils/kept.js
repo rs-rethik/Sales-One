@@ -28,6 +28,11 @@ export function forgetKept() {
 	entries.clear();
 }
 
+// one screen's data, just changed on another screen
+export function dropKept(key) {
+	entries.delete(key);
+}
+
 // The server says no (access taken away, signed out, record removed): what was kept must go too. Any
 // other failure, such as a weak signal, leaves it on the screen.
 const REFUSED = ["PermissionError", "DoesNotExistError", "AuthenticationError", "SessionExpired"];

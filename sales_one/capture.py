@@ -57,7 +57,7 @@ def match(mobile: str) -> dict:
 	if not pattern:
 		return {"kind": "new"}
 	for doctype, kind in ((LEAD, "lead"), (DEAL, "deal")):
-		row = _open_record(doctype, pattern)
+		row = open_record(doctype, pattern)
 		if row:
 			return {"kind": kind, "doctype": doctype, **row}
 	contact = _contact(pattern)
@@ -277,7 +277,7 @@ def _number(value) -> float | None:
 # --- who it is -------------------------------------------------------------------------------------
 
 
-def _open_record(doctype: str, pattern: str) -> dict | None:
+def open_record(doctype: str, pattern: str) -> dict | None:
 	statuses = frappe.get_all(f"{doctype} Status", filters={"type": ["in", OPEN_TYPES]}, pluck="name")
 	filters = {"mobile_no": ["like", pattern], "status": ["in", statuses or [""]]}
 	if doctype == LEAD:
