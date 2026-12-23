@@ -60,7 +60,9 @@
 								Nothing due today. A good day to call a new lead.
 							</section>
 
-							<div class="flex flex-col gap-2.5">
+							<HomeFigures :figures="data.figures" @tasks="showTasks" />
+
+							<div ref="lists" class="flex scroll-mt-3 flex-col gap-2.5">
 								<PillTabs v-model="tab" :tabs="tabs" />
 
 								<template v-if="tab === 'tasks'">
@@ -178,6 +180,7 @@
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import HomeFigures from "@/components/HomeFigures.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
@@ -208,6 +211,7 @@ const movingAll = ref(false);
 const shown = ref(null);
 const shownItem = ref(null);
 const tab = ref("tasks");
+const lists = ref(null);
 
 // what waits on the user besides tasks and new leads
 const WAITING = [
@@ -253,6 +257,12 @@ const overdueText = computed(() => {
 		? "1 follow-up is overdue. Clear it first."
 		: `${count} follow-ups are overdue. Clear them first.`;
 });
+
+// a tile's own tasks are the list below it
+function showTasks() {
+	tab.value = "tasks";
+	lists.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 function moreText(section) {
 	const hidden = section.total - section.rows.length;

@@ -2,6 +2,7 @@
 
 Frappe CRM and ERPNext hold the data; this module only reads it:
 - tasks: their open CRM tasks due today, and the overdue ones (follow-ups);
+- figures: open leads, overdue follow-ups and tasks due today, for a manager those of the whole team;
 - leads and deals that wait for them (sales_one/attention.py);
 - selling fast: the company's most-ordered items of the last TOP_ITEM_DAYS days, with their stock.
 """
@@ -11,7 +12,8 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Sum
 from frappe.utils import add_days, get_datetime, nowdate
 
-from sales_one import attention, stock
+from sales_one import attention, pipeline, stock, team
+from sales_one.activity import LEAD
 
 LIMIT = 8
 OPEN_TASK = ("Backlog", "Todo", "In Progress")
@@ -29,13 +31,53 @@ def get(user: str) -> dict:
 
 
 def tasks(user: str) -> dict:
-	"""The user's open CRM tasks due today, and those already past due."""
+	"""The user's open CRM tasks due today, and those already past due, with the figures above them: a
+	task that is done or moved changes both."""
 	start = get_datetime(nowdate())
-	mine = {"assigned_to": user, "status": ["in", OPEN_TASK]}
-	return {
-		"tasks_today": _task_section({**mine, "due_date": ["between", [start, add_days(start, 1)]]}, start),
-		"overdue": _task_section({**mine, "due_date": ["<", start]}, start),
+	due_today, past_due = _due_filters(start)
+	mine = {"assigned_to": user}
+	sections = {
+		"tasks_today": _task_section({**due_today, **mine}, start),
+		"overdue": _task_section({**past_due, **mine}, start),
 	}
+	return {**sections, "figures": _figures(user, sections)}
+
+
+def _due_filters(start_of_today) -> tuple[dict, dict]:
+	"""The filters for open tasks due today, and for the overdue ones."""
+	still_open = {"status": ["in", OPEN_TASK]}
+	return (
+		{**still_open, "due_date": ["between", [start_of_today, add_days(start_of_today, 1)]]},
+		{**still_open, "due_date": ["<", start_of_today]},
+	)
+
+
+def _figures(user: str, sections: dict) -> dict:
+	"""The three numbers on Home. ``reach`` says whose they are, as on Team: the user's own (``me``), or
+	for a regional manager (``team``) and a manager (``all``) everyone's they see, their own included."""
+	reach = team.reach(user)
+	if reach == "me":
+		follow_ups, due = sections["overdue"]["total"], sections["tasks_today"]["total"]
+	else:
+		people = frappe.get_all(
+			"User", filters={"name": ["in", [user, *team.members(user)]], "enabled": 1}, pluck="name"
+		)
+		due_today, past_due = _due_filters(get_datetime(nowdate()))
+		follow_ups, due = _count_tasks(past_due, people), _count_tasks(due_today, people)
+	return {
+		"reach": reach,
+		"leads": pipeline.open_count(LEAD, user, mine=reach == "me"),
+		"follow_ups": follow_ups,
+		"tasks": due,
+	}
+
+
+def _count_tasks(filters: dict, people: list[str]) -> int:
+	"""Counted without the caller's CRM Task permission, which shows them only their own tasks: ``people``
+	are the ones whose numbers Team already shows them."""
+	return frappe.get_all(
+		"CRM Task", filters={**filters, "assigned_to": ["in", people]}, fields=["count(name) as total"]
+	)[0].total
 
 
 def top_items() -> list[dict]:

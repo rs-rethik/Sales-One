@@ -5,11 +5,12 @@
 			v-for="tile in tiles"
 			:key="tile.label"
 			:type="interactive ? 'button' : undefined"
-			class="flex min-w-0 flex-col items-start gap-0.5 overflow-hidden rounded-field bg-surface-gray-2 px-3 py-3 text-left ring-1 ring-inset ring-[color:var(--outline-gray-1)] sm:px-3.5"
-			:class="
-				interactive &&
-				'transition-[background-color,transform] hover:bg-surface-gray-3 active:scale-[0.98]'
-			"
+			class="flex min-w-0 flex-col items-start gap-0.5 overflow-hidden rounded-field px-3 py-3 text-left ring-1 ring-inset ring-[color:var(--outline-gray-1)] sm:px-3.5"
+			:class="[
+				white ? 'bg-surface-base' : 'bg-surface-gray-2',
+				interactive && 'transition-[background-color,transform] active:scale-[0.98]',
+				interactive && (white ? 'hover:bg-surface-gray-2' : 'hover:bg-surface-gray-3'),
+			]"
 			@click="interactive && emit('select', tile.key)"
 		>
 			<span class="flex items-center gap-1.5">
@@ -38,12 +39,14 @@
 </template>
 
 <script setup>
-// The figures at the head of a main page (HeroBand): grey tiles, as WhatsApp's own chips. A tile that needs
-// attention (alert) shows in rose with a dot; an empty one (0) dims.
+// The figures at the head of a main page (HeroBand): grey tiles, as WhatsApp's own chips; on the grey page
+// itself (Home) they are white. A tile that needs attention (alert) shows in rose with a dot; an empty
+// one (0) dims.
 defineProps({
 	tiles: { type: Array, required: true },
 	columns: { type: Number, default: 4 },
 	interactive: { type: Boolean, default: true },
+	white: { type: Boolean, default: false },
 });
 const emit = defineEmits(["select"]);
 </script>
