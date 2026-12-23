@@ -11,8 +11,8 @@ from frappe import _
 from frappe.utils import add_days, escape_html, flt, get_datetime, getdate, nowdate
 
 from sales_one import gstin as lead_gstin
+from sales_one import lead_origin, scope
 from sales_one import places as lead_places
-from sales_one import scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.email_check import check_email
 from sales_one.phone import check_mobile
@@ -379,6 +379,7 @@ def _new_lead(data):
 	if lead.meta.has_field("custom_temp_organization"):
 		lead.custom_temp_organization = data.company_name  # the visitor app's temporary organisation
 	lead_gstin.set_on(lead, data.gstin)
+	lead_origin.set_on(lead, {"latitude": data.latitude, "longitude": data.longitude})
 	lead.insert()
 	return lead
 

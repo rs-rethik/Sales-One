@@ -4,7 +4,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
-from sales_one import deal_form, documents
+from sales_one import deal_form, documents, lead_origin
 from sales_one.api import create as create_api
 from sales_one.capture import CUSTOM_TEMPERATURE, set_temperature
 from sales_one.create import EVENT_FIELD, EVENT_SOURCE
@@ -44,6 +44,10 @@ def deal_items(qty: float = 10, rate: float = 120) -> list[dict]:
 	return [{"item_code": make_item(ITEM), "qty": qty, "rate": rate}]
 
 
+def lead_origin_fields() -> list[str]:
+	return [lead_origin.LATITUDE, lead_origin.LONGITUDE, lead_origin.ACCURACY, lead_origin.IP_ADDRESS]
+
+
 class TestCreate(FrappeTestCase):
 	def setUp(self):
 		frappe.db.savepoint("create_test")
@@ -73,6 +77,24 @@ class TestCreate(FrappeTestCase):
 		self.assertNotIn("existing", again)
 		self.assertNotEqual(again["name"], lead.name)
 		self.assertEqual(frappe.db.count("CRM Lead", {"first_name": "Someone Else"}), 1)
+
+	def test_a_lead_keeps_where_it_was_made_and_saves_without_a_position(self):
+		values = {"lead_temperature": "Warm", "first_name": "Origin Test", "mobile_no": "98765 40011"}
+		spot = {"latitude": 11.0168445123, "longitude": 76.9558321, "accuracy": 18.4}
+		frappe.local.request_ip = "203.0.113.7"
+		self.addCleanup(setattr, frappe.local, "request_ip", None)
+		made = create_api.create_lead({**values, "position": spot})
+		self.assertEqual(
+			frappe.db.get_value("CRM Lead", made["name"], lead_origin_fields()),
+			(11.0168445, 76.9558321, 18, "203.0.113.7"),
+		)
+		# the phone gave no position, or one that is no place on Earth: the lead saves with the IP only
+		for number, position in (("12", None), ("13", {"latitude": 191, "longitude": "x"}), ("14", "here")):
+			made = create_api.create_lead({**values, "mobile_no": f"98765 400{number}", "position": position})
+			self.assertEqual(
+				frappe.db.get_value("CRM Lead", made["name"], lead_origin_fields()),
+				(0.0, 0.0, 0, "203.0.113.7"),
+			)
 
 	def test_a_number_on_an_open_deal_makes_no_lead(self):
 		deal = make_deal(REP, "Open Deal Number Test")
