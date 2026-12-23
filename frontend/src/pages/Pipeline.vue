@@ -486,10 +486,11 @@ async function more(column) {
 	column.loading = true;
 	if (loading.value) {
 		// a refresh is on its way and starts at the first page again: the next page goes under that
-		const asked = JSON.stringify([leadView.value, query()]);
+		const list = () => JSON.stringify([onLeads(), leadView.value, query()]);
+		const asked = list();
 		await refreshed();
 		column.loading = false;
-		if (asked !== JSON.stringify([leadView.value, query()])) return;
+		if (asked !== list()) return;
 		column = board.value?.columns?.find((other) => other.stage === column.stage);
 		if (!column || column.rows.length >= column.count) return;
 		column.loading = true;
