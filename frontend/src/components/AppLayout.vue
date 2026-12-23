@@ -5,6 +5,7 @@
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col" :class="!route.meta.form && 'has-fab'">
 			<!-- the Chat screens have their own headers on a phone, as in WhatsApp -->
 			<AppHeader :class="route.meta.inbox && 'max-lg:hidden'" />
+			<RefreshLine />
 			<slot />
 			<!-- forms keep their own footer button instead of the tab bar -->
 			<BottomBar v-if="!route.meta.form" class="md:hidden" />
@@ -33,6 +34,7 @@ import NewMailSheet from "@/components/NewMailSheet.vue";
 import PhotoViewer from "@/components/PhotoViewer.vue";
 import NewSheet from "@/components/NewSheet.vue";
 import PasskeyOffer from "@/components/PasskeyOffer.vue";
+import RefreshLine from "@/components/RefreshLine.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
 import SideBar from "@/components/SideBar.vue";
 import { MENU_DRAWER } from "@/nav";

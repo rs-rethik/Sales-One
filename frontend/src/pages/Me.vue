@@ -146,14 +146,17 @@ import SectionCard from "@/components/SectionCard.vue";
 import StatTiles from "@/components/StatTiles.vue";
 import { boot } from "@/boot";
 import { notes } from "@/notifications";
-import { errorText, get } from "@/utils/api";
+import { get } from "@/utils/api";
 import { rupees } from "@/utils/format";
+import { useKept } from "@/utils/kept";
 
 const router = useRouter();
 
-const data = ref(null);
-const loading = ref(false);
-const error = ref("");
+const { data, loading, error, load } = useKept(
+	"me",
+	() => get("sales_one.api.me.get_me"),
+	"Your details couldn't be loaded. Try again."
+);
 
 const tiles = computed(() => [
 	{ label: "Visits today", value: data.value.today.visits },
@@ -171,16 +174,5 @@ function openClaim(name) {
 	viewing.value = true;
 }
 
-async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		data.value = await get("sales_one.api.me.get_me");
-	} catch (e) {
-		error.value = errorText(e, "Your details couldn't be loaded. Try again.");
-	} finally {
-		loading.value = false;
-	}
-}
 load();
 </script>

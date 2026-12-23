@@ -237,15 +237,23 @@ import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
-import { errorText, get } from "@/utils/api";
+import { get } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { money, rupees } from "@/utils/format";
+import { useKept } from "@/utils/kept";
 import { openNew } from "@/ui";
 
 const props = defineProps({ name: { type: String, required: true } });
-const customer = ref(null);
-const loading = ref(false);
-const error = ref("");
+const {
+	data: customer,
+	loading,
+	error,
+	load,
+} = useKept(
+	`customer:${props.name}`,
+	() => get("sales_one.api.customers.get_customer", { name: props.name }),
+	"This customer couldn't be opened. You may not have access."
+);
 const tab = ref("overview");
 
 const tabs = computed(() => [
@@ -274,17 +282,6 @@ const orderTone = (order) =>
 		? "bg-surface-amber-2 text-ink-amber-8"
 		: "bg-surface-green-2 text-ink-green-8";
 
-async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		customer.value = await get("sales_one.api.customers.get_customer", { name: props.name });
-	} catch (e) {
-		error.value = errorText(e, "This customer couldn't be opened. You may not have access.");
-	} finally {
-		loading.value = false;
-	}
-}
 load();
 </script>
 

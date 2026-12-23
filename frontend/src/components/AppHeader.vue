@@ -79,12 +79,12 @@ const { currentTheme, toggleTheme } = useTheme();
 const router = useRouter();
 
 const menu = computed(() => [
-	{ label: "Profile", icon: "user", onClick: () => router.push({ name: "Profile" }) },
+	{ label: "Profile", icon: "lucide-user", onClick: () => router.push({ name: "Profile" }) },
 	{
 		label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
-		icon: currentTheme.value === "dark" ? "sun" : "moon",
+		icon: currentTheme.value === "dark" ? "lucide-sun" : "lucide-moon",
 		onClick: toggleTheme,
 	},
-	{ label: "Log out", icon: "log-out", onClick: logOut },
+	{ label: "Log out", icon: "lucide-log-out", onClick: logOut },
 ]);
 </script>

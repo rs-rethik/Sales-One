@@ -69,29 +69,26 @@ import PageBody from "@/components/PageBody.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { boot } from "@/boot";
-import { errorText, get } from "@/utils/api";
+import { get } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { money } from "@/utils/format";
+import { useKept } from "@/utils/kept";
 
 const kind = ref("quotes");
-const rows = ref(null);
-const loading = ref(false);
-const error = ref("");
-
-async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		rows.value = await get("sales_one.api.customers.get_documents", { kind: kind.value });
-	} catch (e) {
-		error.value = errorText(e, "This list couldn't be loaded. Try again.");
-	} finally {
-		loading.value = false;
-	}
-}
+const {
+	data: rows,
+	loading,
+	error,
+	load,
+	show,
+} = useKept(
+	() => `documents:${kind.value}`,
+	() => get("sales_one.api.customers.get_documents", { kind: kind.value }),
+	"This list couldn't be loaded. Try again."
+);
 
 watch(kind, () => {
-	rows.value = null;
+	show();
 	load();
 });
 load();

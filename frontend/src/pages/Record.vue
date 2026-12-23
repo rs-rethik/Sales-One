@@ -472,6 +472,7 @@ import { convertLead as convertTo, takeConverted } from "@/utils/convert";
 import { errorText, get, post } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { dueText, exactMoney, money, quantity } from "@/utils/format";
+import { useKept } from "@/utils/kept";
 
 const props = defineProps({ name: { type: String, required: true } });
 const route = useRoute();
@@ -479,9 +480,16 @@ const router = useRouter();
 const doctype = route.meta.doctype;
 const kind = doctype === "CRM Deal" ? "Deal" : "Lead";
 
-const record = ref(null);
-const loading = ref(false);
-const error = ref("");
+const {
+	data: record,
+	loading,
+	error,
+	load: read,
+} = useKept(
+	`${doctype}:${props.name}`,
+	() => get("sales_one.api.pipeline.get_record", { doctype, name: props.name }),
+	`This ${kind.toLowerCase()} couldn't be opened. It may have been removed, or you may not have access.`
+);
 const busy = ref("");
 const tab = ref("activity");
 const moving = ref(false);
@@ -609,23 +617,9 @@ const details = computed(() => {
 });
 
 async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		record.value = await get("sales_one.api.pipeline.get_record", {
-			doctype,
-			name: props.name,
-		});
-		if (notes.unread) markRead({ doctype, record: props.name });
-		askAfterConversion();
-	} catch (e) {
-		error.value = errorText(
-			e,
-			`This ${kind.toLowerCase()} couldn't be opened. It may have been removed, or you may not have access.`
-		);
-	} finally {
-		loading.value = false;
-	}
+	if (!(await read())) return;
+	if (notes.unread) markRead({ doctype, record: props.name });
+	askAfterConversion();
 }
 
 // Opened from a lead's conversion (utils/convert.js): the lead's open follow-ups moved to the deal

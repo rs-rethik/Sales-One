@@ -69,7 +69,9 @@
 										class="flex items-center gap-2 rounded-card bg-surface-amber-2 py-2 pl-3.5 pr-2"
 										role="status"
 									>
-										<p class="min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-amber-8">
+										<p
+											class="min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-amber-8"
+										>
 											{{ overdueText }}
 										</p>
 										<Button
@@ -186,12 +188,21 @@ import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
 import { openCompose } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
+import { useKept } from "@/utils/kept";
 import { toast } from "@/utils/toast";
 
 const now = ref(dayjs());
-const data = ref(null);
-const loading = ref(false);
-const error = ref("");
+const {
+	data,
+	loading,
+	error,
+	load: read,
+	dropRead,
+} = useKept(
+	"today",
+	() => get("sales_one.api.today.get_today"),
+	"Your day couldn't be loaded. Check your connection and try again."
+);
 const busyTask = ref(null);
 const movingAll = ref(false);
 const shown = ref(null);
@@ -249,20 +260,12 @@ function moreText(section) {
 }
 
 async function load() {
-	loading.value = true;
-	error.value = "";
-	try {
-		data.value = await get("sales_one.api.today.get_today");
-		now.value = dayjs();
-	} catch (e) {
-		error.value = errorText(
-			e,
-			"Your day couldn't be loaded. Check your connection and try again."
-		);
-		if (data.value) toast.error(error.value);
-	} finally {
-		loading.value = false;
-	}
+	if (await read()) now.value = dayjs();
+}
+
+// a read that began before a change would bring the old list back: read once more
+function readAgain() {
+	if (dropRead()) load();
 }
 
 async function complete(row) {
@@ -272,6 +275,7 @@ async function complete(row) {
 			data.value,
 			await post("sales_one.api.today.complete_task", { task: row.name })
 		);
+		readAgain();
 		toast.success(`Done: ${row.title}`);
 		return true;
 	} catch (e) {
@@ -286,6 +290,7 @@ async function moveOverdue() {
 	movingAll.value = true;
 	try {
 		Object.assign(data.value, await post("sales_one.api.today.move_overdue_to_tomorrow"));
+		readAgain();
 		toast.success("Overdue follow-ups moved to tomorrow");
 	} catch (e) {
 		toast.error(errorText(e, "The follow-ups couldn't be moved. Try again."));
