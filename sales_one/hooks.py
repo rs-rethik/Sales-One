@@ -69,7 +69,11 @@ doc_events = {
 		"on_trash": "sales_one.passkey.on_user_trash",
 	},
 	# notifications: each of these only queues a job (sales_one/notify.py)
-	"CRM Lead": {"on_update": "sales_one.notify.on_record_update"},
+	"CRM Lead": {
+		"on_update": "sales_one.notify.on_record_update",
+		# a lead from a Meta ad gets a welcome email (sales_one/meta_lead_email.py)
+		"after_insert": "sales_one.meta_lead_email.on_lead_insert",
+	},
 	"CRM Deal": {
 		"on_update": "sales_one.notify.on_record_update",
 		# a deal made from a lead takes over the lead's open follow-ups (sales_one/follow_ups.py)

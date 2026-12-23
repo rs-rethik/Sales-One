@@ -1,7 +1,8 @@
 """When a CRM lead or deal last had real activity: a call, note, comment, email, task or WhatsApp.
 
 The same sources Pranera CRM's idle follow-up uses (pranera_crm/owner_follow_up.py), so both apps
-agree on what "no action" means. Editing the record itself counts too (its `modified`).
+agree on what "no action" means. Editing the record itself counts too (its `modified`). An email the
+system sends by itself (sales_one/meta_lead_email.py) is nobody's action and doesn't count.
 """
 
 import frappe
@@ -50,4 +51,6 @@ def _latest_per_record(source, doctype_field, doctype, field, time_field, names)
 		query = query.where(table[doctype_field] == doctype)
 	if source == "Comment":
 		query = query.where(table.comment_type == "Comment")
+	if source == "Communication":
+		query = query.where(table.communication_type != "Automated Message")
 	return query.run()
