@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from sales_one import mail, stock
+from sales_one import mail, meta_lead_email, stock
 
 
 class SalesOneSettings(Document):
@@ -29,6 +29,7 @@ class SalesOneSettings(Document):
 					_("Mailboxes row {0}: {1} already has {2}.").format(row.idx, row.user, row.email_account)
 				)
 			seen.add((row.email_account, row.user))
+		meta_lead_email.validate_settings(self)
 
 	def on_update(self):
 		# who reads which mailbox is cached (sales_one/mail.py)

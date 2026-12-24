@@ -25,6 +25,15 @@
   "colours",
   "email_section",
   "mailboxes",
+  "meta_email_section",
+  "meta_email_enabled",
+  "meta_email_account",
+  "meta_email_sender_name",
+  "meta_email_subject",
+  "column_break_meta_email",
+  "meta_email_catalogue_url",
+  "meta_email_brand_video_url",
+  "meta_email_sales_kit_video_url",
   "ai_section",
   "ai_api_key",
   "ai_model",
@@ -155,6 +164,67 @@
    "options": "Sales One Mailbox Access"
   },
   {
+   "fieldname": "meta_email_section",
+   "fieldtype": "Section Break",
+   "label": "Welcome Email for Meta Leads",
+   "description": "A new lead from a Facebook or Instagram ad gets this email once, a few minutes after it reaches CRM. Leads that are already in CRM get nothing."
+  },
+  {
+   "default": "0",
+   "fieldname": "meta_email_enabled",
+   "fieldtype": "Check",
+   "label": "Send the Welcome Email"
+  },
+  {
+   "fieldname": "meta_email_account",
+   "fieldtype": "Link",
+   "label": "Send From",
+   "options": "Email Account",
+   "link_filters": "[[\"Email Account\",\"enable_outgoing\",\"=\",1]]",
+   "mandatory_depends_on": "eval:doc.meta_email_enabled",
+   "description": "Change the sender here at any time. The list shows Email Accounts with outgoing mail turned on."
+  },
+  {
+   "fieldname": "meta_email_sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name",
+   "description": "Empty: Flextra | Pranera."
+  },
+  {
+   "fieldname": "meta_email_subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "description": "Empty: Thank you for your interest in Flextra."
+  },
+  {
+   "fieldname": "column_break_meta_email",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "meta_email_catalogue_url",
+   "fieldtype": "Data",
+   "label": "Catalogue PDF Link",
+   "mandatory_depends_on": "eval:doc.meta_email_enabled",
+   "description": "Opened by \"View catalogue\". Anyone with the link must be able to open it without signing in.",
+   "length": 500
+  },
+  {
+   "fieldname": "meta_email_brand_video_url",
+   "fieldtype": "Data",
+   "label": "Brand Video Link",
+   "mandatory_depends_on": "eval:doc.meta_email_enabled",
+   "description": "Opened by \"Watch video\".",
+   "length": 500
+  },
+  {
+   "fieldname": "meta_email_sales_kit_video_url",
+   "fieldtype": "Data",
+   "label": "Sales Kit Video Link",
+   "mandatory_depends_on": "eval:doc.meta_email_enabled",
+   "description": "Opened by \"Watch the kit video\".",
+   "length": 500
+  },
+  {
    "fieldname": "ai_section",
    "fieldtype": "Section Break",
    "label": "AI in Chat",
@@ -205,7 +275,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 16:00:00.000000",
+ "modified": "2026-12-23 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",
