@@ -1,24 +1,112 @@
-"""The Leads page and the lead page's API for the Sales One app. The work is in sales_one/leads.py and
+"""Pipeline and record screens' API for the Sales One app. The work is in sales_one/pipeline.py and
 sales_one/record.py."""
 
 import frappe
 
-from sales_one import access, leads, record
-from sales_one.activity import LEAD
+from sales_one import access, assignment, lead_edit, pipeline, record, scope, stage
+from sales_one.activity import DEAL, LEAD
+
+VIEWS = ("open", "won", "lost")
+
+
+@frappe.whitelist(methods=["GET"])
+def get_deals(
+	view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+) -> dict:
+	access.require_user()
+	frappe.has_permission(DEAL, "read", throw=True)
+	if view not in VIEWS:
+		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(VIEWS), view))
+	return pipeline.deals(frappe.session.user, view, text, reach, owner)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_leads(
+	text: str | None = None, reach: str = "mine", owner: str | None = None, view: str = "open"
+) -> dict:
+	"""The open, converted or lost leads the user reaches: a column per status, a page of each."""
+	access.require_user()
+	frappe.has_permission(LEAD, "read", throw=True)
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).board()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_more_leads(
+	start: int,
+	stage: str | None = None,
+	text: str | None = None,
+	reach: str = "mine",
+	owner: str | None = None,
+	view: str = "open",
+) -> list[dict]:
+	"""The next leads of one status column, after the ``start`` already on the screen."""
+	access.require_user()
+	frappe.has_permission(LEAD, "read", throw=True)
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).more(stage, start)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_counts() -> dict:
+	access.require_user()
+	return pipeline.counts(frappe.session.user)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_record(doctype: str, name: str) -> dict:
-	"""A lead with its timeline, products and files (record.get checks read access)."""
+	"""A deal or lead with its next step, timeline, quotes and files (record.get checks read access)."""
 	access.require_user()
 	return record.get(doctype, name)
 
 
-@frappe.whitelist(methods=["GET"])
-def get_leads(view: str = "mine", text: str | None = None, start: int = 0) -> dict:
-	"""The leads the user reaches, newest first (scope.query checks read access)."""
+@frappe.whitelist(methods=["POST"])
+def move_stage(
+	doctype: str, name: str, status: str, lost_reason: str | None = None, lost_notes: str | None = None
+) -> dict:
+	"""Move a deal or lead to another status (stage.move checks write access)."""
 	access.require_user()
-	frappe.has_permission(LEAD, "read", throw=True)
-	if view not in leads.VIEWS:
-		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(leads.VIEWS), view))
-	return leads.lead_list(view, text, max(int(start), 0))
+	return stage.move(doctype, name, status, lost_reason, lost_notes)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_lead_details(name: str) -> dict:
+	"""A lead's details for its edit form (lead_edit.details checks write access)."""
+	access.require_user()
+	return lead_edit.details(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_lead(name: str, values: dict) -> dict:
+	"""Change a lead's details (lead_edit.save checks write access)."""
+	access.require_user()
+	return lead_edit.save(name, values)
+
+
+@frappe.whitelist(methods=["POST"])
+def convert_lead(name: str, status: str | None = None) -> dict:
+	"""Turn a lead into a deal with CRM's own conversion, then set the lead's status (stage.convert checks
+	write access)."""
+	access.require_user()
+	frappe.has_permission(DEAL, "create", throw=True)
+	return stage.convert(name, status)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_assignees() -> list[dict]:
+	"""Who the user may give a lead or deal to (nobody, unless they are a Regional Manager or above)."""
+	access.require_user()
+	return scope.assignees()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_owners(doctype: str) -> list[dict]:
+	"""Whose leads or deals a team list can be narrowed to (scope.owners checks read access)."""
+	access.require_user()
+	return scope.owners(doctype)
+
+
+@frappe.whitelist(methods=["POST"])
+def assign(doctype: str, name: str, owner: str, users: list[str]) -> list[dict]:
+	"""Choose the owner of a lead or deal and who else is assigned to it (assignment.assign checks the
+	role and the scope). Returns the record's people."""
+	access.require_user()
+	return assignment.assign(doctype, name, owner, users)

@@ -13,9 +13,18 @@
 					aria-modal="true"
 					:aria-label="title"
 					tabindex="-1"
-					class="sheet-panel safe-bottom flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-card bg-surface-base shadow-overlay outline-none lg:rounded-card"
+					class="sheet-panel safe-bottom flex w-full max-w-lg flex-col bg-surface-base shadow-overlay outline-none lg:rounded-card"
+					:class="height"
 				>
-					<div class="flex justify-center pt-2.5 lg:hidden">
+					<!-- an expandable sheet grows to full height when its handle is dragged up -->
+					<div
+						class="flex justify-center pt-2.5 lg:hidden"
+						:class="expandable && 'touch-none pb-1'"
+						@pointerdown="dragStart"
+						@pointermove="dragMove"
+						@pointerup="dragEnd"
+						@pointercancel="dragEnd"
+					>
 						<span class="h-1 w-10 rounded-full bg-surface-gray-4" />
 					</div>
 					<header class="flex shrink-0 items-start gap-3 px-5 pb-2 pt-3">
@@ -37,7 +46,7 @@
 						</button>
 					</header>
 					<!-- a long sheet scrolls inside; its own footer slot stays put -->
-					<div class="min-h-0 flex-1 overflow-y-auto">
+					<div class="min-h-0 flex-1 overflow-y-auto" @scroll="grow">
 						<slot />
 					</div>
 					<slot name="footer" />
@@ -48,19 +57,57 @@
 </template>
 
 <script setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useBackClose } from "@/utils/back";
 
 const open = defineModel({ type: Boolean, default: false });
-defineProps({
+// an expandable sheet opens at part height and grows to the full screen when it is dragged up or
+// scrolled inside; the page can make it full too (v-model:tall), e.g. while the keyboard is up
+const tall = defineModel("tall", { type: Boolean, default: false });
+const props = defineProps({
 	title: { type: String, required: true },
 	subtitle: { type: String, default: "" },
+	expandable: { type: Boolean, default: false },
 });
+const height = computed(() => {
+	if (!props.expandable) return "max-h-[90dvh] rounded-t-card";
+	return tall.value
+		? "sheet-height h-dvh max-h-dvh lg:h-auto lg:max-h-[90dvh]"
+		: "sheet-height max-h-[62dvh] rounded-t-card lg:max-h-[90dvh]";
+});
+
+function grow(event) {
+	if (props.expandable && event.target.scrollTop > 8) tall.value = true;
+}
+
+// the handle: up grows the sheet, down shrinks it to part height, and down again closes it
+let dragFrom = null;
+function dragStart(event) {
+	if (!props.expandable) return;
+	dragFrom = event.clientY;
+	event.currentTarget.setPointerCapture?.(event.pointerId);
+}
+function dragMove(event) {
+	if (dragFrom === null) return;
+	const moved = event.clientY - dragFrom;
+	if (moved < -30) {
+		tall.value = true;
+		dragFrom = null;
+	} else if (moved > 60) {
+		if (tall.value) tall.value = false;
+		else open.value = false;
+		dragFrom = null;
+	}
+}
+function dragEnd() {
+	dragFrom = null;
+}
 const panel = ref(null);
 // the phone's Back closes the sheet, as in WhatsApp
 useBackClose(open, () => (open.value = false));
 watch(open, async (value) => {
 	if (!value) return;
+	tall.value = false;
 	await nextTick();
 	panel.value?.focus();
 });
@@ -74,6 +121,9 @@ watch(open, async (value) => {
 .sheet-enter-active .sheet-panel,
 .sheet-leave-active .sheet-panel {
 	transition: transform var(--duration-slow) var(--ease-standard);
+}
+.sheet-height {
+	transition: max-height var(--duration-base) var(--ease-standard);
 }
 .sheet-enter-from,
 .sheet-leave-to {

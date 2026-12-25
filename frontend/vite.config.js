@@ -20,14 +20,31 @@ export default defineConfig(async () => {
 			}),
 			vue(),
 		],
+		build: {
+			rolldownOptions: {
+				output: {
+					// The icons in one file: on their own they are some fifty files of a few hundred bytes,
+					// and a phone waits for each.
+					codeSplitting: {
+						groups: [
+							{ name: "vue", test: /node_modules\/(@vue|vue)\//, priority: 2 },
+							{ name: "icons", test: /frappe-ui-lucide/, priority: 1 },
+						],
+					},
+				},
+			},
+		},
 		resolve: {
 			alias: {
 				"@": path.resolve(import.meta.dirname, "src"),
+				// frappe-ui's Button carries every Feather icon for old icon names. Sales One names
+				// Lucide icons only ("lucide-user"), so the phone does not download the Feather set.
+				"feather-icons": path.resolve(import.meta.dirname, "src/utils/feather.js"),
 			},
 			dedupe: ["vue", "vue-router", "frappe-ui"],
 		},
 		optimizeDeps: {
-			include: ["feather-icons", "tailwind.config.js"],
+			include: ["tailwind.config.js"],
 		},
 	};
 });

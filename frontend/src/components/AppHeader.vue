@@ -4,8 +4,13 @@
 		class="safe-top box-content flex h-12 shrink-0 items-center gap-2 bg-surface-base px-4 md:h-14"
 		style="--header-bg: var(--surface-base)"
 	>
-		<!-- the brand, unless a main page shows its title in the top bar -->
-		<div v-if="!ui.barTitles" class="flex items-center gap-2">
+		<!-- the brand: outside the app (no access yet), or on a phone; tablets and laptops have the
+		     sidebar, which shows it -->
+		<div
+			v-if="!ui.barTitles"
+			class="flex items-center gap-2"
+			:class="showProfile && 'md:hidden'"
+		>
 			<BrandLogo class="size-6 shrink-0" />
 			<BrandName />
 		</div>
@@ -35,7 +40,7 @@ import { boot } from "@/boot";
 import { logOut } from "@/utils/session";
 import { ui } from "@/ui";
 
-// Outside the app's layout (no access) the menu has no Profile.
+// Outside the app's layout (no access) the menu has no Profile and there is no sidebar.
 const props = defineProps({ showProfile: { type: Boolean, default: true } });
 
 const { currentTheme, toggleTheme } = useTheme();
@@ -45,15 +50,15 @@ const menu = computed(() =>
 	[
 		props.showProfile && {
 			label: "Profile",
-			icon: "user",
+			icon: "lucide-user",
 			onClick: () => router.push({ name: "Profile" }),
 		},
 		{
 			label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
-			icon: currentTheme.value === "dark" ? "sun" : "moon",
+			icon: currentTheme.value === "dark" ? "lucide-sun" : "lucide-moon",
 			onClick: toggleTheme,
 		},
-		{ label: "Log out", icon: "log-out", onClick: logOut },
+		{ label: "Log out", icon: "lucide-log-out", onClick: logOut },
 	].filter(Boolean)
 );
 </script>

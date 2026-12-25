@@ -1,16 +1,18 @@
 import { reactive } from "vue";
 import { get } from "@/utils/api";
 
-// The choices the lead form offers, read once per visit.
+// The choices the create forms offer (lead sources, expense types), read once per visit.
 export const formOptions = reactive({
 	loaded: false,
 	sources: [],
-	// Scan visiting card: on where Sales One Settings has the AI key
+	expense_types: [],
+	has_employee: false,
+	// the lead form's Scan visiting card: on where Sales One Settings has the AI key
 	can_read_cards: false,
-	// the State and City lists (sales_one/places.py)
+	// the lead form's State and City lists (sales_one/places.py)
 	places: { states: [], cities: {}, home_state: "" },
-	// the current event, for a lead met at an exhibition
-	event: null,
+	// the deal form's Existing customer: where the deal can keep one (sales_one/deal_form.py)
+	can_pick_customer: false,
 });
 
 export async function loadFormOptions() {

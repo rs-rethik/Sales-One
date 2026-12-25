@@ -5,8 +5,7 @@ app_description = "Everything a sales person needs, without Desk"
 app_email = "rethik@aerele.in"
 app_license = "mit"
 
-# Territory, Employee and Sales Person come from ERPNext; leads from Frappe CRM; GSTIN and pincode
-# look-ups from Pranera CRM.
+# Territory, Employee and Sales Person come from ERPNext.
 required_apps = ["erpnext", "crm", "pranera_crm"]
 
 after_install = ["sales_one.role_permissions.apply"]
@@ -36,10 +35,24 @@ fixtures = [
 		"filters": [["name", "in", ["Sales One User", "Sales One Regional Manager", "Sales One Manager"]]],
 	},
 	# a lead's GSTIN (gstin.py). No module on purpose: uninstalling the app must not drop its data.
-	# and the exhibition or event where a lead was met (create.py)
+	# and the exhibition or event where a lead was met (create.py), and the GPS position and IP
+	# address a lead was made from (lead_origin.py)
 	{
 		"dt": "Custom Field",
-		"filters": [["name", "in", ["CRM Lead-custom_gstin", "CRM Lead-custom_event_name"]]],
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"CRM Lead-custom_gstin",
+					"CRM Lead-custom_event_name",
+					"CRM Lead-custom_created_latitude",
+					"CRM Lead-custom_created_longitude",
+					"CRM Lead-custom_created_accuracy",
+					"CRM Lead-custom_created_ip",
+				],
+			]
+		],
 	},
 ]
 
@@ -50,9 +63,13 @@ doc_events = {
 	"CRM Territory": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"Employee": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"User": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.passkey.on_user_trash"},
+	# a deal made from a lead takes over the lead's open follow-ups (sales_one/follow_ups.py)
+	"CRM Deal": {"after_insert": "sales_one.follow_ups.move_from_lead"},
 }
 
+default_log_clearing_doctypes = {"Sales One Stock Search": 180}
+
 scheduler_events = {
-	# keeps the product catalogue's in-stock order ready (stock.STOCK_ORDER_TTL)
+	# keeps the Stock page's in-stock order ready (stock.STOCK_ORDER_TTL)
 	"cron": {"*/5 * * * *": ["sales_one.stock.refresh_stock_order"]},
 }

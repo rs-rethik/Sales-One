@@ -41,9 +41,7 @@
 // Only the name is used here; the customer and its address are made when the lead becomes a deal.
 import { computed, ref, useId, watch } from "vue";
 import { errorText, post } from "@/utils/api";
-
-// the GSTIN's shape, as Pranera CRM checks it: the server checks it again
-const GSTIN_FORMAT = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+import { GSTIN_FORMAT } from "@/utils/wizard";
 
 const gstin = defineModel({ type: String, default: "" });
 // found: what the GSTIN gives the lead, { organization, state, city, contact, customer } (the page

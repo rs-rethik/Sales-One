@@ -1,6 +1,5 @@
-"""What the Sales One lead form shares with the CRM: who a mobile number already is, the lead's
-temperature, and the ERPNext items on its product list.
-"""
+"""What the lead and deal forms share: finding who a mobile number belongs to (an open lead, an open deal,
+or a contact of a known organisation), the lead temperature, and the products on a lead or deal."""
 
 import frappe
 from frappe import _
@@ -15,6 +14,7 @@ TEMPERATURES = ("Hot", "Warm", "Cold")
 # leads and the visitor app use it, so a new lead gets the value in both
 CUSTOM_TEMPERATURE = "custom_lead_temperature"
 OPEN_TYPES = ("Open", "Ongoing", "On Hold")
+TASK_TIME = "10:00:00"
 # a lead's Job Title when none was typed, so the field is never left blank
 NO_JOB_TITLE = "N/A"
 # CRM Product's link to its ERPNext Item, where CRM's ERPNext Item sync is installed
@@ -27,7 +27,7 @@ def match(mobile: str) -> dict:
 	if not pattern:
 		return {"kind": "new"}
 	for doctype, kind in ((LEAD, "lead"), (DEAL, "deal")):
-		row = _open_record(doctype, pattern)
+		row = open_record(doctype, pattern)
 		if row:
 			return {"kind": kind, "doctype": doctype, **row}
 	contact = _contact(pattern)
@@ -52,6 +52,9 @@ def shown(found: dict | None) -> dict | None:
 	}
 
 
+# --- input -----------------------------------------------------------------------------------------
+
+
 def set_temperature(lead, temperature: str):
 	"""Hot, Warm or Cold on the lead: CRM's field, and Pranera's own where the site has it."""
 	lead.lead_temperature = temperature
@@ -70,7 +73,10 @@ def mobile_pattern(mobile: str | None) -> str | None:
 	return "%" + "%".join(digits) if len(digits) == 10 else None
 
 
-def _open_record(doctype: str, pattern: str) -> dict | None:
+# --- who it is -------------------------------------------------------------------------------------
+
+
+def open_record(doctype: str, pattern: str) -> dict | None:
 	statuses = frappe.get_all(f"{doctype} Status", filters={"type": ["in", OPEN_TYPES]}, pluck="name")
 	filters = {"mobile_no": ["like", pattern], "status": ["in", statuses or [""]]}
 	if doctype == LEAD:
@@ -138,6 +144,9 @@ def _organization_of(contact) -> str | None:
 	return None
 
 
+# --- what it creates -------------------------------------------------------------------------------
+
+
 def item_names(items: list[dict]) -> dict:
 	"""{item code: item name} for the enabled items among the lines."""
 	codes = list({row["item_code"] for row in items})
@@ -155,8 +164,8 @@ def item_names(items: list[dict]) -> dict:
 
 def add_products(record, items: list[dict], names: dict):
 	"""ERPNext items on the lead's or deal's own product list (CRM Products), with the amounts and totals
-	CRM's own form would show, before tax. The rate is the one the salesperson typed, else the list
-	rate."""
+	CRM's own form would show, before tax. The rate is the one the salesperson typed (the lead form),
+	else the list rate (Capture)."""
 	from sales_one.stock import selling_rates
 
 	rates = selling_rates([row["item_code"] for row in items])
@@ -180,7 +189,7 @@ def add_products(record, items: list[dict], names: dict):
 
 
 def _crm_product(item_code: str, item_name: str) -> str:
-	"""The CRM Product for an ERPNext item, made the first time a salesperson picks it.
+	"""The CRM Product for an ERPNext item, made the first time a salesperson captures it.
 
 	With CRM's ERPNext link on, CRM refuses a CRM Product made directly ("Create an Item in ERPNext")
 	and makes one only when an Item is created, so items older than the link have none. Then it is
@@ -200,7 +209,7 @@ def _crm_product(item_code: str, item_name: str) -> str:
 		name = frappe.db.get_value("CRM Product", {ERPNEXT_ITEM_FIELD: item_code})
 		if name:
 			return name
-	# a shared master, not the salesperson's own data: made by the system for any lead
+	# a shared master, not the salesperson's own data: made by the system for any capture
 	return (
 		frappe.get_doc({"doctype": "CRM Product", "product_code": item_code, "product_name": item_name})
 		.insert(ignore_permissions=True)

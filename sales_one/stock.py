@@ -1,5 +1,4 @@
-"""Items and stock for the lead form's product catalogue: find an item, see how much is in each
-warehouse.
+"""Stock for sales people: find an item, see how much is in each warehouse and in which batches.
 
 ERPNext holds the stock; this module only reads it. Every enabled stock item and every warehouse is
 shown (the user's choice). Two numbers per warehouse:
@@ -13,16 +12,21 @@ from bisect import bisect_right
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Count, Sum
+from frappe.query_builder.functions import Concat_ws, Count, Sum
 from frappe.utils import flt, strip_html
 from frappe.utils.caching import redis_cache
 
 PAGE = 20
+MAX_BATCHES = 50
+# items a batch-number search adds to the Stock list
+MAX_BATCH_MATCHES = 20
 # Stock ledgers leave tiny remainders (0.0003 kg) in warehouses that are in fact empty.
 QTY_PRECISION = 3
 ITEM_FIELDS = ["name", "item_name", "item_group", "stock_uom", "image", "has_batch_no", "description"]
 # Pranera's own Item fields, read where the site has them: the name the item is sold under, and its HSN
 OPTIONAL_ITEM_FIELDS = ["commercial_name", "gst_hsn_code", "color", "width"]
+# what a Sales Person searches stock by, each word in any of them: "mars cuff z greige 14.5"
+SEARCH_FIELDS = ["name", "item_name", "commercial_name", "color", "width"]
 # a catalogue card shows the start of the description; the item's sheet shows all of it
 SHORT_DESCRIPTION = 140
 ITEM_FILTERS = {"disabled": 0, "is_stock_item": 1, "has_variants": 0}
@@ -47,9 +51,7 @@ RANKED_CHUNK = 200
 
 def item_code_prefix() -> str:
 	"""Sales One lists only the items whose code starts with this (Sales One Settings; empty: all)."""
-	# one value, not the whole document: a site upgraded from develop still has Settings tables
-	# whose doctypes this release doesn't carry
-	return (frappe.db.get_single_value("Sales One Settings", "item_code_prefix", cache=True) or "").strip()
+	return (frappe.get_cached_doc("Sales One Settings").get("item_code_prefix") or "").strip()
 
 
 def shown(filters: dict) -> dict:
@@ -58,13 +60,13 @@ def shown(filters: dict) -> dict:
 	prefix = item_code_prefix()
 	if not prefix:
 		return filters
-	return {**filters, "item_code": ["like", _escaped(prefix) + "%"]}
+	return {**filters, "item_code": ["like", escaped(prefix) + "%"]}
 
 
 def prefix_criterion(field):
 	"""For a qb query: ``field`` starts with the item code prefix, or None when no prefix is set."""
 	prefix = item_code_prefix()
-	return field.like(_escaped(prefix) + "%") if prefix else None
+	return field.like(escaped(prefix) + "%") if prefix else None
 
 
 def search(text: str, start: int = 0) -> dict:
@@ -83,6 +85,49 @@ def search(text: str, start: int = 0) -> dict:
 	)
 	more = len(rows) > PAGE
 	return {"rows": _with_stock_and_rate(rows[:PAGE]), "more": more}
+
+
+def search_words(text: str | None) -> list[str]:
+	"""The typed words, ready for LIKE: invisible characters dropped, % and _ taken literally."""
+	words = [word.replace("%", "").replace("_", r"\_") for word in visible(text).split()]
+	return [word for word in words if word]
+
+
+def items_matching(words: list[str]) -> dict[str, str]:
+	"""{item: item name} for the stock items with every word somewhere in their code, name, commercial
+	name, colour or width, in any order. One query over the joined fields; the caller checks Item
+	permission on the page."""
+	item = frappe.qb.DocType("Item")
+	meta = frappe.get_meta("Item")
+	searched = Concat_ws(" ", *[item[f] for f in SEARCH_FIELDS if f == "name" or meta.has_field(f)])
+	query = frappe.qb.from_(item).select(item.name, item.item_name)
+	for field, value in ITEM_FILTERS.items():
+		query = query.where(item[field] == value)
+	for word in words:
+		query = query.where(searched.like(f"%{word}%"))
+	if (starts := prefix_criterion(item.item_code)) is not None:
+		query = query.where(starts)
+	return dict(query.run())
+
+
+def batches_matching(text: str) -> dict:
+	"""{item: batch number} for the batches whose number starts with the text: a batch number is typed
+	from its start, and a prefix uses the index where a match anywhere scans every batch. Batch read is
+	not given to sales roles; only batch numbers and their item leave here, and the items still go
+	through get_list."""
+	prefix = visible(text).strip().replace("%", "").replace("_", r"\_")
+	if not prefix:
+		return {}
+	found = {}
+	for batch in frappe.get_all(
+		"Batch",
+		filters={"name": ["like", f"{prefix}%"], "disabled": 0},
+		fields=["name", "item"],
+		order_by="name asc",
+		limit=MAX_BATCH_MATCHES,
+	):
+		found.setdefault(batch.item, batch.name)
+	return found
 
 
 def catalogue(
@@ -293,12 +338,25 @@ def _group_totals() -> dict:
 	return totals
 
 
+def lines_for(item_codes: list[str]) -> list[frappe._dict]:
+	"""The enabled items among the codes, as search rows (stock totals and list rate), in their order."""
+	if not item_codes:
+		return []
+	rows = {
+		row.name: row
+		for row in frappe.get_list(
+			"Item", filters={"name": ["in", item_codes], "disabled": 0}, fields=item_fields()
+		)
+	}
+	return _with_stock_and_rate([rows[code] for code in dict.fromkeys(item_codes) if code in rows])
+
+
 def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
-	totals = _totals([row.name for row in rows])
+	stocks = totals([row.name for row in rows])
 	rates = selling_rates([row.name for row in rows])
 	for row in rows:
 		row.description = description_of(row, SHORT_DESCRIPTION)
-		row.update(totals.get(row.name) or _quantities(0, 0))
+		row.update(stocks.get(row.name) or quantities(0, 0))
 		row.rate = rates.get(row.name)
 	return rows
 
@@ -328,14 +386,82 @@ def item_stock(item_code: str) -> dict:
 	item = _item(item_code)
 	bins = _bins([item_code])
 	warehouses = [
-		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **_quantities(b.actual, b.reserved)}
+		{"warehouse": b.warehouse, "warehouse_name": b.warehouse_name, **quantities(b.actual, b.reserved)}
 		for b in bins
 		if _has_stock(b.actual, b.reserved)
 	]
 	warehouses.sort(key=lambda w: (-w["available"], -w["in_stock"], w["warehouse_name"] or ""))
-	total = _quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
+	total = quantities(sum(b.actual for b in bins), sum(b.reserved for b in bins))
 	item.description = description_of(item)
 	return {**item, **total, "rate": selling_rates([item_code]).get(item_code), "warehouses": warehouses}
+
+
+def batches(item_code: str, warehouse: str | None = None, first: str | None = None) -> dict:
+	"""The batches of the item that hold stock, most first: in the one warehouse, or in all of them
+	with what each warehouse holds of each batch. The batch `first` (one searched for) leads."""
+	item = _item(item_code)
+	if not item.has_batch_no:
+		frappe.throw(_("Item {0} isn't kept in batches.").format(item_code))
+	# Batch read is not given to sales roles; the caller may read stock levels (checked in the API),
+	# and only batch numbers, warehouses and quantities leave this function.
+	held = {}
+	for row in _batch_quantities(item_code, warehouse):
+		batch_no, qty = row.get("batch_no"), flt(row.get("qty"))
+		if batch_no:
+			places = held.setdefault(batch_no, {})
+			places[row.get("warehouse")] = places.get(row.get("warehouse"), 0) + qty
+	rows = [_batch_row(batch_no, places) for batch_no, places in held.items()]
+	rows = [row for row in rows if row["qty"] > 0]
+	rows.sort(key=lambda r: (r["batch_no"] != first, -r["qty"], r["batch_no"]))
+	shown = rows[:MAX_BATCHES]
+	if not warehouse:
+		_name_warehouses(shown)
+	return {"rows": shown, "total": len(rows), "stock_uom": item.stock_uom}
+
+
+def _batch_quantities(item_code: str, warehouse: str | None) -> list[dict]:
+	"""ERPNext's batch quantities. For every warehouse, name the ones that hold the item (from its
+	Bins): with no warehouse ERPNext reads all the item's ledger entries, seconds on a big site."""
+	from erpnext.stock.doctype.batch.batch import get_batch_qty
+	from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
+		get_batch_qty_for_stock,
+	)
+
+	if warehouse:
+		return get_batch_qty(item_code=item_code, warehouse=warehouse) or []
+	frappe.has_permission("Batch", "select", throw=True)
+	holding = [b.warehouse for b in _bins([item_code]) if flt(b.actual) > 0]
+	if not holding:
+		return []
+	return get_batch_qty_for_stock(item_code=item_code, warehouse=holding) or []
+
+
+def _batch_row(batch_no: str, places: dict) -> dict:
+	warehouses = [
+		{"warehouse": name, "qty": flt(qty, QTY_PRECISION)}
+		for name, qty in places.items()
+		if name and flt(qty, QTY_PRECISION) > 0
+	]
+	warehouses.sort(key=lambda w: -w["qty"])
+	return {"batch_no": batch_no, "qty": flt(sum(places.values()), QTY_PRECISION), "warehouses": warehouses}
+
+
+def _name_warehouses(rows: list[dict]):
+	"""Adds each warehouse's display name, in one query."""
+	codes = {w["warehouse"] for row in rows for w in row["warehouses"]}
+	if not codes:
+		return
+	names = dict(
+		frappe.get_all(
+			"Warehouse",
+			filters={"name": ["in", list(codes)]},
+			fields=["name", "warehouse_name"],
+			as_list=True,
+		)
+	)
+	for row in rows:
+		for place in row["warehouses"]:
+			place["warehouse_name"] = names.get(place["warehouse"]) or place["warehouse"]
 
 
 def _item(item_code: str) -> frappe._dict:
@@ -363,12 +489,12 @@ def description_of(item, limit: int | None = None) -> str:
 	return text
 
 
-def _totals(item_codes: list[str]) -> dict:
+def totals(item_codes: list[str]) -> dict:
 	sums = {}
 	for b in _bins(item_codes):
 		actual, reserved = sums.get(b.item_code, (0, 0))
 		sums[b.item_code] = (actual + b.actual, reserved + b.reserved)
-	return {code: _quantities(*values) for code, values in sums.items()}
+	return {code: quantities(*values) for code, values in sums.items()}
 
 
 def _bins(item_codes: list[str]) -> list[frappe._dict]:
@@ -395,7 +521,7 @@ def _bins(item_codes: list[str]) -> list[frappe._dict]:
 	).run(as_dict=True)
 
 
-def _quantities(actual: float, reserved: float) -> dict:
+def quantities(actual: float, reserved: float) -> dict:
 	in_stock = flt(actual, QTY_PRECISION)
 	reserved = flt(reserved, QTY_PRECISION)
 	return {"in_stock": in_stock, "reserved": reserved, "available": max(flt(in_stock - reserved), 0)}
@@ -411,7 +537,7 @@ def visible(text: str | None) -> str:
 	return "".join(char for char in (text or "") if unicodedata.category(char) != "Cf")
 
 
-def _escaped(text: str) -> str:
+def escaped(text: str) -> str:
 	"""The text for LIKE, taken literally: % dropped, _ escaped."""
 	return visible(text).replace("%", "").replace("_", r"\_")
 

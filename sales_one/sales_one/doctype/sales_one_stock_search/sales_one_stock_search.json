@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-17 10:00:00.000000",
+ "description": "One search on Sales One's Stock page, or one colour row opened from it. Made by the app, to rank the quick chips and the Frequently searched list.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "searched_on",
+  "search_text",
+  "found",
+  "column_break_row",
+  "fabric",
+  "colour"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "searched_on",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Searched On",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "search_text",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Search Text",
+   "read_only": 1
+  },
+  {
+   "description": "The fabrics the search found. Empty for an opened row.",
+   "fieldname": "found",
+   "fieldtype": "Int",
+   "label": "Fabrics Found",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_row",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Set when the user opened a colour row.",
+   "fieldname": "fabric",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Fabric",
+   "read_only": 1
+  },
+  {
+   "fieldname": "colour",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Colour",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-17 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales One",
+ "name": "Sales One Stock Search",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "search_text"
+}

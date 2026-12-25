@@ -12,6 +12,8 @@ team, and Sales Persons under them, plus a second region to prove nothing leaks 
 	      └─ SO South One    (Sales One User)
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -222,6 +224,11 @@ class TestScope(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			scope.save(frappe.get_doc(LEAD, RECORDS["north_one"]))
 
+	def test_only_regional_managers_and_above_may_reassign(self):
+		self.assertTrue(scope.may_reassign(HEAD))
+		self.assertTrue(scope.may_reassign(NORTH_HEAD))
+		self.assertFalse(scope.may_reassign(NORTH_ONE))
+
 	def test_deals_follow_the_same_rule(self):
 		organization = "SO Scope Mills Test"
 		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert(
@@ -244,6 +251,47 @@ class TestScope(FrappeTestCase):
 		self.assertIn(deal, reached(NORTH_TWO, DEAL))
 		self.assertIn(deal, reached(NORTH_HEAD, DEAL))
 		self.assertNotIn(deal, reached(SOUTH_ONE, DEAL))
+
+	def test_their_deals_stay_within_the_scope(self):
+		from sales_one import pipeline
+
+		status = frappe.db.get_value("CRM Deal Status", {"type": "Open"})
+		north = frappe.get_doc({"doctype": DEAL, "deal_owner": NORTH_ONE, "status": status})
+		north.insert(ignore_permissions=True)
+		south = frappe.get_doc({"doctype": DEAL, "deal_owner": SOUTH_ONE, "status": status})
+		south.insert(ignore_permissions=True)
+
+		def their_deals(user, owner):
+			frappe.set_user(user)
+			try:
+				found = pipeline.deals(user, reach="team", owner=owner)
+				return {row.name for column in found["columns"] for row in column["rows"]}
+			finally:
+				frappe.set_user("Administrator")
+
+		self.assertEqual(their_deals(NORTH_HEAD, NORTH_ONE), {north.name})
+		self.assertEqual(their_deals(NORTH_HEAD, SOUTH_ONE), set())
+		self.assertEqual(their_deals(HEAD, SOUTH_ONE), {south.name})
+
+	def test_a_teammates_deal_opens_in_the_quick_look_with_its_name(self):
+		from sales_one.api import today as today_api
+
+		organization = "SO Quick Look Mills Test"
+		frappe.get_doc({"doctype": "CRM Organization", "organization_name": organization}).insert(
+			ignore_permissions=True
+		)
+		won = frappe.db.get_value("CRM Deal Status", {"type": "Won"}, order_by="position asc")
+		deal = frappe.get_doc(
+			{"doctype": DEAL, "organization": organization, "deal_owner": NORTH_ONE, "status": won}
+		).insert(ignore_permissions=True)
+		frappe.set_user(NORTH_HEAD)
+		try:
+			record = today_api.get_record(DEAL, deal.name)
+		finally:
+			frappe.set_user("Administrator")
+		# CRM's list permission hid a teammate's title, so the quick look showed the deal's ID
+		self.assertEqual(record["title"], organization)
+		self.assertEqual([p["name"] for p in record["people"]], [NORTH_ONE])
 
 
 class TestRolePermissions(FrappeTestCase):
@@ -291,46 +339,173 @@ def _other_rows(doctype: str) -> list[tuple]:
 
 
 class TestScopedScreens(FrappeTestCase):
-	"""The scope through Sales One's own Leads page and lead page."""
+	"""The scope through Sales One's own endpoints: lists, a record, a move, a reassignment."""
 
 	def setUp(self):
 		frappe.db.savepoint("scoped_screens_test")
 		make_hierarchy()
 		self.north = make_lead("North One Lead", NORTH_ONE, "SO North City")
 		self.south = make_lead("South One Lead", SOUTH_ONE, "SO South")
+		self.unowned = make_lead("North Unowned", None, "SO North City")
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="scoped_screens_test")
 		scope.clear()
 
-	def test_a_lead_page_stops_at_the_scope(self):
+	def names(self, **kwargs) -> set[str]:
+		from sales_one.api import pipeline as pipeline_api
+
+		return {row.name for column in pipeline_api.get_leads(**kwargs)["columns"] for row in column["rows"]}
+
+	def test_lists_follow_the_scope(self):
+		frappe.set_user(NORTH_TWO)
+		self.assertEqual(self.names(), set())
+		self.assertEqual(self.names(reach="team"), {self.north, self.unowned})
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(self.names(reach="unassigned"), {self.unowned})
+		frappe.set_user(HEAD)
+		self.assertTrue({self.north, self.south, self.unowned} <= self.names(reach="team"))
+
+	def test_a_manager_lists_the_leads_of_people_outside_sales_one(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		outside = make_lead("Desk Owner Lead", NO_ROLE)
+		frappe.set_user(HEAD)
+		self.assertIn(outside, self.names(reach="team"))
+		self.assertEqual(self.names(reach="team", owner=NO_ROLE), {outside})
+		# the person filter offers a manager the Sales Persons who own a lead, not an owner without one
+		offered = {row.name for row in pipeline_api.get_owners(LEAD)}
+		self.assertTrue({NORTH_ONE, SOUTH_ONE} <= offered)
+		self.assertFalse({NO_ROLE, NORTH_TWO} & offered)
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(
+			{row.name for row in pipeline_api.get_owners(LEAD)}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
+		)
+
+	def test_a_status_shows_a_page_and_counts_every_lead(self):
+		from sales_one import pipeline
+		from sales_one.api import pipeline as pipeline_api
+
+		mine = {make_lead(f"Paged Lead {n}", NORTH_ONE) for n in range(5)} | {self.north}
+		frappe.set_user(NORTH_ONE)
+		with patch.object(pipeline, "PAGE", 2):
+			column = next(c for c in pipeline_api.get_leads()["columns"] if c["stage"] == "New")
+			self.assertEqual((len(column["rows"]), column["count"]), (2, 6))
+			shown = [row.name for row in column["rows"]]
+			while len(shown) < column["count"]:
+				shown += [row.name for row in pipeline_api.get_more_leads(len(shown), "New")]
+		self.assertEqual((len(shown), set(shown)), (6, mine))
+
+	def test_converted_and_lost_leads_have_their_own_lists(self):
+		from sales_one import pipeline
+
+		lost = next(s.name for s in pipeline.stages(LEAD) if s.type == "Lost")
+		frappe.db.set_value(LEAD, self.north, "converted", 1)
+		frappe.db.set_value(LEAD, self.south, "status", lost)
+		frappe.set_user(HEAD)
+		wide = self.names(reach="team")
+		self.assertIn(self.unowned, wide)
+		self.assertFalse({self.north, self.south} & wide)
+		self.assertIn(self.north, self.names(reach="team", view="converted"))
+		self.assertNotIn(self.south, self.names(reach="team", view="converted"))
+		self.assertIn(self.south, self.names(reach="team", view="lost"))
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick one of"):
+			self.names(view="closed")
+
+	def test_a_record_stops_at_the_scope(self):
 		from sales_one.api import pipeline as pipeline_api
 
 		frappe.set_user(NORTH_TWO)
 		record = pipeline_api.get_record(LEAD, self.north)
-		self.assertFalse(record["is_mine"])
+		self.assertEqual(
+			(record["can_edit"], record["is_mine"], record["can_reassign"]), (True, False, False)
+		)
 		self.assertTrue(any(item["kind"] == "created" for item in record["timeline"]))
 		with self.assertRaises(frappe.PermissionError):
 			pipeline_api.get_record(LEAD, self.south)
-		# the first release opens leads only
-		with self.assertRaises(frappe.ValidationError):
-			pipeline_api.get_record(DEAL, self.north)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.move_stage(LEAD, self.south, "Contacted")
 
-	def test_the_leads_list_follows_the_scope(self):
+	def test_a_teammate_moves_a_lead_but_only_its_owner_converts_it(self):
 		from sales_one.api import pipeline as pipeline_api
 
-		def names(**kwargs) -> list[str]:
-			return [row.name for row in pipeline_api.get_leads(**kwargs)["rows"]]
+		frappe.set_user(NORTH_TWO)
+		pipeline_api.move_stage(LEAD, self.north, "Contacted")
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, "status"), "Contacted")
+		with self.assertRaisesRegex(frappe.PermissionError, "can convert this lead"):
+			pipeline_api.convert_lead(self.north)
+
+	def test_a_won_status_makes_the_lead_a_deal_first(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		won = frappe.get_all("CRM Lead Status", filters={"type": "Won"}, pluck="name", limit=1)
+		if not won:
+			self.skipTest("this site has no Won lead status")
+		frappe.set_user(NORTH_ONE)
+		with self.assertRaisesRegex(frappe.ValidationError, "a deal"):
+			pipeline_api.move_stage(LEAD, self.north, won[0])
+		deal = pipeline_api.convert_lead(self.north, won[0])
+		self.assertTrue(frappe.db.exists("CRM Deal", deal["name"]))
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, ["status", "converted"]), (won[0], 1))
+
+	def test_a_regional_manager_assigns_within_the_team(self):
+		from sales_one.api import pipeline as pipeline_api
 
 		frappe.set_user(NORTH_ONE)
-		self.assertIn(self.north, names())
-		frappe.set_user(NORTH_TWO)
-		self.assertNotIn(self.north, names())
-		# the region's leads, never another region's
-		self.assertIn(self.north, names(view="all"))
-		self.assertNotIn(self.south, names(view="all"))
-		self.assertEqual(names(view="all", text="North One Lead"), [self.north])
-		self.assertEqual(names(view="all", text="nothing like this"), [])
-		with self.assertRaises(frappe.ValidationError):
-			pipeline_api.get_leads(view="everyone")
+		with self.assertRaises(frappe.PermissionError):
+			pipeline_api.assign(LEAD, self.north, NORTH_TWO, [])
+		frappe.set_user(NORTH_HEAD)
+		self.assertEqual(
+			{row.name for row in pipeline_api.get_assignees()}, {NORTH_HEAD, NORTH_ONE, NORTH_TWO}
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "isn't someone you can give this to"):
+			pipeline_api.assign(LEAD, self.north, SOUTH_ONE, [])
+		with self.assertRaisesRegex(frappe.ValidationError, "isn't someone you can give this to"):
+			pipeline_api.assign(LEAD, self.north, NORTH_TWO, [SOUTH_ONE])
+		people = pipeline_api.assign(LEAD, self.north, NORTH_TWO, [])
+		self.assertEqual([(p["name"], p["is_owner"]) for p in people], [(NORTH_TWO, True)])
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(LEAD, self.north, "lead_owner"), NORTH_TWO)
+		# CRM moved the assignment with the owner, and the timeline says who gave it to whom
+		self.assertIn(NORTH_TWO, frappe.db.get_value(LEAD, self.north, "_assign"))
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{"reference_name": self.north, "comment_type": "Info", "content": ["like", "%gave this to%"]},
+			)
+		)
+
+	def test_several_people_work_on_one_lead(self):
+		from sales_one.api import pipeline as pipeline_api
+
+		frappe.set_user(NORTH_HEAD)
+		people = pipeline_api.assign(LEAD, self.north, NORTH_ONE, [NORTH_ONE, NORTH_TWO, NORTH_HEAD])
+		self.assertEqual(
+			[(p["name"], p["is_owner"]) for p in people],
+			[(NORTH_ONE, True), (NORTH_TWO, False), (NORTH_HEAD, False)],
+		)
+		# everyone assigned reaches it, a Sales Person of another region does not
+		self.assertIn(self.north, reached(NORTH_TWO, mine=True))
+		self.assertNotIn(self.north, reached(SOUTH_ONE))
+		# taking one off leaves the rest, and the owner can't be left out
+		frappe.set_user(NORTH_HEAD)
+		people = pipeline_api.assign(LEAD, self.north, NORTH_ONE, [NORTH_HEAD])
+		self.assertEqual([p["name"] for p in people], [NORTH_ONE, NORTH_HEAD])
+		self.assertNotIn(self.north, reached(NORTH_TWO, mine=True))
+		frappe.set_user(NORTH_HEAD)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick who owns"):
+			pipeline_api.assign(LEAD, self.north, "", [NORTH_HEAD])
+
+	def test_a_new_owner_brings_their_sales_person(self):
+		from sales_one import assignment
+
+		if not frappe.get_meta(DEAL).has_field(assignment.SALES_PERSON_FIELD):
+			self.skipTest("this site has no Sales Person field on deals")
+		deal = frappe.get_doc({"doctype": DEAL, "deal_owner": NORTH_ONE, "status": "Qualification"})
+		deal.set(assignment.SALES_PERSON_FIELD, "SO North One")
+		deal.insert(ignore_permissions=True)
+		frappe.set_user(NORTH_HEAD)
+		assignment.assign(DEAL, deal.name, NORTH_TWO, [])
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(DEAL, deal.name, assignment.SALES_PERSON_FIELD), "SO North Two")

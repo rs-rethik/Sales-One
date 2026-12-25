@@ -16,10 +16,17 @@ class SalesOneSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from sales_one.sales_one.doctype.sales_one_colour.sales_one_colour import SalesOneColour
+
 		ai_api_key: DF.Password | None
 		ai_model: DF.Data | None
+		colours: DF.Table[SalesOneColour]
+		deal_no_action_days: DF.Int
 		event_name: DF.Data | None
 		item_code_prefix: DF.Data | None
+		lead_no_action_days: DF.Int
+		low_stock_kgs: DF.Float
+		low_stock_other: DF.Float
 	# end: auto-generated types
 
 	def on_update(self):

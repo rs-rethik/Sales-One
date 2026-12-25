@@ -91,6 +91,22 @@ export function forgetStart() {
 	sessionStorage.removeItem(START_KEY);
 }
 
+// Open a tab as WhatsApp does: back to the app's first entry, then that entry becomes the tab.
+export async function openTab(router, name) {
+	const start = Number(sessionStorage.getItem(START_KEY) ?? 0);
+	const steps = (window.history.state?.position ?? 0) - start;
+	if (steps > 0) {
+		await new Promise((resolve) => {
+			const stop = router.afterEach(() => {
+				stop();
+				resolve();
+			});
+			router.go(-steps);
+		});
+	}
+	if (router.currentRoute.value.name !== name) await router.replace({ name });
+}
+
 // A screen's own back arrow: back to where the user came from, or else to the list it belongs to,
 // without adding a page the phone's Back would then return to.
 export function goBack(router, fallback) {

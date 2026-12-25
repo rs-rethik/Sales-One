@@ -1,12 +1,6 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody
-			title="New lead"
-			subtitle="Someone you will follow up"
-			back="Leads"
-			:back-to="{ name: 'Leads' }"
-			width="sm"
-		>
+		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="sm">
 			<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
 			<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
 				<PhotoUpload
@@ -55,7 +49,17 @@
 			<FormField v-slot="{ id }" label="Mobile" :hint="mobileHint">
 				<MobileInput :id="id" v-model="form.mobile_no" />
 			</FormField>
-			<ExistingRecord v-if="found" :found="found" :new-lead-allowed="!blocked" />
+			<ExistingRecord
+				v-if="found"
+				:found="found"
+				:new-lead-allowed="!blocked"
+				@deal="
+					router.push({
+						name: 'NewDeal',
+						query: { organization: found.organization, mobile: form.mobile_no },
+					})
+				"
+			/>
 			<!-- the number is on one or more ERPNext customers: their details fill the form -->
 			<section v-if="customers.length && !found" class="panel flex flex-col">
 				<p class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6">
@@ -160,17 +164,7 @@
 				label="Exhibition / Event name"
 				hint="Set by the office for the current event."
 			>
-				<div
-					:id="id"
-					role="textbox"
-					aria-readonly="true"
-					class="field flex items-center gap-2 !bg-surface-gray-2 text-ink-gray-8"
-				>
-					<span class="min-w-0 flex-1 truncate">{{
-						formOptions.event.name || "Not set yet"
-					}}</span>
-					<LucideLock class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
-				</div>
+				<LockedText :id="id" :text="formOptions.event.name || 'Not set yet'" />
 			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
@@ -181,7 +175,7 @@
 					aria-label="Lead temperature"
 				/>
 			</FormField>
-			<CaptureProducts v-model="items" />
+			<CaptureProducts v-model="items" simple />
 		</PageBody>
 		<FormFooter
 			label="Save lead"
@@ -214,20 +208,29 @@ import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import GstinField from "@/components/GstinField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import LockedText from "@/components/LockedText.vue";
 import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
 import PhotoUpload from "@/components/PhotoUpload.vue";
 import LucideContact from "~icons/lucide/contact";
 import SelectField from "@/components/SelectField.vue";
 import { boot } from "@/boot";
+import { refreshCounts } from "@/ui";
 import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { formOptions, loadFormOptions } from "@/utils/options";
 import { emailProblem } from "@/utils/email";
+import { locate } from "@/utils/location";
 import { mobileComplete, mobileFromText } from "@/utils/phone";
 
 const FILLED = ["first_name", "organization", "city", "email", "source"];
 const router = useRouter();
+// Where the lead is made: the phone's position is asked for when the form opens and kept on the lead
+// (no screen shows it). A phone that gives none still saves the lead.
+const POSITION_WAIT_MS = 3000;
+const located = locate().catch(() => null);
+const position = () =>
+	Promise.race([located, new Promise((resolve) => setTimeout(resolve, POSITION_WAIT_MS, null))]);
 const form = reactive({
 	mobile_no: "",
 	first_name: "",
@@ -422,6 +425,7 @@ async function save() {
 		const result = await post("sales_one.api.create.create_lead", {
 			values: {
 				...form,
+				position: await position(),
 				// kept on the lead for reference
 				card_photos: [cardPhoto.value, cardBack.value].filter(Boolean),
 				items: items.value.map((line) => ({
@@ -435,10 +439,11 @@ async function save() {
 			found.value = result.existing;
 			return;
 		}
+		refreshCounts();
 		// not a Sales Person: the territory gave the lead to its Territory Manager, whom it now belongs to
 		if (!result.can_open) {
 			toast.success(`Lead saved and given to ${result.owner_name}`);
-			router.replace({ name: "Leads" });
+			router.replace({ name: "Pipeline" });
 			return;
 		}
 		router.replace({ name: "Lead", params: { name: result.name } });
