@@ -169,6 +169,14 @@
 					>
 				</p>
 
+				<DealMtoPanel
+					v-if="record.mto"
+					:deal="record.name"
+					:mto="record.mto"
+					:can-send="record.is_mine"
+					@sent="load"
+				/>
+
 				<!-- a lead made into a deal: the deal is where the work goes on -->
 				<router-link
 					v-if="record.deal"
@@ -456,6 +464,7 @@ import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
+import DealMtoPanel from "@/components/DealMtoPanel.vue";
 import FollowUpSheet from "@/components/FollowUpSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";

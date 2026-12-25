@@ -8,9 +8,13 @@ app_license = "mit"
 # Territory, Employee and Sales Person come from ERPNext.
 required_apps = ["erpnext"]
 
-after_install = ["sales_one.role_permissions.apply", "sales_one.mail_threads.ensure_thread_field"]
+after_install = [
+	"sales_one.role_permissions.apply",
+	"sales_one.mail_threads.ensure_thread_field",
+	"sales_one.deal_mto.ensure_fields",
+]
 # email in Chat: the thread field on Communication and its indexes (sales_one/mail_threads.py)
-after_migrate = ["sales_one.mail_threads.ensure_thread_field"]
+after_migrate = ["sales_one.mail_threads.ensure_thread_field", "sales_one.deal_mto.ensure_fields"]
 
 add_to_apps_screen = [
 	{

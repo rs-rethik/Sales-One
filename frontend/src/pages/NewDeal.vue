@@ -126,6 +126,56 @@
 				<p class="text-sm text-ink-gray-6">{{ totalLine }} · worked out from qty × rate</p>
 			</div>
 
+			<!-- delivery: when the customer wants it; MTO lines get their date from the sales head -->
+			<template v-if="lines.length">
+				<SectionLabel label="Delivery wanted by (optional)" />
+				<div
+					class="flex flex-wrap gap-2"
+					role="radiogroup"
+					aria-label="Delivery wanted by"
+				>
+					<button
+						v-for="choice in deliveryChoices()"
+						:key="choice.label"
+						type="button"
+						role="radio"
+						:aria-checked="delivery.choice === choice.label"
+						class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+						:class="
+							delivery.choice === choice.label
+								? 'border-transparent bg-brand-soft text-brand-ink'
+								: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+						"
+						@click="pickDelivery(choice)"
+					>
+						{{ choice.label }}
+					</button>
+					<button
+						type="button"
+						role="radio"
+						:aria-checked="delivery.choice === PICK"
+						class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+						:class="
+							delivery.choice === PICK
+								? 'border-transparent bg-brand-soft text-brand-ink'
+								: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+						"
+						@click="pickDelivery({ label: PICK, date: delivery.date })"
+					>
+						Pick date
+					</button>
+				</div>
+				<input
+					v-if="delivery.choice === PICK"
+					v-model="delivery.date"
+					type="date"
+					:min="today"
+					class="field"
+					aria-label="Delivery wanted by"
+				/>
+				<DeliveryPlan :lines="lines" :date="delivery.date" />
+			</template>
+
 			<!-- 4. source and the next action, which becomes a task -->
 			<SectionLabel label="Source *" />
 			<ChoicePills v-model="form.source" :options="sourceChips" />
@@ -289,6 +339,7 @@ import ChoicePills from "@/components/ChoicePills.vue";
 import DealContactSheet from "@/components/DealContactSheet.vue";
 import DealCustomerSheet from "@/components/DealCustomerSheet.vue";
 import DealFabricCard from "@/components/DealFabricCard.vue";
+import DeliveryPlan from "@/components/DeliveryPlan.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
@@ -299,6 +350,7 @@ import { errorText, get, post } from "@/utils/api";
 import { quantity, rupees } from "@/utils/format";
 import {
 	SOURCE_CHIPS,
+	deliveryChoices,
 	dueChoices,
 	lastSaved,
 	lineAmount,
@@ -320,6 +372,9 @@ const contactAuto = ref(false);
 const lines = ref([]);
 const form = reactive({ source: "", next_action: "", due_date: "", remarks: "" });
 const pickingDate = ref(false);
+const PICK = "Pick date";
+// the chip picked (tapping it again clears it) and its date
+const delivery = reactive({ choice: "", date: "" });
 const allSources = ref(false);
 
 const customerSheet = ref(false);
@@ -363,6 +418,7 @@ const missing = computed(() =>
 		!form.source && "source",
 		!form.next_action && "next action",
 		form.next_action && !form.due_date && "due date",
+		delivery.date && delivery.date < today && "a delivery date from today",
 	].filter(Boolean)
 );
 const ready = computed(() => !missing.value.length);
@@ -434,6 +490,12 @@ function addLine(line) {
 	else lines.value.push(line);
 }
 
+function pickDelivery(choice) {
+	const again = delivery.choice === choice.label;
+	delivery.choice = again ? "" : choice.label;
+	delivery.date = again ? "" : choice.date || "";
+}
+
 function pickAction(action) {
 	form.next_action = form.next_action === action ? "" : action;
 	if (form.next_action && !form.due_date) form.due_date = dueChoices()[1].date;
@@ -463,6 +525,7 @@ async function save(then) {
 				next_action: form.next_action,
 				due_date: form.due_date,
 				remarks: form.remarks,
+				delivery_wanted_by: delivery.date,
 				items: lines.value.map((line) => ({
 					item_code: line.item_code,
 					qty: line.qty,

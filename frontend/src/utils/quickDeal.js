@@ -23,6 +23,19 @@ export function dueChoices(now = dayjs()) {
 	];
 }
 
+// "Delivery wanted by": when the customer wants the goods. Optional; "This week" ends on Sunday.
+export function deliveryChoices(now = dayjs()) {
+	return [
+		{ label: "Immediate", date: now.format("YYYY-MM-DD") },
+		{ label: "This week", date: now.add((7 - now.day()) % 7, "day").format("YYYY-MM-DD") },
+		{ label: "2 weeks", date: now.add(14, "day").format("YYYY-MM-DD") },
+		{ label: "This month", date: now.endOf("month").format("YYYY-MM-DD") },
+	];
+}
+
+// "T 815 Maroon": a line's fabric and colour
+export const fabricName = (row) => [row.fabric, row.colour].filter(Boolean).join(" ");
+
 export const lineAmount = (line) => (Number(line.qty) || 0) * (Number(line.rate) || 0);
 
 // How a line is supplied: 300 kg or more is made to order; above the stock, a warning only

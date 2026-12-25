@@ -2,8 +2,8 @@
 
 The form starts with an ERPNext Customer (the deal goes under that customer's CRM Organization), then
 the contact, the fabric lines (one item each: a fabric, a colour and a dia), the source and the next
-action. Saving makes the deal through create.deal, a task for the next action and a note for the
-remarks, all in one request.
+action. Saving makes the deal through create.deal, a task for the next action, a note for the remarks
+and an MTO request for each line of 300 kg and more (deal_mto.py), all in one request.
 
 Sales figures come from Sales Invoices, which sales roles can't open in ERPNext: as on the customer
 page (customers.py), they are read here only for a customer the caller may read, and only dates,
@@ -16,7 +16,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Max, Min, Sum
 from frappe.utils import add_days, escape_html, flt, getdate, nowdate
 
-from sales_one import create, customers, deal_customer, stock_board
+from sales_one import create, customers, deal_customer, deal_mto, stock_board
 from sales_one.activity import DEAL
 from sales_one.capture import mobile_pattern
 from sales_one.deal_form import CUSTOMER_FIELD
@@ -299,6 +299,7 @@ def save(values: dict) -> dict:
 		frappe.throw(_("Pick when the next action is due."))
 	if getdate(data.due_date) < getdate(nowdate()):
 		frappe.throw(_("The next action can't be due in the past. Pick today or a later day."))
+	delivery = deal_mto.checked_date(values.get("delivery_wanted_by"))
 
 	if data.customer:
 		doc = frappe.get_doc(CUSTOMER, data.customer)
@@ -342,6 +343,9 @@ def save(values: dict) -> dict:
 			}
 		).insert()
 	doc = frappe.get_doc(DEAL, deal)
+	if delivery:
+		doc.db_set(deal_mto.DELIVERY_FIELD, delivery)
+	deal_mto.request(doc, data.customer)
 	return {
 		"doctype": DEAL,
 		"name": deal,
@@ -351,6 +355,8 @@ def save(values: dict) -> dict:
 		"qty": flt(sum(row["qty"] for row in items)),
 		"lines": len(items),
 		"task": {"title": title, "due_date": data.due_date},
+		"delivery_wanted_by": delivery,
+		"mto": deal_mto.of_deal(doc, data.customer or None),
 	}
 
 

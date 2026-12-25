@@ -25,6 +25,30 @@
 					>
 				</span>
 			</section>
+			<!-- made-to-order lines: the sales head gives the date (Phase 3); no date is promised here -->
+			<section v-if="saved.mto" class="panel flex items-start gap-3 px-4 py-3">
+				<span
+					class="grid size-10 shrink-0 place-items-center rounded-field bg-surface-blue-2"
+				>
+					<LucideFactory class="size-5 text-ink-blue-8" />
+				</span>
+				<span class="flex min-w-0 flex-col">
+					<span class="text-base font-semibold text-ink-gray-9">{{
+						saved.mto.waits_for_customer
+							? "MTO request after the set-up"
+							: "MTO request saved"
+					}}</span>
+					<span class="text-sm text-ink-gray-6"
+						>{{ mtoLines }}.
+						{{
+							saved.mto.waits_for_customer
+								? `It goes to the Sales Head when ${saved.customer_name} is set up as a customer.`
+								: "The Sales Head confirms the delivery date."
+						}}
+						Until then the deal shows “MTO date pending”.</span
+					>
+				</span>
+			</section>
 			<section v-if="!saved.customer" class="panel flex items-start gap-3 px-4 py-3">
 				<span
 					class="grid size-10 shrink-0 place-items-center rounded-field bg-surface-amber-2"
@@ -75,7 +99,7 @@ import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
 import { dueText, quantity, rupees } from "@/utils/format";
-import { lastSaved, quoteRoute } from "@/utils/quickDeal";
+import { fabricName, lastSaved, quoteRoute, unitLabel } from "@/utils/quickDeal";
 
 // After the quick New deal form: what was saved and what comes next. Opened again later (a reload),
 // the page has nothing to show, so it opens the deal.
@@ -92,6 +116,15 @@ const headline = computed(() =>
 		.filter(Boolean)
 		.join(" · ")
 );
+
+// "T 815 Maroon · 500 kg", one per made-to-order line
+const mtoLines = computed(() => {
+	const mto = saved.value?.mto;
+	const rows = mto ? (mto.requests.length ? mto.requests : mto.lines) : [];
+	return rows
+		.map((row) => `${fabricName(row)} · ${quantity(row.quantity, unitLabel(row.uom))}`)
+		.join(", ");
+});
 
 if (!saved.value) router.replace({ name: "Deal", params: { name: props.name } });
 </script>

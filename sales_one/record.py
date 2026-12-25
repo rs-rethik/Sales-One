@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import assignment, scope
+from sales_one import assignment, deal_mto, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
@@ -95,6 +95,7 @@ def get(doctype: str, name: str) -> dict:
 			"people": assignment.people(doctype, name),
 			"lost_reasons": lost_reasons(),
 			"deal": deal_of(name) if doctype == LEAD else None,
+			"mto": deal_mto.of_deal(doc, customer) if doctype == DEAL else None,
 		}
 	)
 	return record

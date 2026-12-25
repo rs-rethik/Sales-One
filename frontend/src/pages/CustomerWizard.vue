@@ -1168,6 +1168,7 @@ async function setUpCustomer(confirm) {
 			...customerArgs(),
 			confirm_duplicate_customer: confirm,
 		});
+		if (!result.duplicate_customer && !result.customer_error) await requestMto(madeDeal.value);
 		settle({ ...result, deal: madeDeal.value });
 	} catch (e) {
 		followUp.value = {
@@ -1176,6 +1177,16 @@ async function setUpCustomer(confirm) {
 		};
 	} finally {
 		saving.value = false;
+	}
+}
+
+// A deal saved for a new customer sends its MTO requests once the customer is set up. Best effort:
+// the deal page offers "Send MTO request" again when this fails.
+async function requestMto(deal) {
+	try {
+		await post("sales_one.api.deal_capture.request_deal_mto", { deal });
+	} catch {
+		// the deal page shows the lines still waiting
 	}
 }
 

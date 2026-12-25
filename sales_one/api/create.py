@@ -3,7 +3,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, deal_customer, documents, expenses, products
+from sales_one import access, create, customer_setup, deal_customer, deal_mto, documents, expenses, products
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -131,9 +131,19 @@ def get_deal_customer_setup(deal: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def link_deal_customer(deal: str, customer: str) -> dict:
-	"""Use an existing customer, found by its GSTIN, for the deal (customer_setup checks access)."""
+	"""Use an existing customer, found by its GSTIN, for the deal (customer_setup checks access). A deal
+	saved for a new customer raises its MTO requests now that it has one."""
 	access.require_user()
-	return customer_setup.link_customer(deal, customer)
+	linked = customer_setup.link_customer(deal, customer)
+	# best effort, as in the wizard: a failed MTO request must not undo the link; the deal page
+	# offers "Send MTO request" again
+	frappe.db.savepoint("deal_mto")
+	try:
+		deal_mto.raise_pending(deal, customer)
+	except frappe.ValidationError:
+		frappe.db.rollback(save_point="deal_mto")
+		frappe.log_error(f"MTO request for deal {deal} failed after linking {customer}")
+	return linked
 
 
 @frappe.whitelist(methods=["POST"])

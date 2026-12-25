@@ -11,6 +11,7 @@
   "column_break_who",
   "customer",
   "customer_name",
+  "deal",
   "section_break_stock",
   "fabric",
   "colour",
@@ -66,6 +67,14 @@
    "fieldtype": "Data",
    "label": "Customer Name",
    "read_only": 1
+  },
+  {
+   "fieldname": "deal",
+   "fieldtype": "Link",
+   "label": "Deal",
+   "options": "CRM Deal",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "section_break_stock",
@@ -155,7 +164,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 16:00:00.000000",
+ "modified": "2026-12-18 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One MTO Request",

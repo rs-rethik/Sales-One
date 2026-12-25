@@ -20,7 +20,7 @@ REQUESTS_A_MINUTE = 20
 MAX_LISTED = 50
 MAX_NOTE = 500
 ENQUIRY_FIELDS = ["name", "enquired_on", "status", "lost_reason"]
-MTO_FIELDS = ["name", "requested_on", "status", "delivery_date"]
+MTO_FIELDS = ["name", "requested_on", "status", "delivery_date", "deal"]
 SHARED_FIELDS = ["customer", "customer_name", "fabric", "colour", "uom", "quantity", "needed_by", "note"]
 
 
@@ -29,11 +29,13 @@ def log_enquiry(user: str, line: dict, customer: str | None = None) -> str:
 	return _insert(ENQUIRY, {"user": user, "enquired_on": now_datetime()}, line, customer)
 
 
-def request_mto(user: str, line: dict, customer: str) -> str:
-	"""Raise a made-to-order request for a customer. The delivery date is the sales head's to give."""
+def request_mto(user: str, line: dict, customer: str, deal: str | None = None) -> str:
+	"""Raise a made-to-order request for a customer, for a deal when it comes from one. The delivery
+	date is the sales head's to give."""
 	if not customer:
 		frappe.throw(_("Pick the customer the made-to-order request is for."))
-	return _insert(MTO, {"user": user, "requested_on": now_datetime()}, line, customer)
+	head = {"user": user, "requested_on": now_datetime(), "deal": deal or None}
+	return _insert(MTO, head, line, customer)
 
 
 def close_enquiry(user: str, name: str, status: str, lost_reason: str | None = None) -> None:

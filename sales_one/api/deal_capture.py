@@ -2,7 +2,7 @@
 
 import frappe
 
-from sales_one import access, deal_capture
+from sales_one import access, deal_capture, deal_mto
 from sales_one.api.stock import _require_stock_access
 
 
@@ -51,3 +51,11 @@ def create_quick_deal(values: dict) -> dict:
 	"""Save the deal, its next-action task and its remarks."""
 	_require_deal()
 	return deal_capture.save(values)
+
+
+@frappe.whitelist(methods=["POST"])
+def request_deal_mto(deal: str) -> dict:
+	"""After the customer set-up: raise the MTO requests of a deal saved for a new customer
+	(deal_mto checks the deal is the caller's)."""
+	access.require_user()
+	return deal_mto.raise_pending(deal)
