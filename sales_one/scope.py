@@ -233,6 +233,20 @@ def is_mine(doctype: str, name: str, user: str | None = None) -> bool:
 	return bool(found.where(_theirs(doctype, table, [user or frappe.session.user])).limit(1).run())
 
 
+def check_mine(doctype: str, name: str, action: str):
+	"""Some steps run in Frappe CRM's own code, which takes them only from the owner or an assignee."""
+	check_access(doctype, name, "write")
+	if get().everything or is_mine(doctype, name):
+		return
+	owner = frappe.db.get_value(doctype, name, OWNER[doctype])
+	frappe.throw(
+		_("Only {0} can {1}. A regional manager can give it to you first.").format(
+			frappe.utils.get_fullname(owner) if owner else _("the person it is assigned to"), action
+		),
+		frappe.PermissionError,
+	)
+
+
 def reaches(user: str | None = None) -> list[dict]:
 	"""The lists the Pipeline offers this user, in order."""
 	scope = get(user)
@@ -256,6 +270,49 @@ def narrow(found, table, doctype: str, reach: str):
 		gone = frappe.qb.from_(user).select(user.name).where(user.enabled == 0)
 		return found.where(owner.isin(gone))
 	return found
+
+
+def assignees(user: str | None = None) -> list[dict]:
+	"""Who a record can be given to: the team for a Regional Manager, every Sales One user for a
+	manager."""
+	scope = get(user)
+	if not scope.regional:
+		return []
+	filters = {"enabled": 1}
+	if scope.everything:
+		holders = frappe.get_all(
+			"Has Role", filters={"parenttype": "User", "role": ["like", "Sales One%"]}, pluck="parent"
+		)
+		filters["name"] = ["in", holders or [""]]
+	else:
+		filters["name"] = ["in", scope.users]
+	return frappe.get_all("User", filters=filters, fields=["name", "full_name"], order_by="full_name asc")
+
+
+def owners(doctype: str, user: str | None = None) -> list[dict]:
+	"""Whose records a team list can be narrowed to. A manager reaches every lead and deal in Frappe
+	CRM, so they get every Sales Person who owns one, Sales One user or not (an owner with no Sales
+	Person, such as office staff, is left out); the others get ``assignees``."""
+	_require(doctype, "read")
+	if not get(user).everything:
+		return assignees(user)
+	sales_people, sales_person, employee = _user_of_sales_person()
+	table, person = frappe.qb.DocType(doctype), frappe.qb.DocType("User")
+	owning = frappe.qb.from_(table).select(table[OWNER[doctype]]).distinct()
+	return (
+		sales_people.join(person)
+		.on(person.name == employee.user_id)
+		.select(person.name, person.full_name)
+		.distinct()
+		.where((sales_person.enabled == 1) & person.name.isin(owning))
+		.orderby(person.full_name)
+		.run(as_dict=True)
+	)
+
+
+def may_reassign(user: str | None = None) -> bool:
+	"""Giving a record to someone else is for Regional Managers and above."""
+	return bool(get(user).regional)
 
 
 def _require(doctype: str, ptype: str):

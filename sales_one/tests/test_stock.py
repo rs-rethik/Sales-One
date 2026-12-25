@@ -82,6 +82,36 @@ class TestStock(FrappeTestCase):
 		)
 		self.assertEqual((stock["in_stock"], stock["available"]), (130, 70))
 
+	def test_batches_show_what_each_batch_holds(self):
+		item = make_stock_item("SO-TEST-LOT", "FLOH NAVY 180 GSM", has_batch_no=1)
+		big, small = make_batch(item, "SO-TEST-LOT-A"), make_batch(item, "SO-TEST-LOT-B")
+		receive(item, 25, STORES, big)
+		receive(item, 8, STORES, small)
+
+		frappe.set_user(REP)
+		batches = api.get_batches(item, STORES)
+
+		self.assertEqual([(b["batch_no"], b["qty"]) for b in batches["rows"]], [(big, 25), (small, 8)])
+		self.assertEqual(api.get_batches(item, FINISHED)["rows"], [])
+
+	def test_batches_of_every_warehouse(self):
+		item = make_stock_item("SO-TEST-LOT-ALL", "FLOH NAVY 180 GSM", has_batch_no=1)
+		spread, single = make_batch(item, "SO-TEST-LOT-C"), make_batch(item, "SO-TEST-LOT-D")
+		receive(item, 25, STORES, spread)
+		receive(item, 10, FINISHED, spread)
+		receive(item, 8, STORES, single)
+
+		frappe.set_user(REP)
+		batches = api.get_batches(item)
+
+		self.assertEqual([(b["batch_no"], b["qty"]) for b in batches["rows"]], [(spread, 35), (single, 8)])
+		self.assertEqual(
+			[(w["warehouse"], w["qty"]) for w in batches["rows"][0]["warehouses"]],
+			[(STORES, 25), (FINISHED, 10)],
+		)
+		self.assertTrue(batches["rows"][0]["warehouses"][0]["warehouse_name"])
+		self.assertEqual(batches["total"], 2)
+
 	def test_item_code_prefix_limits_every_list(self):
 		shown = make_stock_item("SKFTEST-CUFF", "Prefix Test Cuff")
 		hidden = make_stock_item("GKFTEST-CUFF", "Prefix Test Cuff")
@@ -90,13 +120,19 @@ class TestStock(FrappeTestCase):
 		self.addCleanup(frappe.clear_document_cache, "Sales One Settings", "Sales One Settings")
 
 		frappe.set_user(REP)
-		for rows in (
-			api.get_catalogue("prefix test cuff")["rows"],
-			api.search_items("prefix test cuff")["rows"],
+		board = api.get_stock_board("prefix test cuff")["fabrics"]
+		for names in (
+			[row["item"] for card in board for row in card["rows"]],
+			[r["name"] for r in api.search_items("prefix test cuff")["rows"]],
 		):
-			names = [r["name"] for r in rows]
 			self.assertIn(shown, names)
 			self.assertNotIn(hidden, names)
+
+	def test_batches_only_for_batch_items(self):
+		item = make_stock_item("SO-TEST-PLAIN", "POLYBAG 12X16")
+		frappe.set_user(REP)
+		with self.assertRaisesRegex(frappe.ValidationError, "isn't kept in batches"):
+			api.get_batches(item, STORES)
 
 	def test_stock_needs_a_sales_role(self):
 		frappe.set_user(NO_STOCK)

@@ -21,8 +21,6 @@ class LoginRecorder:
 
 class TestPasskey(FrappeTestCase):
 	def setUp(self):
-		# each test starts without the passkeys the others added
-		frappe.db.savepoint("passkey_test")
 		make_user(REP, "Sales One User")
 		make_user(OTHER, "Sales One User")
 		self.login = LoginRecorder()
@@ -33,7 +31,6 @@ class TestPasskey(FrappeTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.local.login_manager = self.real_login_manager
-		frappe.db.rollback(save_point="passkey_test")
 
 	def add_passkey(self, user=REP, phone=None):
 		frappe.set_user(user)

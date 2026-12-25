@@ -1,6 +1,6 @@
-"""One CRM lead for Sales One's lead page: details, status, timeline, products and files. The first
-release shows a lead; it doesn't change it."""
+"""One CRM deal or lead for its Sales One screen: details, next step, timeline, products and files."""
 
+import html
 import re
 
 import frappe
@@ -8,47 +8,93 @@ from frappe import _
 from frappe.utils import strip_html
 
 from sales_one import assignment, scope
-from sales_one.activity import LEAD
+from sales_one.activity import DEAL, LEAD
+from sales_one.attention import SPEC
+from sales_one.customer_setup import customer_of_deal
+from sales_one.pipeline import OPEN_TASK
+from sales_one.stage import deal_of, lost_reasons, stage_names
 
-FIELDS = [
-	"name",
-	"status",
-	"lead_name",
-	"organization",
-	"mobile_no",
-	"email",
-	"lead_owner",
-	"territory",
-	"source",
-	"industry",
-	"lost_reason",
-	"lost_notes",
-	"converted",
-	"creation",
-]
-TITLE_FIELDS = ("lead_name", "organization")
+FIELDS = {
+	DEAL: [
+		"name",
+		"status",
+		"organization",
+		"lead_name",
+		"first_name",
+		"deal_value",
+		"currency",
+		"mobile_no",
+		"email",
+		"deal_owner",
+		"territory",
+		"source",
+		"expected_closure_date",
+		"probability",
+		"next_step",
+		"lost_reason",
+		"lost_notes",
+		"creation",
+	],
+	LEAD: [
+		"name",
+		"status",
+		"lead_name",
+		"job_title",
+		"organization",
+		"custom_gstin",
+		"mobile_no",
+		"email",
+		"lead_temperature",
+		"lead_owner",
+		"territory",
+		"source",
+		"industry",
+		"lost_reason",
+		"lost_notes",
+		"converted",
+		"creation",
+	],
+}
 TIMELINE_LIMIT = 40
 TEXT_LIMIT = 280
 
 
 def get(doctype: str, name: str) -> dict:
-	if doctype != LEAD:
-		frappe.throw(_("Sales One can show only leads here, not {0}.").format(doctype))
+	if doctype not in FIELDS:
+		frappe.throw(_("Sales One can show only deals and leads here, not {0}.").format(doctype))
 	doc = scope.doc(doctype, name)
-	record = {field: doc.get(field) for field in FIELDS}
-	owner = record.get("lead_owner")
+	record = {field: doc.get(field) for field in FIELDS[doctype]}
+	customer = customer_of_deal(doc)
+	owner = record.get(SPEC[doctype]["owner"])
+	tasks = frappe.get_list(
+		"CRM Task",
+		filters={"reference_doctype": doctype, "reference_docname": name, "status": ["in", OPEN_TASK]},
+		fields=["name", "title", "status", "priority", "due_date", "assigned_to"],
+		order_by="due_date asc",
+		limit_page_length=20,
+	)
 	record.update(
 		{
 			"doctype": doctype,
-			"title": next((doc.get(f) for f in TITLE_FIELDS if doc.get(f)), None) or name,
+			"title": next((doc.get(f) for f in SPEC[doctype]["title"] if doc.get(f)), None) or name,
 			"owner_name": frappe.utils.get_fullname(owner) if owner else None,
-			"stages": _stages(doctype),
+			"stages": stage_names(doctype),
+			"tasks": tasks,
+			"next_task": tasks[0] if tasks else None,
 			"timeline": timeline(doctype, name),
 			"files": _files(doctype, name),
 			"products": _products(doc),
 			"products_total": doc.net_total or doc.total,
+			"customer": customer,
+			# a customer the wizard made stays disabled until the office checks and enables it
+			"customer_disabled": bool(customer and frappe.db.get_value("Customer", customer, "disabled")),
+			"can_edit": scope.can(doctype, name, "write"),
+			# converting and the customer set-up run in CRM's own code: for the owner or an assignee
 			"is_mine": scope.get().everything or scope.is_mine(doctype, name),
+			"can_reassign": scope.may_reassign(),
 			"people": assignment.people(doctype, name),
+			"lost_reasons": lost_reasons(),
+			"deal": deal_of(name) if doctype == LEAD else None,
 		}
 	)
 	return record
@@ -130,7 +176,8 @@ def _reached_timeline(doctype: str, name: str) -> list[dict]:
 def _item(kind: str, title: str, text, row) -> dict:
 	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
 	text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.I) if text else ""
-	text = strip_html(text).strip()
+	# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
+	text = html.unescape(strip_html(text)).strip()
 	by = row.get("owner") or row.get("caller")
 	return {
 		"kind": kind,
@@ -189,15 +236,15 @@ def _products(doc) -> list[dict]:
 
 
 def _files(doctype: str, name: str) -> list[dict]:
+	filters = {"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}
+	# File's permission rule reads the user's shares of each doctype they can't open, about 70 queries,
+	# and most records have no file: look for one first. The user's own list decides what they see.
+	if not frappe.db.exists("File", filters):
+		return []
 	return frappe.get_list(
 		"File",
-		filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
+		filters=filters,
 		fields=["name", "file_name", "file_url", "creation"],
 		order_by="creation desc",
 		limit_page_length=20,
 	)
-
-
-def _stages(doctype: str) -> list[dict]:
-	"""The statuses a lead or deal moves through, in CRM's order, each with its type (Open, Won...)."""
-	return frappe.get_all(f"{doctype} Status", fields=["name", "type"], order_by="position asc, creation asc")

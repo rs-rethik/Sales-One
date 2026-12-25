@@ -10,23 +10,31 @@ const page = (name, path, file, meta = {}) => ({
 	props: true,
 });
 
-// The first release has leads only: their list is the app's first page.
-const FIRST_PAGE = "Leads";
+// Leads and deals are the app's first page.
+const FIRST_PAGE = "Pipeline";
 
 const routes = [
 	{ path: "/login", name: "Login", component: () => import("@/pages/Login.vue") },
 	{ path: "/", redirect: { name: FIRST_PAGE } },
-	page("Leads", "/leads", "Leads"),
-	page("NewLead", "/new/lead", "NewLead", { form: true }),
+	page("Pipeline", "/pipeline", "Pipeline"),
+	page("Deal", "/deal/:name", "Record", { doctype: "CRM Deal" }),
 	page("Lead", "/lead/:name", "Record", { doctype: "CRM Lead" }),
+	page("NewLead", "/new/lead", "NewLead", { form: true }),
+	page("NewDeal", "/new/deal", "NewDeal", { form: true }),
+	page("DealSaved", "/new/deal/saved/:name", "DealSaved"),
+	page("EditLead", "/lead/:name/edit", "EditLead", { form: true }),
+	page("ConvertLead", "/lead/:name/convert", "CustomerWizard", { form: true, wizard: "lead" }),
 	page("Profile", "/profile", "Profile"),
+	page("Stock", "/stock", "Stock"),
+	page("StockAsk", "/stock/ask", "StockAsk", { form: true }),
+	page("StockShare", "/stock/share", "StockShare", { form: true }),
 	// signed in without the Sales One role
 	page("NoAccess", "/no-access", "NoAccess"),
 	{ path: "/:pathMatch(.*)*", redirect: { name: FIRST_PAGE } },
 ];
 
 export const NEXT_KEY = "sales_one_next";
-export const HOME = "/sales/leads";
+export const HOME = "/sales/pipeline";
 
 // Where the login goes on to: the page a signed-out user tried to open, when it is one of the app's.
 export function takeNext() {

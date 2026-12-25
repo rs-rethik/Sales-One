@@ -1,22 +1,25 @@
-// The lead form's product cart (CaptureProducts.vue): lines are added, changed and taken off the
-// same way from the catalogue and from a scanned label.
+// The product cart of a lead or deal: the lead form (CaptureProducts.vue) and the lead's own
+// Products tab (Record.vue) add, change and take off lines the same way.
 import { get } from "@/utils/api";
 
-async function searchItems(text) {
+export async function searchItems(text) {
 	return (await get("sales_one.api.stock.search_items", { text })).rows;
 }
 
-// A new cart line for a catalogue or search row. It starts at one, like a shop's, with the list
-// rate (before tax) when there is one.
-export function cartLine(row) {
+// A new cart line for a catalogue or search row. simple: the lead form's cart, which starts at
+// one, like a shop's, with the list rate (before tax) when there is one; Capture asks both later.
+export function cartLine(row, simple) {
 	return {
 		item_code: row.name,
 		item_name: row.item_name || row.name,
 		uom: row.stock_uom,
 		available: row.available,
 		image: row.image || "",
-		qty: 1,
-		rate: row.rate != null ? Number(row.rate) : null,
+		colour: "",
+		qty: simple ? 1 : null,
+		rate: simple && row.rate != null ? Number(row.rate) : null,
+		want: "Price",
+		required_date: "",
 	};
 }
 

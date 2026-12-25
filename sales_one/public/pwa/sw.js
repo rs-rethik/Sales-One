@@ -19,7 +19,7 @@ p{color:#54656f;margin:0 0 20px;max-width:320px}
 button{border:0;border-radius:12px;background:#008069;color:#fff;font-size:15px;padding:10px 22px}
 </style></head><body><main>
 <img src="/assets/sales_one/pwa/icon-192.png?v=3" alt="">
-<h1>You're offline</h1><p>Sales One needs the internet to save a lead. It will be back as soon as you're online.</p>
+<h1>You're offline</h1><p>Sales One needs the internet to show your leads, deals and stock. It will be back as soon as you're online.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`;
 
 self.addEventListener("install", (event) => {

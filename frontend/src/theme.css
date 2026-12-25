@@ -63,6 +63,8 @@
 	--title: #1daa61;
 	/* the Sales One mark (BrandLogo.vue, logo.svg and the app icons) */
 	--logo: #1daa61;
+	/* the laptop sidebar and the phone's menu drawer: white, as WhatsApp Web's chat list panel */
+	--sidebar: var(--surface-base);
 	/* a figure that needs attention (StatTiles) */
 	--hero-alert: var(--ink-red-8);
 
@@ -196,6 +198,12 @@ body {
 .hero-band {
 	background: var(--surface-base);
 	border-bottom: 1px solid var(--outline-gray-1);
+}
+
+/* The laptop sidebar and the phone's menu drawer: white, as WhatsApp Web's chat list panel. */
+.side-panel {
+	--surface-sidebar: transparent;
+	background: var(--sidebar);
 }
 
 /* Scrollbars: thin and rounded, no arrows, in the theme's colours. */
@@ -402,7 +410,89 @@ body {
 	display: none;
 }
 
-/* a search box's mic pulses while it listens (ProductCatalog) */
+/* The email screens in the Chat tab look like Gmail, Pranera's mail service: blue on white, a grey
+   search bar, no green. Only the email screens use these tokens. */
+:root {
+	--gm-blue: #0b57d0;
+	--gm-blue-soft: #d3e3fd;
+	--gm-blue-ink: #041e49;
+	--gm-text: #1f1f1f;
+	--gm-muted: #444746;
+	--gm-faint: #747775;
+	--gm-surface: #ffffff;
+	--gm-canvas: #f6f8fc;
+	--gm-search: #e9eef6;
+	--gm-hover: #f2f6fc;
+	--gm-divider: #e1e3e1;
+	--gm-red: #c5221f;
+}
+:root[data-theme="dark"] {
+	--gm-blue: #a8c7fa;
+	--gm-blue-soft: #0842a0;
+	--gm-blue-ink: #d3e3fd;
+	--gm-text: #e3e3e3;
+	--gm-muted: #c4c7c5;
+	--gm-faint: #8e918f;
+	--gm-surface: #1f1f1f;
+	--gm-canvas: #131314;
+	--gm-search: #2d2f31;
+	--gm-hover: #2a2b2d;
+	--gm-divider: #444746;
+	--gm-red: #f2b8b5;
+}
+
+/* WhatsApp's own colours for what only a WhatsApp client has: the chat bubbles on a warm grey, the
+   floating green button, the unread counts and the tab bar's pill. The rest of the app takes the same
+   palette through the tokens at the top. */
+:root {
+	--wa-green: #1daa61;
+	--wa-green-deep: #008069;
+	--wa-pill: #d8fdd2;
+	--wa-pill-ink: #0a3b1f;
+	--wa-text: #111b21;
+	--wa-muted: #667781;
+	--wa-icon: #54656f;
+	--wa-panel: #ffffff;
+	--wa-chip: #f0f2f5;
+	--wa-divider: #e9edef;
+	--wa-chat-bg: #efeae2;
+	--wa-in: #ffffff;
+	--wa-out: #d9fdd3;
+	--wa-tick-read: #53bdeb;
+	--wa-day: #ffffff;
+	--wa-doodle: rgb(74 55 40 / 0.1);
+}
+:root[data-theme="dark"] {
+	--wa-green: #21c063;
+	--wa-green-deep: #21c063;
+	--wa-pill: #103529;
+	--wa-pill-ink: #d8fdd2;
+	--wa-text: #e9edef;
+	--wa-muted: #8696a0;
+	--wa-icon: #aebac1;
+	--wa-panel: #111b21;
+	--wa-chip: #202c33;
+	--wa-divider: #222d34;
+	--wa-chat-bg: #0b141a;
+	--wa-in: #202c33;
+	--wa-out: #005c4b;
+	--wa-tick-read: #53bdeb;
+	--wa-day: #182229;
+	--wa-doodle: rgb(255 255 255 / 0.05);
+}
+
+/* On a phone the floating ＋ sits over the end of a page (BottomBar.vue): every scrolling page gets
+   room after its last row, so that row can be pulled clear of the button. */
+@media (max-width: 767px) {
+	.has-fab main.overflow-y-auto::after,
+	.has-fab .fab-room::after {
+		content: "";
+		display: block;
+		height: 5.5rem;
+	}
+}
+
+/* a search box's mic pulses while it listens (Stock, ProductCatalog) */
 .voice-ring {
 	background: currentColor;
 	opacity: 0.18;

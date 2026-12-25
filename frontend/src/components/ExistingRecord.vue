@@ -3,7 +3,7 @@
 		<p class="text-base text-ink-gray-9">
 			<template v-if="found.kind === 'contact'">
 				This number belongs to {{ who }} <strong>{{ found.organization }}</strong
-				>. Ask the office before making a new lead.
+				>. Make a deal for {{ found.organization }} instead of a new lead.
 			</template>
 			<!-- a record outside my scope: that it exists and who has it, nothing more -->
 			<template v-else-if="found.restricted">
@@ -20,16 +20,24 @@
 				<template v-if="newLeadAllowed">
 					Open it, or save a new lead for the same number.
 				</template>
-				<template v-else>Ask its owner before making a new one.</template>
+				<template v-else>Open it instead of making a new one.</template>
 			</template>
 		</p>
-		<!-- the first release opens leads only -->
-		<div v-if="!found.restricted && found.kind === 'lead'" class="flex flex-wrap gap-2">
+		<div v-if="!found.restricted" class="flex flex-wrap gap-2">
+			<Button v-if="found.kind === 'contact'" variant="solid" @click="emit('deal')">
+				New deal for {{ found.organization }}
+			</Button>
 			<Button
-				variant="subtle"
-				@click="router.push({ name: 'Lead', params: { name: found.name } })"
+				v-else
+				:variant="newLeadAllowed ? 'subtle' : 'solid'"
+				@click="
+					router.push({
+						name: found.kind === 'deal' ? 'Deal' : 'Lead',
+						params: { name: found.name },
+					})
+				"
 			>
-				Open the lead
+				Open the {{ found.kind }}
 			</Button>
 		</div>
 	</section>
@@ -46,6 +54,7 @@ const props = defineProps({
 	// the lead form: an open lead with the number doesn't stop a new lead
 	newLeadAllowed: { type: Boolean, default: false },
 });
+const emit = defineEmits(["deal"]);
 const router = useRouter();
 // "Murugan S of" when the contact has its own name, else "a contact of"
 const who = computed(() =>

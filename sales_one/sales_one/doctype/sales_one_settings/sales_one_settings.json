@@ -5,10 +5,19 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "today_section",
+  "lead_no_action_days",
+  "column_break_today",
+  "deal_no_action_days",
   "capture_section",
   "event_name",
   "items_section",
   "item_code_prefix",
+  "stock_section",
+  "low_stock_kgs",
+  "column_break_stock",
+  "low_stock_other",
+  "colours",
   "ai_section",
   "ai_api_key",
   "ai_model",
@@ -16,15 +25,39 @@
  ],
  "fields": [
   {
+   "description": "On the Lead/Deal lists, an open lead or deal is marked as quiet when it had no call, note, comment, email, task or WhatsApp for this many days.",
+   "fieldname": "today_section",
+   "fieldtype": "Section Break",
+   "label": "Leads and deals: no action"
+  },
+  {
+   "description": "Empty or 0: 3 days.",
+   "fieldname": "lead_no_action_days",
+   "fieldtype": "Int",
+   "label": "Leads: days without activity",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_today",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Empty or 0: 3 days.",
+   "fieldname": "deal_no_action_days",
+   "fieldtype": "Int",
+   "label": "Deals: days without activity",
+   "non_negative": 1
+  },
+  {
    "fieldname": "capture_section",
    "fieldtype": "Section Break",
    "label": "Lead form"
   },
   {
-   "description": "A new lead with the source \"Exhibition/Event\" gets this event name, e.g. FLEXTRA - SGMA DEC '26. Change it for each event.",
    "fieldname": "event_name",
    "fieldtype": "Data",
-   "label": "Exhibition / Event Name"
+   "label": "Exhibition / Event Name",
+   "description": "A new lead with the source \"Exhibition/Event\" gets this event name, e.g. FLEXTRA - SGMA DEC '26. Change it for each event."
   },
   {
    "fieldname": "items_section",
@@ -32,16 +65,46 @@
    "label": "Items"
   },
   {
-   "description": "The lead form's product catalogue and search show only items whose item code starts with this, such as SKF. Leave empty to show every item.",
    "fieldname": "item_code_prefix",
    "fieldtype": "Data",
-   "label": "Show Items Whose Code Starts With"
+   "label": "Show Items Whose Code Starts With",
+   "description": "Sales One's Stock page, product catalogue and search show only items whose item code starts with this, such as SKF. Leave empty to show every item."
   },
   {
-   "description": "Sales One's own AI, for reading visiting cards on the lead form. It doesn't use Pranera Connect's AI key or budget. Without a key, the card scan is hidden.",
+   "fieldname": "stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock Page"
+  },
+  {
+   "fieldname": "low_stock_kgs",
+   "fieldtype": "Float",
+   "label": "Low Below (Kgs)",
+   "non_negative": 1,
+   "description": "A colour sold by weight shows as Low on the Stock page when less than this is available. Empty: 100."
+  },
+  {
+   "fieldname": "column_break_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "low_stock_other",
+   "fieldtype": "Float",
+   "label": "Low Below (Pieces and Other Units)",
+   "non_negative": 1,
+   "description": "The same for a colour sold in pieces, metres or numbers. Empty: 1,000."
+  },
+  {
+   "fieldname": "colours",
+   "fieldtype": "Table",
+   "label": "Colours",
+   "options": "Sales One Colour",
+   "description": "The colour dot beside a colour name on the Stock page. A name inside a longer one also counts: TRUE NAVY colours D_TRUE NAVY. A colour that isn't listed shows a grey dot."
+  },
+  {
    "fieldname": "ai_section",
    "fieldtype": "Section Break",
-   "label": "AI"
+   "label": "AI",
+   "description": "Sales One's own AI, for reading visiting cards on the lead form. It doesn't use Pranera Connect's AI key or budget. Without a key, the card scan is hidden."
   },
   {
    "fieldname": "ai_api_key",
@@ -51,10 +114,10 @@
   },
   {
    "default": "claude-haiku-5-5",
-   "description": "An Anthropic model name, such as claude-haiku-5-5.",
    "fieldname": "ai_model",
    "fieldtype": "Data",
-   "label": "AI Model"
+   "label": "AI Model",
+   "description": "An Anthropic model name, such as claude-haiku-5-5."
   },
   {
    "fieldname": "column_break_ai",
@@ -63,7 +126,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales One",
  "name": "Sales One Settings",

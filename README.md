@@ -2,10 +2,17 @@
 
 Everything a sales person needs, without Desk.
 
-The `version-15` branch is the released app. Its first release, v15.0.0, has leads only: sign in
-(password or passkey), see your leads, add a lead (visiting card scan, mobile number look-up, GSTIN,
-products they're interested in) and open a lead. The rest of Sales One is on `develop` and comes in
-later releases.
+The `version-15` branch is the released app. It has:
+
+- sign in with a password or a passkey, and the Profile page;
+- leads: the list (Open, Converted, Lost), add a lead (visiting card scan, mobile number look-up, GSTIN,
+  products), edit a lead, and convert a lead to a deal with the customer wizard;
+- deals: the list by stage, the deal page (activity, details, products, files), status changes with
+  Won and Lost, follow-ups, and the quick New deal form;
+- stock: fabrics and colours with what is available, Favourites, Frequently searched, stock lists to
+  share, and Ask AI where Jarvis is connected.
+
+The rest of Sales One is on `develop` and comes in later releases.
 
 ### Installation
 

@@ -1,6 +1,7 @@
-"""The lead a salesperson creates from Sales One's lead form.
+"""What a salesperson creates from Sales One's create sheet (the plus button): a lead, a deal, a
+follow-up.
 
-It is written with the salesperson's own permissions and only from the fields listed here (never
+Each one is written with the salesperson's own permissions and only from the fields listed here (never
 the whole form onto a document). A mobile number that already belongs to an open deal, or to a contact
 of a known organisation, creates nothing: the form gets that record back (the CRM document's duplicate
 rule, M7). A number on an open lead does not stop a new lead (the client's choice, December 2026); the
@@ -9,13 +10,14 @@ form shows the open lead as a warning.
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import card_reader, places, scope
+from sales_one import card_reader, deal_form, lead_origin, places, scope
 from sales_one import gstin as lead_gstin
-from sales_one.activity import LEAD
+from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
 	NO_JOB_TITLE,
+	TASK_TIME,
 	TEMPERATURES,
 	add_products,
 	attach_own_file,
@@ -38,13 +40,15 @@ MAX_CUSTOMERS = 5
 
 
 def options() -> dict:
-	"""The choices the lead form offers: lead sources, card reading, states and cities, the event."""
+	"""The choices the forms offer: lead sources, places, and whether a visiting card can be read."""
 	return {
 		"sources": frappe.get_all("CRM Lead Source", pluck="name", order_by="name asc"),
 		# the lead form's Scan visiting card (card_reader.py, Sales One's own AI key)
 		"can_read_cards": card_reader.available(),
 		# the lead form's State and City lists (places.py)
 		"places": places.options(),
+		# the deal form's Existing customer (deal_form.py)
+		"can_pick_customer": deal_form.can_pick_customer(),
 		# the event name a lead with the source Exhibition/Event starts with
 		"event": {
 			"source": EVENT_SOURCE,
@@ -53,6 +57,76 @@ def options() -> dict:
 		if frappe.get_meta(LEAD).has_field(EVENT_FIELD)
 		else None,
 	}
+
+
+ORGANIZATION = "CRM Organization"
+# what the deal form shows of an organisation, and asks for a new one (CRM's own create_organization)
+ORGANIZATION_FIELDS = ("website", "industry", "territory", "no_of_employees", "annual_revenue")
+CONTACT_FIELDS = ["name", "full_name", "mobile_no", "email_id", "designation", "company_name"]
+MAX_CONTACTS = 8
+
+
+def _employee_ranges() -> list[str]:
+	field = frappe.get_meta(ORGANIZATION).get_field("no_of_employees")
+	return [o for o in (field.options or "").split("\n") if o] if field else []
+
+
+def contacts(text: str | None, organization: str | None) -> list[dict]:
+	"""Contacts by name, mobile or email (the organisation's own first); with no text, the
+	organisation's contacts."""
+	text = (text or "").strip()
+	if not text:
+		if not organization or not frappe.has_permission("Contact", "read"):
+			return []
+		return _with_organization(
+			frappe.get_list(
+				"Contact",
+				filters={"company_name": organization},
+				fields=CONTACT_FIELDS,
+				order_by="modified desc",
+				limit_page_length=MAX_CONTACTS,
+			)
+		)
+	digits = "".join(c for c in text if c.isdigit())
+	if len(digits) >= 4 and not any(c.isalpha() for c in text):
+		# part of a number, saved as typed ("+91 98430 12345"): the digits with anything between them;
+		# a contact's numbers live in its phone rows, mobile_no only copies the primary one
+		pattern = "%" + "%".join(digits[-10:]) + "%"
+		names = frappe.get_all(
+			"Contact Phone", filters={"parenttype": "Contact", "phone": ["like", pattern]}, pluck="parent"
+		)
+		if not names:
+			return []
+		filters, or_filters = {"name": ["in", names]}, None
+	else:
+		like = f"%{text}%"
+		filters, or_filters = None, {"full_name": ["like", like], "email_id": ["like", like]}
+	rows = frappe.get_list(
+		"Contact",
+		filters=filters,
+		or_filters=or_filters,
+		fields=CONTACT_FIELDS,
+		order_by="modified desc",
+		limit_page_length=MAX_CONTACTS,
+	)
+	rows.sort(key=lambda row: row.company_name != organization)
+	return _with_organization(rows)
+
+
+def _with_organization(rows: list[dict]) -> list[dict]:
+	"""``organization``: the CRM Organization a contact works at (its company_name), when there is one."""
+	names = {row.company_name for row in rows if row.company_name}
+	known = (
+		set(frappe.get_all(ORGANIZATION, filters={"name": ["in", list(names)]}, pluck="name"))
+		if names
+		else set()
+	)
+	for row in rows:
+		row["organization"] = row.company_name if row.company_name in known else None
+	return rows
+
+
+# --- lead and deal ---------------------------------------------------------------------------------
 
 
 def lookup(mobile: str) -> dict:
@@ -181,9 +255,10 @@ def lead(values: dict) -> dict:
 		}
 	)
 	set_temperature(doc, data.lead_temperature)
-	_set_event(doc)
+	set_event(doc)
 	places.place_new_lead(doc, data.state, data.city)
 	lead_gstin.set_on(doc, data.gstin)
+	lead_origin.set_on(doc, values.get("position"))
 	add_products(doc, items, names)
 	doc.insert()
 	# the visiting card, front and back, kept on the lead for reference
@@ -235,18 +310,116 @@ def checked_products(rows) -> list[dict]:
 	return items
 
 
+def deal(values: dict) -> dict:
+	from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
+
+	data = _fields(
+		values,
+		(
+			"organization",
+			"organization_name",
+			"contact",
+			"first_name",
+			"last_name",
+			"mobile_no",
+			"email",
+			"expected_deal_value",
+			"expected_closure_date",
+			"source",
+			"customer",
+			*ORGANIZATION_FIELDS,
+		),
+	)
+	lines = deal_form.products(checked_products(values.get("items")))
+	customer = deal_form.customer(data.customer)
+	if data.expected_closure_date and getdate(data.expected_closure_date) < getdate(nowdate()):
+		frappe.throw(
+			_("The expected closing date can't be in the past ({0}).").format(
+				frappe.format(data.expected_closure_date, "Date")
+			)
+		)
+	value = flt(data.expected_deal_value)
+	if value < 0:
+		frappe.throw(_("The expected value can't be below zero ({0}).").format(value))
+	if data.organization:
+		frappe.get_doc(ORGANIZATION, data.organization).check_permission("read")
+		new_organization = {}
+	elif data.organization_name:
+		new_organization = _new_organization(data)
+	else:
+		frappe.throw(_("Pick the organisation, or type the name of a new one."))
+	contact = None
+	if data.contact:
+		frappe.get_doc("Contact", data.contact).check_permission("read")
+		contact = data.contact
+	elif not (data.first_name or data.mobile_no):
+		frappe.throw(_("Pick the contact, or type the name of a new one."))
+	if data.email and not contact:
+		data.email = check_email(data.email)
+	if data.mobile_no and not contact:
+		data.mobile_no = clean_mobile(data.mobile_no)
+		existing = _existing(data.mobile_no)
+		# a contact of the organisation the deal is for becomes the deal's contact
+		if existing and existing["kind"] == "contact" and existing["organization"] == data.organization:
+			contact = existing["contact"]
+		elif existing:
+			return {"existing": shown(existing)}
+	name = create_deal(
+		{
+			"organization": data.organization or None,
+			"organization_name": None if data.organization else data.organization_name,
+			**new_organization,
+			"contact": contact,
+			"first_name": None if contact else data.first_name or None,
+			"last_name": None if contact else data.last_name or None,
+			"mobile_no": None if contact else data.mobile_no or None,
+			"email": None if contact else data.email or None,
+			"expected_deal_value": deal_form.expected_value(value, lines) or None,
+			"expected_closure_date": data.expected_closure_date or None,
+			"status": _first_status(DEAL),
+			"deal_owner": frappe.session.user,
+			"source": _source(data.source),
+			**lines,
+			**customer,
+		}
+	)
+	deal_form.finish(name, data.customer)
+	return {"doctype": DEAL, "name": name}
+
+
+def _new_organization(data) -> dict:
+	"""The details of a new organisation, checked against CRM's own lists."""
+	for field, doctype in (("industry", "CRM Industry"), ("territory", "CRM Territory")):
+		if data[field] and not frappe.db.exists(doctype, data[field]):
+			frappe.throw(_("{0} isn't in the list of {1}. Pick one from it.").format(data[field], _(doctype)))
+	if data.no_of_employees and data.no_of_employees not in _employee_ranges():
+		frappe.throw(_("Pick the number of employees from the list, not {0}.").format(data.no_of_employees))
+	revenue = flt(data.annual_revenue)
+	if revenue < 0:
+		frappe.throw(_("The annual revenue can't be below zero ({0}).").format(revenue))
+	return {
+		"website": data.website or None,
+		"industry": data.industry or None,
+		"territory": data.territory or None,
+		"no_of_employees": data.no_of_employees or None,
+		"annual_revenue": revenue or None,
+	}
+
+
 def _existing(mobile_no: str) -> dict | None:
 	found = match(mobile_no)
 	return None if found["kind"] == "new" else found
 
 
-def _set_event(doc):
-	"""A lead met at an exhibition names the event set in Sales One Settings. The form shows it locked:
-	for now the office names the event, not the Sales Person."""
-	if doc.source != EVENT_SOURCE or not doc.meta.has_field(EVENT_FIELD):
+def set_event(doc):
+	"""A lead met at an exhibition names the event set in Sales One Settings; one met another way names
+	none. The form shows it locked: for now the office names the event, not the Sales Person."""
+	if not doc.meta.has_field(EVENT_FIELD):
 		return
-	name = frappe.db.get_single_value("Sales One Settings", "event_name") or ""
-	doc.set(EVENT_FIELD, name[:EVENT_NAME_LENGTH])
+	name = (
+		frappe.db.get_single_value("Sales One Settings", "event_name") if doc.source == EVENT_SOURCE else ""
+	)
+	doc.set(EVENT_FIELD, (name or "")[:EVENT_NAME_LENGTH])
 
 
 def _source(source: str | None) -> str | None:
@@ -255,6 +428,47 @@ def _source(source: str | None) -> str | None:
 	if not frappe.db.exists("CRM Lead Source", source):
 		frappe.throw(_("The lead source {0} doesn't exist. Pick one from the list.").format(source))
 	return source
+
+
+def _first_status(doctype: str) -> str | None:
+	statuses = frappe.get_all(
+		f"{doctype} Status", filters={"type": "Open"}, pluck="name", order_by="position asc", limit=1
+	)
+	return statuses[0] if statuses else None
+
+
+# --- follow-up -------------------------------------------------------------------------------------
+
+
+def follow_up(values: dict) -> dict:
+	data = _fields(values, ("title", "due_date", "reference_doctype", "reference_docname"))
+	if not data.title:
+		frappe.throw(_("Type what to do."))
+	if not data.due_date:
+		frappe.throw(_("Pick the day for the follow-up."))
+	if getdate(data.due_date) < getdate(nowdate()):
+		frappe.throw(
+			_("The follow-up can't be in the past ({0}). Pick today or a later day.").format(
+				frappe.format(data.due_date, "Date")
+			)
+		)
+	if data.reference_doctype not in (DEAL, LEAD) or not data.reference_docname:
+		frappe.throw(_("Pick the deal or lead the follow-up is for."))
+	scope.check_access(data.reference_doctype, data.reference_docname)
+	task = frappe.get_doc(
+		{
+			"doctype": "CRM Task",
+			"title": data.title[:140],
+			"description": escape_html(data.title),
+			"assigned_to": frappe.session.user,
+			"status": "Todo",
+			"priority": "Medium",
+			"due_date": get_datetime(f"{getdate(data.due_date)} {TASK_TIME}"),
+			"reference_doctype": data.reference_doctype,
+			"reference_docname": data.reference_docname,
+		}
+	).insert()
+	return {"doctype": "CRM Task", "name": task.name}
 
 
 def _fields(values, keys: tuple[str, ...]) -> frappe._dict:

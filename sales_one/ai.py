@@ -1,8 +1,7 @@
 """Sales One's own AI: one structured call to Anthropic with the key in Sales One Settings.
 
 Used by visiting card reading (sales_one/card_reader.py). It is separate from Pranera Connect's AI on
-purpose: its own key and model, so Sales One's calls never spend Pranera
-Connect's key or budget.
+purpose: its own key and model, so Sales One's calls never spend Pranera Connect's key or budget.
 """
 
 import base64

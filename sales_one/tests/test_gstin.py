@@ -2,7 +2,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one.api import create as create_api
-from sales_one.tests.utils import make_customer, make_user
+from sales_one.tests.test_layout import make_customer
+from sales_one.tests.utils import make_user
 
 REP = "sales.one.gstin@example.com"
 KNOWN = "33AAACG1234K1Z5"

@@ -37,6 +37,13 @@ def set_on(lead, gstin: str):
 		lead.set(FIELD, gstin)
 
 
+def of_lead(lead: str | None) -> str:
+	"""The GSTIN kept on a lead, or "" (no lead, or the field isn't there)."""
+	if not lead or not frappe.get_meta("CRM Lead").has_field(FIELD):
+		return ""
+	return frappe.db.get_value("CRM Lead", lead, FIELD) or ""
+
+
 def organization_for(gstin: str) -> dict:
 	"""The Organization name for a GSTIN, for the lead form. Reads only: nothing is created."""
 	gstin = clean(gstin)
@@ -76,7 +83,7 @@ def organization_for(gstin: str) -> dict:
 
 def check(gstin: str) -> dict:
 	"""Pranera CRM's GSTIN check (customers with it, else the GST portal), through Sales One's own
-	lookup site when one is set. Used by the lead form."""
+	lookup site when one is set. Used by the lead form and by Sales One's convert wizard."""
 	from pranera_crm.erpnext_customer import check_gstin
 
 	with _own_lookup_site():
