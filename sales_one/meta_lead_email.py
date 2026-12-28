@@ -1,6 +1,8 @@
 """The welcome email for a lead that came from a Meta (Facebook or Instagram) ad.
 
-CRM's lead sync makes the lead and gives it a `facebook_lead_id`. The document hook only queues a job:
+CRM's lead sync makes the lead and gives it a `facebook_lead_id` and the `facebook_form_id` of its Lead
+Sync Source. Only such a lead gets the email: not one typed in, and not one from a data import, even
+with those fields filled. The document hook only queues a job:
 an error in the hook would make the sync count the lead as failed. The job sends the email from the
 Email Account chosen in Sales One Settings and keeps a copy on the lead. The copy is an "Automated
 Message", so a lead that only got this email still counts as new (sales_one/activity.py).
@@ -16,6 +18,7 @@ from frappe.utils.jinja import get_email_from_template
 
 SETTINGS = "Sales One Settings"
 LEAD = "CRM Lead"
+SYNC_SOURCE = "Lead Sync Source"
 TEMPLATE = "meta_lead_welcome"
 AUTOMATED = "Automated Message"
 SENDER_NAME = "Flextra | Pranera"
@@ -29,7 +32,9 @@ LINKS = {
 
 def on_lead_insert(doc, method=None):
 	"""CRM Lead ``after_insert``. The settings are read in the job, so this can't stop the lead."""
-	if doc.get("facebook_lead_id") and doc.email:
+	if frappe.flags.in_import:  # old Meta leads brought in from a file
+		return
+	if doc.get("facebook_lead_id") and doc.get("facebook_form_id") and doc.email:
 		frappe.enqueue(
 			"sales_one.meta_lead_email.send", queue="short", enqueue_after_commit=True, lead=doc.name
 		)
@@ -40,8 +45,10 @@ def send(lead: str):
 	settings = frappe.get_cached_doc(SETTINGS)
 	if not settings.get("meta_email_enabled"):  # .get: the field isn't there until migrate adds it
 		return
-	row = frappe.db.get_value(LEAD, lead, ["email", "first_name", "lead_name"], as_dict=True)
-	if not row or not row.email:
+	row = frappe.db.get_value(
+		LEAD, lead, ["email", "first_name", "lead_name", "facebook_form_id"], as_dict=True
+	)
+	if not row or not row.email or not is_synced_form(row.facebook_form_id):
 		return
 	address = sender_address(settings.meta_email_account)
 	subject = settings.meta_email_subject or SUBJECT
@@ -63,6 +70,11 @@ def send(lead: str):
 		communication=copy.name,
 		message_id=copy.message_id,
 	)
+
+
+def is_synced_form(form: str | None) -> bool:
+	"""Whether CRM's lead sync reads this Meta lead form."""
+	return bool(form and frappe.db.exists(SYNC_SOURCE, {"type": "Facebook", "facebook_lead_form": form}))
 
 
 def _keep_copy(lead: str, to: str, subject: str, address: str, sender_name: str, args: dict):
