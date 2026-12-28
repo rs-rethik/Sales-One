@@ -164,6 +164,25 @@
 	--focus-ring: 0 0 0 3px color-mix(in oklch, var(--brand-ink) 40%, transparent);
 }
 
+/* The laptop layout (desktop.js) follows the client's desktop design: a plainer green, tighter corners
+   and a grey chat without the wallpaper. Phones and tablets keep the look above. */
+@media (min-width: 1024px) {
+	:root {
+		--radius-card: 0.875rem;
+		--radius-field: 0.625rem;
+	}
+	:root:not([data-theme="dark"]) {
+		--app-canvas: #f7f7f7;
+		--surface-gray-9: #166534;
+		--surface-gray-10: #15803d; /* white text on it is 5:1 */
+		--brand: #15803d;
+		--brand-soft: #dcfce7;
+		--brand-ink: #166534;
+		--title: var(--ink-gray-9);
+		--logo: #16a34a;
+	}
+}
+
 /* People who ask for less motion get none: everything that moves reads these tokens */
 @media (prefers-reduced-motion: reduce) {
 	:root {
@@ -275,6 +294,10 @@ body {
 	}
 	.page-col {
 		margin-inline: 0;
+	}
+	/* the docked chat (ChatDock.vue) already narrows the page: a list or record takes all of it */
+	.page-col-md {
+		max-width: none;
 	}
 }
 
@@ -496,6 +519,42 @@ body {
 	background-color: var(--wa-doodle);
 	-webkit-mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
 	mask: url("./assets/chat-doodle.svg") 0 0 / 400px repeat;
+}
+
+@media (min-width: 1024px) {
+	:root:not([data-theme="dark"]) {
+		--wa-chat-bg: #f1f1ef;
+		--wa-green: #15803d;
+		--wa-green-deep: #15803d;
+		--wa-pill: #dcfce7;
+	}
+	.chat-wallpaper::before {
+		display: none;
+	}
+}
+
+/* A form's part (NewDeal.vue): on a phone a label over its own card; on a laptop one card with the
+   label inside, so the card in it loses its own frame. */
+.desk-card {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+@media (min-width: 1024px) {
+	.desk-card {
+		gap: 0.625rem;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--outline-gray-1);
+		border-radius: var(--radius-card);
+		background-color: var(--surface-base);
+	}
+	.desk-card > :first-child {
+		padding-inline: 0;
+	}
+	.desk-card > .panel:not(.border-dashed) {
+		border: 0;
+		padding: 0;
+	}
 }
 
 /* On a phone an opened conversation slides in over the inbox, as in WhatsApp. A laptop shows it

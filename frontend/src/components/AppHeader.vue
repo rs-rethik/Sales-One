@@ -61,30 +61,17 @@
 </template>
 
 <script setup>
-import { Avatar, Dropdown, useTheme } from "frappe-ui";
-import { computed } from "vue";
-import { useRouter } from "vue-router";
+import { Avatar, Dropdown } from "frappe-ui";
 import BrandLogo from "@/components/BrandLogo.vue";
 import BrandName from "@/components/BrandName.vue";
 import { boot } from "@/boot";
 import { MENU_DRAWER } from "@/nav";
 import { notes } from "@/notifications";
-import { logOut } from "@/utils/session";
+import { useAccountMenu } from "@/utils/account";
 import { ui } from "@/ui";
 
 // Outside the app's layout (no access) there is no search and no sidebar.
 defineProps({ showSearch: { type: Boolean, default: true } });
 
-const { currentTheme, toggleTheme } = useTheme();
-const router = useRouter();
-
-const menu = computed(() => [
-	{ label: "Profile", icon: "lucide-user", onClick: () => router.push({ name: "Profile" }) },
-	{
-		label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
-		icon: currentTheme.value === "dark" ? "lucide-sun" : "lucide-moon",
-		onClick: toggleTheme,
-	},
-	{ label: "Log out", icon: "lucide-log-out", onClick: logOut },
-]);
+const menu = useAccountMenu();
 </script>

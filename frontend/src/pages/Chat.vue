@@ -5,7 +5,7 @@
 		<!-- the list follows the channel chip; the right pane follows what is open, so opening an
 		     email from the All list keeps that list in place -->
 		<ChatList
-			class="lg:max-w-[26rem] lg:border-r lg:border-wa-divider"
+			class="lg:max-w-[20rem] lg:border-r 2xl:max-w-[24rem] lg:border-wa-divider"
 			:class="open && 'hidden lg:flex'"
 			:active-chat="name"
 			:active-thread="thread"
@@ -48,6 +48,8 @@
 				:name="name"
 				class="lg:max-w-[24rem] lg:border-l lg:border-wa-divider"
 			/>
+			<!-- a wide laptop: the chat's deal and customer; the contact info takes its place -->
+			<ChatPanel v-else-if="name && isWide" :name="name" />
 		</template>
 	</div>
 </template>
@@ -57,11 +59,13 @@
 import AppLogo from "@/components/AppLogo.vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import ChatInfo from "@/components/ChatInfo.vue";
+import ChatPanel from "@/components/ChatPanel.vue";
 import ChatList from "@/components/ChatList.vue";
 import ChatThread from "@/components/ChatThread.vue";
 import MailThread from "@/components/MailThread.vue";
 import { computed, watch } from "vue";
 import { chats, setChannel, startChats } from "@/chats";
+import { isWide } from "@/desktop";
 import { startMail } from "@/mail";
 
 const props = defineProps({

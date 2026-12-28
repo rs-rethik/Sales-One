@@ -38,6 +38,13 @@ def get_chat_info(chat: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+def get_chat_panel(chat: str) -> dict:
+	"""The laptop's panel beside a chat: its info, open tasks and the deal's customer."""
+	_require()
+	return chats.panel(chat)
+
+
+@frappe.whitelist(methods=["GET"])
 def get_counts(number: str | None = None) -> dict:
 	_require()
 	return chats.counts(number)

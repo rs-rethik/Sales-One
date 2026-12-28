@@ -1,6 +1,7 @@
 // The quick New deal form (sales_one/deal_capture.py): its fixed choices and small sums.
 import dayjs from "dayjs";
 import { ref } from "vue";
+import { quantity, rupees } from "@/utils/format";
 import { isMadeToOrder } from "@/utils/stockRequest";
 
 // one set of quantity chips for every fabric (kg only); the card shows the first three
@@ -33,6 +34,24 @@ export function supply(line) {
 	if (isMadeToOrder(qty, line.uom)) return { kind: "mto", available };
 	if (qty > available) return { kind: "short", available };
 	return { kind: "stock", available };
+}
+
+// the stock badge of a line, and the note under its rate
+export function stockBadge(line) {
+	const { kind, available } = supply(line);
+	const amount = quantity(available, unitLabel(line.uom));
+	if (kind === "mto") return { text: "MTO", tone: "bg-surface-blue-2 text-ink-blue-8" };
+	if (!(available > 0)) return { text: "Out of stock", tone: "bg-surface-red-2 text-ink-red-8" };
+	if (kind === "short")
+		return { text: `Only ${amount}`, tone: "bg-surface-amber-2 text-ink-amber-8" };
+	return { text: `In stock · ${amount}`, tone: "bg-surface-green-2 text-ink-green-8" };
+}
+
+export function rateHint(line) {
+	const billed = line.last_billed;
+	if (line.rate == null) return "Type the rate";
+	if (billed) return `Last billed ${rupees(billed.rate)} · ${shortDate(billed.date)}`;
+	return "Typed by you";
 }
 
 // "12 Nov": the day a rate was last billed or a fabric last bought

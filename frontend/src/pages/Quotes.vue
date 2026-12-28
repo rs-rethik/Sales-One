@@ -1,11 +1,16 @@
 <template>
 	<PageBody
-		title="Quotes and orders"
+		:title="pageTitle"
 		:subtitle="boot.is_manager ? 'Everyone in your team' : 'The ones you made'"
-		:create="{ to: { name: 'NewQuotation' }, label: 'New quotation' }"
+		:create="
+			kind === 'orders' && isDesktop
+				? { to: { name: 'NewOrder' }, label: 'New sales order' }
+				: { to: { name: 'NewQuotation' }, label: 'New quotation' }
+		"
 		hero
 	>
-		<template #hero>
+		<!-- a laptop has Quotations and Sales orders in its top bar -->
+		<template v-if="!isDesktop" #hero>
 			<PillTabs
 				v-model="kind"
 				:tabs="[
@@ -63,18 +68,24 @@
 <script setup>
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { boot } from "@/boot";
+import { isDesktop } from "@/desktop";
 import { get } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { money } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 
-const kind = ref("quotes");
+const kind = ref(useRoute().meta.orders ? "orders" : "quotes");
+const pageTitle = computed(() => {
+	if (!isDesktop.value) return "Quotes and orders";
+	return kind.value === "quotes" ? "Quotations" : "Sales orders";
+});
 const {
 	data: rows,
 	loading,

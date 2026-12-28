@@ -102,6 +102,26 @@ def make_sales_order(name: str, day, items: list[tuple[str, float]], docstatus: 
 		).db_insert()
 
 
+class TestTasksBadge(FrappeTestCase):
+	def test_counts_my_open_tasks_due_today_and_overdue(self):
+		frappe.db.savepoint("tasks_badge_test")
+		self.addCleanup(frappe.db.rollback, save_point="tasks_badge_test")
+		self.addCleanup(frappe.set_user, "Administrator")
+		make_user(REP, "Sales One User", "Sales User")
+		make_user(OTHER_REP, "Sales One User", "Sales User")
+		noon = f"{nowdate()} 12:00:00"
+		frappe.set_user(REP)
+		before = pipeline_api.get_counts()["tasks"]
+		frappe.set_user("Administrator")
+		make_task(REP, "Today", noon)
+		make_task(REP, "Overdue", add_days(noon, -3))
+		make_task(REP, "Later", add_days(noon, 3))
+		make_task(REP, "Finished", noon, status="Done")
+		make_task(OTHER_REP, "Someone else's", noon)
+		frappe.set_user(REP)
+		self.assertEqual(pipeline_api.get_counts()["tasks"] - before, 2)
+
+
 class TestToday(FrappeTestCase):
 	def setUp(self):
 		frappe.db.savepoint("today_test")

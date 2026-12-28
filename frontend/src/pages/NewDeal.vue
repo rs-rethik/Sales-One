@@ -4,7 +4,7 @@
 			title="New deal"
 			subtitle="Customer knows the fabric, colour and quantity"
 			back="Back"
-			width="sm"
+			:width="isDesktop ? 'lg' : 'sm'"
 		>
 			<ExistingRecord
 				v-if="found"
@@ -12,224 +12,276 @@
 				@deal="searchCustomer(found.organization)"
 			/>
 
-			<!-- 1. customer: an ERPNext customer, or a new name set up after saving -->
-			<SectionLabel label="Customer *" />
-			<button
-				v-if="!customer"
-				type="button"
-				class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
-				@click="openCustomers()"
-			>
-				<LucideSearch class="size-4" /> Choose the customer
-			</button>
-			<section v-else class="panel flex items-center gap-3 px-4 py-3">
-				<InitialsAvatar :name="customer.customer_name" />
-				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="truncate text-base font-semibold text-ink-gray-9">{{
-						customer.customer_name
-					}}</span>
-					<span class="truncate text-sm text-ink-gray-6">{{ customerLine }}</span>
-				</span>
-				<button
-					type="button"
-					class="rounded-control px-2 py-1 text-sm font-semibold text-brand-ink hover:bg-surface-gray-2 active:bg-surface-gray-3"
-					@click="openCustomers()"
-				>
-					Change
-				</button>
-			</section>
-			<p
-				v-if="details?.long_overdue > 0"
-				class="flex items-start gap-2 rounded-card bg-surface-amber-2 px-4 py-3 text-sm text-ink-amber-8"
-			>
-				<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" />
-				{{ rupees(details.long_overdue) }} overdue for more than 60 days. Accounts may hold
-				dispatch.
-			</p>
-
-			<!-- 2. contact: the one last used for this customer, or a new person -->
-			<template v-if="customer">
-				<SectionLabel label="Contact *" />
-				<div
-					v-if="loadingCustomer"
-					class="h-16 animate-pulse rounded-card bg-surface-gray-2"
-				/>
-				<template v-else>
-					<section v-if="contact" class="panel flex items-center gap-3 px-4 py-3">
-						<InitialsAvatar :name="contact.full_name || contact.name" />
+			<!-- on a laptop each part is a card (desk-card), with its label inside -->
+			<div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-3">
+				<div class="desk-card">
+					<!-- 1. customer: an ERPNext customer, or a new name set up after saving -->
+					<SectionLabel label="Customer *" />
+					<button
+						v-if="!customer"
+						type="button"
+						class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+						@click="openCustomers()"
+					>
+						<LucideSearch class="size-4" /> Choose the customer
+					</button>
+					<section v-else class="panel flex items-center gap-3 px-4 py-3">
+						<InitialsAvatar :name="customer.customer_name" />
 						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">
-								<strong class="font-semibold">{{
-									contact.full_name || contact.name
-								}}</strong>
-								<template v-if="contact.designation">
-									· {{ contact.designation }}</template
-								>
-							</span>
-							<span class="truncate text-sm tabular-nums text-ink-gray-6">{{
-								[
-									contact.mobile_no,
-									contact.last_deal &&
-										`last deal ${shortDate(contact.last_deal)}`,
-									contact.isNew && "new contact",
-								]
-									.filter(Boolean)
-									.join(" · ")
+							<span class="truncate text-base font-semibold text-ink-gray-9">{{
+								customer.customer_name
+							}}</span>
+							<span class="truncate text-sm text-ink-gray-6">{{
+								customerLine
 							}}</span>
 						</span>
 						<button
 							type="button"
 							class="rounded-control px-2 py-1 text-sm font-semibold text-brand-ink hover:bg-surface-gray-2 active:bg-surface-gray-3"
-							@click="contactSheet = true"
+							@click="openCustomers()"
 						>
 							Change
 						</button>
 					</section>
-					<button
-						v-else
-						type="button"
-						class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
-						@click="contactSheet = true"
+					<p
+						v-if="details?.long_overdue > 0"
+						class="flex items-start gap-2 rounded-card bg-surface-amber-2 px-4 py-3 text-sm text-ink-amber-8"
 					>
-						<LucideUserPlus class="size-4" />
-						{{ contacts.length ? "Choose the contact" : "Add the contact" }}
-					</button>
-					<p v-if="contact && contactAuto" class="px-1 text-sm text-ink-gray-6">
-						Filled in automatically: the contact last used for this customer
+						<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" />
+						{{ rupees(details.long_overdue) }} overdue for more than 60 days. Accounts
+						may hold dispatch.
 					</p>
-				</template>
-			</template>
+				</div>
+
+				<!-- 2. contact: the one last used for this customer, or a new person -->
+				<div v-if="customer || isDesktop" class="desk-card">
+					<SectionLabel label="Contact *" />
+					<p v-if="!customer" class="text-sm text-ink-gray-6">
+						Choose the customer first
+					</p>
+					<div
+						v-else-if="loadingCustomer"
+						class="h-16 animate-pulse rounded-card bg-surface-gray-2"
+					/>
+					<template v-else>
+						<section v-if="contact" class="panel flex items-center gap-3 px-4 py-3">
+							<InitialsAvatar :name="contact.full_name || contact.name" />
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="truncate text-base text-ink-gray-9">
+									<strong class="font-semibold">{{
+										contact.full_name || contact.name
+									}}</strong>
+									<template v-if="contact.designation">
+										· {{ contact.designation }}</template
+									>
+								</span>
+								<span class="truncate text-sm tabular-nums text-ink-gray-6">{{
+									[
+										contact.mobile_no,
+										contact.last_deal &&
+											`last deal ${shortDate(contact.last_deal)}`,
+										contact.isNew && "new contact",
+									]
+										.filter(Boolean)
+										.join(" · ")
+								}}</span>
+							</span>
+							<button
+								type="button"
+								class="rounded-control px-2 py-1 text-sm font-semibold text-brand-ink hover:bg-surface-gray-2 active:bg-surface-gray-3"
+								@click="contactSheet = true"
+							>
+								Change
+							</button>
+						</section>
+						<button
+							v-else
+							type="button"
+							class="panel flex w-full items-center gap-3 border-dashed px-4 py-4 text-left text-base font-medium text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+							@click="contactSheet = true"
+						>
+							<LucideUserPlus class="size-4" />
+							{{ contacts.length ? "Choose the contact" : "Add the contact" }}
+						</button>
+						<p v-if="contact && contactAuto" class="px-1 text-sm text-ink-gray-6">
+							Filled in automatically: the contact last used for this customer
+						</p>
+					</template>
+				</div>
+			</div>
 
 			<!-- 3. fabrics: one line per colour, each with its quantity and the typed rate -->
-			<SectionLabel label="Fabrics *" />
-			<DealFabricCard
-				v-for="(line, index) in lines"
-				:key="line.item_code"
-				:line="line"
-				@update="lines[index] = $event"
-				@remove="lines.splice(index, 1)"
-			/>
-			<button
-				type="button"
-				class="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-outline-gray-3 px-4 py-4 text-base font-semibold text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
-				@click="fabricSheet = true"
-			>
-				<LucidePlus class="size-4" /> Add fabric
-			</button>
-			<div v-if="lines.length" class="flex flex-col gap-0.5 px-1">
-				<div class="flex items-baseline justify-between gap-3">
-					<span class="text-base font-semibold text-ink-gray-9">Deal value</span>
-					<span class="text-2xl font-bold tabular-nums text-ink-gray-9">{{
-						rupees(dealValue)
-					}}</span>
+			<section v-if="isDesktop" class="panel overflow-hidden">
+				<div class="flex items-center justify-between gap-3 px-4 py-2.5">
+					<SectionLabel label="Fabrics *" />
+					<button
+						type="button"
+						class="flex h-8 items-center gap-1 rounded-full border border-outline-gray-2 px-3 text-sm font-semibold text-brand-ink hover:bg-surface-gray-1"
+						@click="fabricSheet = true"
+					>
+						<LucidePlus class="size-3.5" /> Add fabric
+					</button>
 				</div>
-				<p class="text-sm text-ink-gray-6">{{ totalLine }} · worked out from qty × rate</p>
-			</div>
-
-			<!-- 4. source and the next action, which becomes a task -->
-			<SectionLabel label="Source *" />
-			<ChoicePills v-model="form.source" :options="sourceChips" />
-			<button
-				v-if="moreSources"
-				type="button"
-				class="self-start px-1 text-sm font-semibold text-brand-ink"
-				@click="allSources = true"
-			>
-				More sources…
-			</button>
-
-			<SectionLabel label="Next action *" />
-			<div class="grid grid-cols-2 gap-2" role="radiogroup">
-				<button
-					v-for="{ label: action } in options.next_actions"
-					:key="action"
-					type="button"
-					role="radio"
-					:aria-checked="form.next_action === action"
-					class="tap min-h-12 rounded-card border px-3 py-2 text-sm font-medium"
-					:class="
-						form.next_action === action
-							? 'border-brand bg-surface-green-1 text-ink-green-8'
-							: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
-					"
-					@click="pickAction(action)"
+				<div v-if="lines.length" class="overflow-x-auto">
+					<DealFabricTable
+						:lines="lines"
+						:total-qty="totalQty"
+						:value="dealValue"
+						@update="(index, line) => (lines[index] = line)"
+						@remove="lines.splice($event, 1)"
+					/>
+				</div>
+				<p
+					v-else
+					class="border-t border-outline-gray-1 px-4 py-6 text-center text-sm text-ink-gray-6"
 				>
-					{{ action }}
-				</button>
-			</div>
-			<template v-if="form.next_action">
-				<FormField label="Due *">
-					<div class="flex flex-wrap gap-2" role="radiogroup">
-						<button
-							v-for="choice in dueChoices()"
-							:key="choice.label"
-							type="button"
-							role="radio"
-							:aria-checked="!pickingDate && form.due_date === choice.date"
-							class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
-							:class="
-								!pickingDate && form.due_date === choice.date
-									? 'border-transparent bg-brand-soft text-brand-ink'
-									: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
-							"
-							@click="
-								pickingDate = false;
-								form.due_date = choice.date;
-							"
-						>
-							{{ choice.label }}
-						</button>
-						<button
-							type="button"
-							class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
-							:class="
-								pickingDate
-									? 'border-transparent bg-brand-soft text-brand-ink'
-									: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
-							"
-							@click="pickingDate = true"
-						>
-							Date
-						</button>
-					</div>
-				</FormField>
-				<input
-					v-if="pickingDate"
-					v-model="form.due_date"
-					type="date"
-					:min="today"
-					class="field"
-					aria-label="Due date"
-				/>
-				<p v-if="form.due_date" class="px-1 text-sm text-ink-gray-6">
-					Creates a task for you: “{{ taskTitle }}” · due
-					{{ dayjs(form.due_date).format("D MMM") }}
+					No fabric yet. Add the first one.
 				</p>
+			</section>
+			<template v-else>
+				<SectionLabel label="Fabrics *" />
+				<DealFabricCard
+					v-for="(line, index) in lines"
+					:key="line.item_code"
+					:line="line"
+					@update="lines[index] = $event"
+					@remove="lines.splice(index, 1)"
+				/>
+				<button
+					type="button"
+					class="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-outline-gray-3 px-4 py-4 text-base font-semibold text-brand-ink hover:bg-surface-gray-1 active:bg-surface-gray-2"
+					@click="fabricSheet = true"
+				>
+					<LucidePlus class="size-4" /> Add fabric
+				</button>
+				<div v-if="lines.length" class="flex flex-col gap-0.5 px-1">
+					<div class="flex items-baseline justify-between gap-3">
+						<span class="text-base font-semibold text-ink-gray-9">Deal value</span>
+						<span class="text-2xl font-bold tabular-nums text-ink-gray-9">{{
+							rupees(dealValue)
+						}}</span>
+					</div>
+					<p class="text-sm text-ink-gray-6">
+						{{ totalLine }} · worked out from qty × rate
+					</p>
+				</div>
 			</template>
 
-			<!-- 5. remarks, kept as a note on the deal -->
-			<SectionLabel label="More details (optional)" />
-			<textarea
-				v-model="form.remarks"
-				rows="3"
-				maxlength="2000"
-				class="field min-h-24 py-3"
-				placeholder="Remarks: customer wants a softer hand feel than the last lot…"
-				aria-label="Remarks"
-			/>
-			<p class="px-1 text-sm text-ink-gray-6">
-				Stage is set to the first stage of the deal flow · Owner: you
-			</p>
+			<!-- 4. source and the next action, which becomes a task -->
+			<div class="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:gap-3">
+				<div class="desk-card">
+					<SectionLabel label="Source *" />
+					<ChoicePills v-model="form.source" :options="sourceChips" />
+					<button
+						v-if="moreSources"
+						type="button"
+						class="self-start px-1 text-sm font-semibold text-brand-ink"
+						@click="allSources = true"
+					>
+						More sources…
+					</button>
+				</div>
+
+				<div class="desk-card">
+					<SectionLabel label="Next action *" />
+					<div class="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap" role="radiogroup">
+						<button
+							v-for="{ label: action } in options.next_actions"
+							:key="action"
+							type="button"
+							role="radio"
+							:aria-checked="form.next_action === action"
+							class="tap min-h-12 rounded-card border px-3 py-2 text-sm font-medium lg:min-h-8 lg:rounded-full lg:py-1"
+							:class="
+								form.next_action === action
+									? 'border-brand bg-surface-green-1 text-ink-green-8'
+									: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+							"
+							@click="pickAction(action)"
+						>
+							{{ action }}
+						</button>
+					</div>
+					<template v-if="form.next_action">
+						<FormField label="Due *">
+							<div class="flex flex-wrap gap-2" role="radiogroup">
+								<button
+									v-for="choice in dueChoices()"
+									:key="choice.label"
+									type="button"
+									role="radio"
+									:aria-checked="!pickingDate && form.due_date === choice.date"
+									class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+									:class="
+										!pickingDate && form.due_date === choice.date
+											? 'border-transparent bg-brand-soft text-brand-ink'
+											: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+									"
+									@click="
+										pickingDate = false;
+										form.due_date = choice.date;
+									"
+								>
+									{{ choice.label }}
+								</button>
+								<button
+									type="button"
+									class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium"
+									:class="
+										pickingDate
+											? 'border-transparent bg-brand-soft text-brand-ink'
+											: 'border-outline-gray-2 bg-surface-base text-ink-gray-7'
+									"
+									@click="pickingDate = true"
+								>
+									Date
+								</button>
+							</div>
+						</FormField>
+						<input
+							v-if="pickingDate"
+							v-model="form.due_date"
+							type="date"
+							:min="today"
+							class="field"
+							aria-label="Due date"
+						/>
+						<p v-if="form.due_date" class="px-1 text-sm text-ink-gray-6">
+							Creates a task for you: “{{ taskTitle }}” · due
+							{{ dayjs(form.due_date).format("D MMM") }}
+						</p>
+					</template>
+				</div>
+
+				<div class="desk-card">
+					<!-- 5. remarks, kept as a note on the deal -->
+					<SectionLabel label="More details (optional)" />
+					<textarea
+						v-model="form.remarks"
+						rows="3"
+						maxlength="2000"
+						class="field min-h-24 py-3"
+						placeholder="Remarks: customer wants a softer hand feel than the last lot…"
+						aria-label="Remarks"
+					/>
+					<p class="px-1 text-sm text-ink-gray-6">
+						Stage is set to the first stage of the deal flow · Owner: you
+					</p>
+				</div>
+			</div>
 		</PageBody>
 
 		<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
 			<div class="page-frame">
-				<div class="page-col page-col-sm flex flex-col gap-2 py-3">
+				<div
+					class="page-col flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-end lg:gap-4"
+					:class="!isDesktop && 'page-col-sm'"
+				>
 					<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
 						{{ error }}
 					</p>
 					<p v-else class="text-center text-sm text-ink-gray-5">{{ footerNote }}</p>
-					<div class="grid grid-cols-[2fr_3fr] gap-2">
+					<div class="grid grid-cols-[2fr_3fr] gap-2 lg:w-72 lg:shrink-0">
 						<Button
 							size="lg"
 							class="btn-lg"
@@ -289,11 +341,13 @@ import ChoicePills from "@/components/ChoicePills.vue";
 import DealContactSheet from "@/components/DealContactSheet.vue";
 import DealCustomerSheet from "@/components/DealCustomerSheet.vue";
 import DealFabricCard from "@/components/DealFabricCard.vue";
+import DealFabricTable from "@/components/DealFabricTable.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
+import { isDesktop } from "@/desktop";
 import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { quantity, rupees } from "@/utils/format";
@@ -342,12 +396,16 @@ const sourceChips = computed(() =>
 );
 const moreSources = computed(() => !allSources.value && options.sources.length > SOURCE_CHIPS);
 const dealValue = computed(() => lines.value.reduce((sum, line) => sum + lineAmount(line), 0));
+// "650 kg", or "" when the lines are in different units
+const totalQty = computed(() => {
+	const units = new Set(lines.value.map((line) => unitLabel(line.uom)));
+	if (units.size !== 1) return "";
+	const qty = lines.value.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+	return quantity(qty, [...units][0]);
+});
 const totalLine = computed(() => {
 	const count = `${lines.value.length} ${lines.value.length === 1 ? "fabric" : "fabrics"}`;
-	const units = new Set(lines.value.map((line) => unitLabel(line.uom)));
-	if (units.size !== 1) return count;
-	const qty = lines.value.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
-	return `${quantity(qty, [...units][0])} · ${count}`;
+	return [totalQty.value, count].filter(Boolean).join(" · ");
 });
 const taskTitle = computed(() => {
 	const action = options.next_actions.find((row) => row.label === form.next_action);

@@ -10,7 +10,55 @@ export const MENU_DRAWER = false;
 // The pages the phone's bottom bar already has (BottomBar.vue), so its menu drawer leaves them out.
 const TAB_BAR = ["Today", "Pipeline", "Chat", "Catalogue and stock"];
 
-// The app's pages, for the laptop sidebar (all of them) and the phone's menu drawer (the rest).
+const DEAL_PAGES = [
+	"Pipeline",
+	"Deal",
+	"Lead",
+	"NewDeal",
+	"NewLead",
+	"EditLead",
+	"DealSaved",
+	"ConvertLead",
+	"DealCustomer",
+];
+
+// The laptop's top bar, in the design's order (TopNav.vue); the other pages are under its More.
+export function useTopLinks() {
+	const route = useRoute();
+	const onTasks = computed(() => route.name === "Today" && route.hash === "#tasks");
+	return computed(() =>
+		[
+			{ label: "Home", name: "Today", active: route.name === "Today" && !onTasks.value },
+			{ label: "Leads & deals", name: "Pipeline", pages: DEAL_PAGES },
+			{ label: "Stock", name: "Stock", pages: ["Stock", "StockAsk", "StockShare"] },
+			{
+				label: "Quotations",
+				name: "Quotes",
+				pages: ["Quotes", "Quotation", "NewQuotation"],
+			},
+			{ label: "Sales orders", name: "Orders", pages: ["Orders", "Order", "NewOrder"] },
+			{
+				label: "Tasks",
+				name: "Today",
+				hash: "#tasks",
+				count: ui.counts.tasks,
+				active: onTasks.value,
+			},
+			{
+				label: "OOS enquiries",
+				name: "StockRequests",
+				pages: ["StockRequests", "StockRequest"],
+			},
+		].map(({ label, name, hash, count, pages, active }) => ({
+			label,
+			to: { name, hash },
+			count,
+			active: active ?? pages.includes(route.name),
+		}))
+	);
+}
+
+// The app's pages, for the tablet's rail (all of them) and the phone's menu drawer (the rest).
 export function useNavLinks() {
 	const route = useRoute();
 	const links = computed(() =>
@@ -33,7 +81,7 @@ export function useNavLinks() {
 				label: "Quotes and orders",
 				icon: "file",
 				to: { name: "Quotes" },
-				match: ["Quotes"],
+				match: ["Quotes", "Orders"],
 			},
 			{
 				label: "Visits",
