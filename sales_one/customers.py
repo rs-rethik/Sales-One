@@ -11,6 +11,8 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Max, Sum
 from frappe.utils import add_days, date_diff, flt, get_first_day, getdate, nowdate
 
+from sales_one import notes
+
 PAGE = 20
 LIST_LIMIT = 10
 PAY_DAYS_WINDOW = 365
@@ -115,6 +117,7 @@ def customer(name: str) -> dict:
 		"orders": _orders(doc.name),
 		"quotes": _quotes(doc.name),
 		"people": _people(doc.name),
+		"notes": notes.of_customer(doc.name),
 	}
 
 

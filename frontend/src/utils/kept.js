@@ -28,9 +28,10 @@ export function forgetKept() {
 	entries.clear();
 }
 
-// one screen's data, just changed on another screen
+// one screen's data, just changed on another screen; "notes:" drops every list of that screen
 export function dropKept(key) {
-	entries.delete(key);
+	if (!key.endsWith(":")) entries.delete(key);
+	else [...entries.keys()].filter((k) => k.startsWith(key)).forEach((k) => entries.delete(k));
 }
 
 // The server says no (access taken away, signed out, record removed): what was kept must go too. Any

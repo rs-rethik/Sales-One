@@ -27,6 +27,7 @@
 				>
 					{{ item.text }}
 				</p>
+				<VoicePlayer v-if="item.voice" :src="voiceUrl(item.note)" :seconds="item.voice" />
 				<p class="text-sm text-ink-gray-5">
 					{{ dayjs(item.time).format("D MMM, h:mm A")
 					}}<template v-if="item.by"> · {{ item.by }}</template>
@@ -38,6 +39,8 @@
 
 <script setup>
 import dayjs from "dayjs";
+import VoicePlayer from "@/components/VoicePlayer.vue";
+import { voiceUrl } from "@/utils/notes";
 
 defineProps({ items: { type: Array, required: true } });
 
@@ -50,7 +53,8 @@ const LABELS = {
 	comment: "",
 	created: "",
 };
-const label = (item) => LABELS[item.kind] ?? "";
+// a note that is only its text has no title to go after the colon
+const label = (item) => (item.kind === "note" && !item.title ? "Note" : LABELS[item.kind] ?? "");
 const tone = (kind) =>
 	({
 		call: "bg-surface-green-2 text-ink-green-7",

@@ -62,6 +62,8 @@
 
 							<HomeFigures :figures="data.figures" @tasks="showTasks" />
 
+							<HomeNotes />
+
 							<div ref="lists" class="flex scroll-mt-3 flex-col gap-2.5">
 								<PillTabs v-model="tab" :tabs="tabs" />
 
@@ -181,6 +183,7 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import HomeFigures from "@/components/HomeFigures.vue";
+import HomeNotes from "@/components/HomeNotes.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";

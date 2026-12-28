@@ -21,6 +21,7 @@
 							v-else-if="action.kind === 'follow-up'"
 							class="size-5"
 						/>
+						<LucideStickyNote v-else-if="action.kind === 'note'" class="size-5" />
 						<LucideReceipt v-else class="size-5" />
 					</span>
 					<span class="flex flex-col">
@@ -74,6 +75,13 @@ const actions = computed(() =>
 			hint: "Task with a date",
 			route: "NewFollowUp",
 			tone: "bg-surface-cyan-2 text-ink-cyan-8",
+		},
+		can("FCRM Note") && {
+			kind: "note",
+			label: "Note",
+			hint: "Type or record it",
+			route: "NewNote",
+			tone: "bg-surface-amber-2 text-ink-amber-8",
 		},
 		boot.has_hrms &&
 			can("Expense Claim") && {

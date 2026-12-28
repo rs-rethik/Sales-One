@@ -197,6 +197,14 @@
 				</div>
 
 				<section class="panel p-4">
+					<div v-if="canNote" class="mb-3 flex justify-end">
+						<router-link
+							:to="{ name: 'NewNote', query: context }"
+							class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						>
+							<LucideStickyNote class="size-4" /> Add note
+						</router-link>
+					</div>
 					<TimeLine :items="record.timeline" />
 				</section>
 			</template>
@@ -517,6 +525,7 @@ const acting = ref(false);
 const productsDrawer = ref(null);
 const askingFollowUp = ref(false);
 
+const canNote = boot.can_create?.["FCRM Note"] !== false;
 const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
 const primary = computed(() => {
 	if (doctype !== "CRM Deal") return "call";
