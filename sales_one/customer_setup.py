@@ -16,12 +16,12 @@ from sales_one.activity import DEAL
 
 
 def wizard_available() -> bool:
-	"""pranera_crm installed, its wizard on, and CRM's ERPNext link on (it makes the customer)."""
+	"""pranera_crm installed, and CRM's ERPNext link on (it makes the customer)."""
 	if "pranera_crm" not in frappe.get_installed_apps():
 		return False
-	from pranera_crm.settings import is_erpnext_customer_enabled, is_wizard_enabled
+	from pranera_crm.settings import is_erpnext_customer_enabled
 
-	return is_wizard_enabled() and is_erpnext_customer_enabled()
+	return is_erpnext_customer_enabled()
 
 
 def customer_of_deal(deal) -> str | None:
