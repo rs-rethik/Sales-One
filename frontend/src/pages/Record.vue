@@ -25,6 +25,13 @@
 					</div>
 					<button
 						type="button"
+						class="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-outline-gray-3 bg-surface-base pl-3 pr-3.5 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2 active:scale-[0.97] max-sm:hidden"
+						@click="previewing = true"
+					>
+						<LucideEye class="size-4" /> Preview
+					</button>
+					<button
+						type="button"
 						class="tap grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-surface-gray-9 active:scale-[0.97] sm:flex sm:w-auto sm:gap-1.5 sm:pl-3 sm:pr-3.5 sm:text-sm sm:font-medium"
 						aria-label="Actions: call, chat, email, visit, quote"
 						title="Actions"
@@ -73,9 +80,18 @@
 						{{ peopleText }}
 						<LucideChevronDown v-if="record.can_reassign" class="size-4 opacity-70" />
 					</component>
+					<!-- a phone: here, where its name fits -->
+					<button
+						type="button"
+						class="chip chip-action border border-outline-gray-3 bg-surface-base text-ink-gray-9 sm:!hidden"
+						@click="previewing = true"
+					>
+						<LucideEye class="size-4" /> Preview
+					</button>
 				</div>
 			</header>
 
+			<RecordPreview v-model="previewing" :record="record" />
 			<StageSheet
 				v-if="record.can_edit"
 				v-model="moving"
@@ -479,6 +495,7 @@ import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
+import RecordPreview from "@/components/RecordPreview.vue";
 import RecordProducts from "@/components/RecordProducts.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import StageSheet from "@/components/StageSheet.vue";
@@ -515,6 +532,7 @@ const moving = ref(false);
 const assigning = ref(false);
 const converting = ref(false);
 const acting = ref(false);
+const previewing = ref(false);
 const productsDrawer = ref(null);
 const askingFollowUp = ref(false);
 
