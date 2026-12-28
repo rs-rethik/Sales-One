@@ -60,6 +60,9 @@ export function dueText(value, now = dayjs()) {
 	return dayjs(value).format("ddd D MMM");
 }
 
+// "29 Dec 2026"; without a date, today.
+export const longDate = (value) => dayjs(value || undefined).format("D MMM YYYY");
+
 const qtyFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 // "1,250.5 Kgs": stock quantities with the item's unit.

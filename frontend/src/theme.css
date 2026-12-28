@@ -609,3 +609,22 @@ body {
 		animation: none;
 	}
 }
+
+/* RecordPaper.vue prints a copy of its sheet: the app stays off the paper. */
+.print-copy {
+	display: none;
+}
+@media print {
+	html:has(.print-copy),
+	body:has(.print-copy) {
+		height: auto;
+		overflow: visible;
+		background: #fff;
+	}
+	body:has(.print-copy) > :not(.print-copy) {
+		display: none !important;
+	}
+	.print-copy {
+		display: block;
+	}
+}
