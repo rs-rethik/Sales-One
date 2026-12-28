@@ -63,6 +63,8 @@ doc_events = {
 	"CRM Territory": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"Employee": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.scope.clear"},
 	"User": {"on_update": "sales_one.scope.clear", "on_trash": "sales_one.passkey.on_user_trash"},
+	# a lead from a Meta ad gets a welcome email (sales_one/meta_lead_email.py)
+	"CRM Lead": {"after_insert": "sales_one.meta_lead_email.on_lead_insert"},
 	# a deal made from a lead takes over the lead's open follow-ups (sales_one/follow_ups.py)
 	"CRM Deal": {"after_insert": "sales_one.follow_ups.move_from_lead"},
 }

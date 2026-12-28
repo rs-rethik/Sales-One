@@ -4,7 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
-from sales_one import stock
+from sales_one import meta_lead_email, stock
 
 
 class SalesOneSettings(Document):
@@ -27,7 +27,17 @@ class SalesOneSettings(Document):
 		lead_no_action_days: DF.Int
 		low_stock_kgs: DF.Float
 		low_stock_other: DF.Float
+		meta_email_account: DF.Link | None
+		meta_email_brand_video_url: DF.Data | None
+		meta_email_catalogue_url: DF.Data | None
+		meta_email_enabled: DF.Check
+		meta_email_sales_kit_video_url: DF.Data | None
+		meta_email_sender_name: DF.Data | None
+		meta_email_subject: DF.Data | None
 	# end: auto-generated types
+
+	def validate(self):
+		meta_lead_email.validate_settings(self)
 
 	def on_update(self):
 		# the catalogue's group counts follow the item code prefix
