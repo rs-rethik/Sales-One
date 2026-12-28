@@ -105,8 +105,15 @@
 <script setup>
 import { computed } from "vue";
 import SupplyNote from "@/components/SupplyNote.vue";
-import { quantity, rupees } from "@/utils/format";
-import { QTY_CHIPS, isWeight, lineAmount, shortDate, supply, unitLabel } from "@/utils/quickDeal";
+import { rupees } from "@/utils/format";
+import {
+	QTY_CHIPS,
+	isWeight,
+	lineAmount,
+	rateHint,
+	stockBadge,
+	unitLabel,
+} from "@/utils/quickDeal";
 
 // One deal line on the form: a fabric in one colour (and dia), its quantity and the typed rate.
 const props = defineProps({ line: { type: Object, required: true } });
@@ -114,19 +121,6 @@ const emit = defineEmits(["update", "remove"]);
 
 const set = (change) => emit("update", { ...props.line, ...change });
 
-const badge = computed(() => {
-	const { kind, available } = supply(props.line);
-	const amount = quantity(available, unitLabel(props.line.uom));
-	if (kind === "mto") return { text: "MTO", tone: "bg-surface-blue-2 text-ink-blue-8" };
-	if (!(available > 0)) return { text: "Out of stock", tone: "bg-surface-red-2 text-ink-red-8" };
-	if (kind === "short")
-		return { text: `Only ${amount}`, tone: "bg-surface-amber-2 text-ink-amber-8" };
-	return { text: `In stock · ${amount}`, tone: "bg-surface-green-2 text-ink-green-8" };
-});
-const hint = computed(() => {
-	const billed = props.line.last_billed;
-	if (props.line.rate == null) return "Type the rate";
-	if (billed) return `Last billed ${rupees(billed.rate)} · ${shortDate(billed.date)}`;
-	return "Typed by you";
-});
+const badge = computed(() => stockBadge(props.line));
+const hint = computed(() => rateHint(props.line));
 </script>

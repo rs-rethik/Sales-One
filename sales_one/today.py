@@ -43,6 +43,12 @@ def tasks(user: str) -> dict:
 	return {**sections, "figures": _figures(user, sections)}
 
 
+def due_count(user: str) -> int:
+	"""The user's open tasks due today or already overdue: the Tasks badge of the laptop's top bar."""
+	due_today, past_due = _due_filters(get_datetime(nowdate()))
+	return _count_tasks(due_today, [user]) + _count_tasks(past_due, [user])
+
+
 def _due_filters(start_of_today) -> tuple[dict, dict]:
 	"""The filters for open tasks due today, and for the overdue ones."""
 	still_open = {"status": ["in", OPEN_TASK]}

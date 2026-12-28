@@ -107,6 +107,28 @@ class TestChat(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			chat.get_chat_info(elsewhere)
 
+	def test_the_panel_shows_the_linked_deals_open_tasks(self):
+		from sales_one.tests.test_today import make_deal, make_task
+
+		deal = make_deal(REP, "Chat Panel Garments")
+		make_task(REP, "Send the swatch", now_datetime(), deal)
+		make_task(REP, "Already done", now_datetime(), deal, status="Done")
+		linked, unlinked = self._chat("919600030031"), self._chat("919600030032")
+		frappe.db.set_value("Periskope Chat", linked, "crm_deal", deal)
+		elsewhere = self._chat("919600030033", OTHER)
+
+		frappe.set_user(REP)
+		from sales_one.api import chat
+
+		panel = chat.get_chat_panel(linked)
+		self.assertEqual(panel["record"]["name"], deal)
+		self.assertEqual([task.title for task in panel["tasks"]], ["Send the swatch"])
+		self.assertIsNone(panel["customer"])
+		empty = chat.get_chat_panel(unlinked)
+		self.assertEqual((empty["record"], empty["tasks"], empty["customer"]), (None, [], None))
+		with self.assertRaises(frappe.PermissionError):
+			chat.get_chat_panel(elsewhere)
+
 	def test_the_inboxes_menu_lists_only_my_numbers(self):
 		frappe.set_user(REP)
 		from sales_one.api import chat

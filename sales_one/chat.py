@@ -95,6 +95,28 @@ def info(name: str) -> dict:
 	}
 
 
+def panel(name: str) -> dict:
+	"""What a laptop shows beside an open chat: ``info`` with the lead or deal's open tasks, and the
+	deal's customer (GSTIN, dues, contacts) when the user may read it."""
+	from periskope_connector.api import crm_panel
+
+	from sales_one import deal_capture
+
+	result = info(name)
+	result["tasks"], result["customer"] = [], None
+	record = result["record"]
+	if not record or record.get("hidden"):
+		return result
+	result["tasks"] = crm_panel._tasks(record["doctype"], record["name"])
+	field = deal_capture.CUSTOMER_FIELD
+	if record["doctype"] != deal_capture.DEAL or not frappe.get_meta(deal_capture.DEAL).has_field(field):
+		return result
+	customer = frappe.db.get_value(deal_capture.DEAL, record["name"], field)
+	if customer and frappe.has_permission("Customer", "read", customer):
+		result["customer"] = deal_capture.customer(customer)
+	return result
+
+
 def media(name: str) -> dict:
 	"""The chat's latest photos and videos, and its latest documents, with how many there are."""
 	message = frappe.qb.DocType(MESSAGE)

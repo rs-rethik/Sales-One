@@ -179,7 +179,8 @@
 <script setup>
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import HomeFigures from "@/components/HomeFigures.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
@@ -189,7 +190,7 @@ import StockSheet from "@/components/StockSheet.vue";
 import TaskList from "@/components/TaskList.vue";
 import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
-import { openCompose } from "@/ui";
+import { openCompose, refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { useKept } from "@/utils/kept";
 import { toast } from "@/utils/toast";
@@ -264,6 +265,19 @@ function showTasks() {
 	lists.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+// "Tasks" in the laptop's top bar: the task list, once the day has loaded
+const route = useRoute();
+const stopTasks = watch(
+	data,
+	async (day) => {
+		if (!day || route.hash !== "#tasks") return;
+		await nextTick();
+		showTasks();
+		stopTasks?.();
+	},
+	{ immediate: true, flush: "post" }
+);
+
 function moreText(section) {
 	const hidden = section.total - section.rows.length;
 	return hidden > 0 ? `and ${hidden} more` : "";
@@ -287,6 +301,7 @@ async function complete(row) {
 		);
 		readAgain();
 		toast.success(`Done: ${row.title}`);
+		refreshCounts().catch(() => {});
 		return true;
 	} catch (e) {
 		toast.error(errorText(e, "The task couldn't be changed. Try again."));
@@ -302,6 +317,7 @@ async function moveOverdue() {
 		Object.assign(data.value, await post("sales_one.api.today.move_overdue_to_tomorrow"));
 		readAgain();
 		toast.success("Overdue follow-ups moved to tomorrow");
+		refreshCounts().catch(() => {});
 	} catch (e) {
 		toast.error(errorText(e, "The follow-ups couldn't be moved. Try again."));
 	} finally {

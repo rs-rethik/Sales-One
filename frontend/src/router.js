@@ -50,6 +50,7 @@ const routes = [
 	page("Customers", "/customers", "Customers"),
 	page("Customer", "/customer/:name", "Customer"),
 	page("Quotes", "/quotes", "Quotes"),
+	page("Orders", "/orders", "Quotes", { orders: true }),
 	page("Quotation", "/quotation/:name", "Document", { doctype: "Quotation" }),
 	page("Order", "/order/:name", "Document", { doctype: "Sales Order" }),
 	page("Visits", "/visits", "Visits"),

@@ -4,9 +4,20 @@
 		:aria-label="title"
 	>
 		<header
-			class="safe-top box-content flex h-16 shrink-0 items-center gap-2 border-b border-wa-divider bg-wa-panel px-2 lg:px-4"
+			class="safe-top box-content flex shrink-0 items-center gap-2 border-b border-wa-divider bg-wa-panel px-2"
+			:class="docked ? 'h-[calc(3.375rem-1px)]' : 'h-16 lg:px-4'"
 		>
+			<button
+				v-if="docked"
+				type="button"
+				class="grid size-8 shrink-0 place-items-center rounded-control text-wa-text hover:bg-wa-chip"
+				aria-label="Back to the chats"
+				@click="dock.chat = ''"
+			>
+				<LucideChevronLeft class="size-5" />
+			</button>
 			<a
+				v-else
 				:href="router.resolve({ name: 'Chat' }).href"
 				@click.prevent="goBack(router, { name: 'Chat' })"
 				class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip lg:hidden"
@@ -42,7 +53,26 @@
 			>
 				<LucidePhone class="size-5" />
 			</a>
-			<Dropdown :options="headerMenu" placement="right">
+			<template v-if="docked">
+				<router-link
+					:to="{ name: 'ChatThread', params: { name } }"
+					class="grid size-8 shrink-0 place-items-center rounded-control text-wa-icon hover:bg-wa-chip"
+					aria-label="Open in the full inbox"
+					title="Open in the full inbox"
+				>
+					<LucideMaximize2 class="size-4" />
+				</router-link>
+				<button
+					type="button"
+					class="grid size-8 shrink-0 place-items-center rounded-control text-wa-icon hover:bg-wa-chip"
+					aria-label="Hide chat"
+					title="Hide chat"
+					@click="dock.open = false"
+				>
+					<LucidePanelRightClose class="size-4" />
+				</button>
+			</template>
+			<Dropdown v-else :options="headerMenu" placement="right">
 				<button
 					type="button"
 					class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip"
@@ -52,10 +82,12 @@
 				</button>
 			</Dropdown>
 		</header>
+		<slot name="banner" :chat="chat" />
 
 		<div
 			ref="scroller"
-			class="min-h-0 flex-1 overflow-y-auto px-3 py-3 lg:px-14"
+			class="min-h-0 flex-1 overflow-y-auto px-3 py-3"
+			:class="!docked && 'lg:px-14 xl:px-6'"
 			@scroll.passive="onScroll"
 		>
 			<p
@@ -160,13 +192,18 @@ import ChatComposer from "@/components/ChatComposer.vue";
 import ChatForwardSheet from "@/components/ChatForwardSheet.vue";
 import ChatMessageMenu from "@/components/ChatMessageMenu.vue";
 import { chats, loadThread, refreshChat, seen, threads } from "@/chats";
+import { dock } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import { goBack } from "@/utils/back";
 import { callHref, contactNumber, dayLabel, phoneText } from "@/utils/chat";
 import { openConnect } from "@/utils/connect";
 import { initials } from "@/utils/format";
 
-const props = defineProps({ name: { type: String, required: true } });
+const props = defineProps({
+	name: { type: String, required: true },
+	// in the laptop's side panel (ChatDock.vue), not the inbox
+	docked: { type: Boolean, default: false },
+});
 
 const scroller = ref(null);
 const chat = ref(chats.rows.find((r) => r.name === props.name) || null);

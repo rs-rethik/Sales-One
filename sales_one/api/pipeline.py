@@ -3,7 +3,7 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import access, assignment, lead_edit, pipeline, record, scope, stage
+from sales_one import access, assignment, lead_edit, pipeline, record, scope, stage, today
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -48,7 +48,8 @@ def get_more_leads(
 @frappe.whitelist(methods=["GET"])
 def get_counts() -> dict:
 	access.require_user()
-	return pipeline.counts(frappe.session.user)
+	user = frappe.session.user
+	return {**pipeline.counts(user), "tasks": today.due_count(user)}
 
 
 @frappe.whitelist(methods=["GET"])

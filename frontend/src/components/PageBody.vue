@@ -23,17 +23,20 @@
 				</router-link>
 			</div>
 		</Teleport>
-		<HeroBand v-if="hero && $slots.hero" :column="widths[width]">
+		<HeroBand v-if="hero && $slots.hero && !isDesktop" :column="widths[width]">
 			<slot name="hero" />
 		</HeroBand>
-		<div class="page-frame" :class="hero && $slots.hero ? 'pt-4' : hero && 'pt-3'">
+		<div
+			class="page-frame"
+			:class="hero && $slots.hero ? 'pt-4' : (hero || isDesktop) && 'pt-3'"
+		>
 			<div
 				ref="content"
 				class="page-col flex flex-col gap-4 pb-10"
 				:class="[widths[width], !hero && 'pt-2']"
 			>
 				<PageHeader
-					v-if="title && !hero"
+					v-if="title && !inBar"
 					:title="title"
 					:subtitle="subtitle"
 					:overline="overline"
@@ -44,6 +47,7 @@
 				>
 					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
 				</PageHeader>
+				<slot v-if="hero && isDesktop" name="hero" />
 				<slot />
 			</div>
 		</div>
@@ -55,10 +59,11 @@ const positions = new Map();
 </script>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import HeroBand from "@/components/HeroBand.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { isDesktop } from "@/desktop";
 import { ui } from "@/ui";
 import { goBack as goBackTo } from "@/utils/back";
 
@@ -103,11 +108,18 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
-// a main page with a title shows it in the top bar, in place of the brand
-const inBar = computed(() => props.hero && Boolean(props.title));
+// a main page with a title shows it in the top bar, in place of the brand; a laptop's top bar has the
+// sections, so the title heads the page
+const inBar = computed(() => props.hero && Boolean(props.title) && !isDesktop.value);
 const barLine = computed(() => [props.overline, props.subtitle].filter(Boolean).join(" · "));
-onMounted(() => inBar.value && ui.barTitles++);
-onBeforeUnmount(() => inBar.value && ui.barTitles--);
+const counted = ref(false);
+function countTitle(shown) {
+	if (shown === counted.value) return;
+	counted.value = shown;
+	ui.barTitles += shown ? 1 : -1;
+}
+onMounted(() => watch(inBar, countTitle, { immediate: true }));
+onBeforeUnmount(() => countTitle(false));
 
 function goBack() {
 	goBackTo(router, props.backTo || { name: "Today" });
