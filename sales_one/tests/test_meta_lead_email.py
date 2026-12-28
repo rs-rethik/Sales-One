@@ -12,6 +12,7 @@ from sales_one import activity, meta_lead_email
 SENDER = "so-test-flextra@example.com"
 OTHER_SENDER = "so-test-flextra-new@example.com"
 CUSTOMER = "so-test-meta-lead@example.com"
+FORM = "so-test-form"
 LINKS = {
 	"meta_email_catalogue_url": "https://drive.example.com/file/d/1/view?usp=sharing&x=1",
 	"meta_email_brand_video_url": "https://video.example.com/brand",
@@ -33,11 +34,19 @@ def make_account(name: str, address: str) -> str:
 	return name
 
 
+def make_sync_source():
+	# inserted as is: the source's own insert would call Facebook
+	frappe.get_doc(
+		{"doctype": "Lead Sync Source", "name": "SO Test Meta", "type": "Facebook", "facebook_lead_form": FORM}
+	).db_insert()
+
+
 class TestMetaLeadEmail(FrappeTestCase):
 	def setUp(self):
 		frappe.db.savepoint("meta_lead_email_test")
 		self.account = make_account("SO Test Flextra", SENDER)
 		self.other = make_account("SO Test Flextra New", OTHER_SENDER)
+		make_sync_source()
 		self.settings = frappe.get_single("Sales One Settings")
 		self.settings.update({"meta_email_enabled": 1, "meta_email_account": self.account, **LINKS})
 		self.settings.meta_email_sender_name = self.settings.meta_email_subject = None
@@ -52,7 +61,14 @@ class TestMetaLeadEmail(FrappeTestCase):
 		self.settings.save(ignore_permissions=True)
 
 	def make_lead(self, **values):
-		values = {"first_name": "Asha", "email": CUSTOMER, "facebook_lead_id": "so-test-1", **values}
+		values = {
+			"first_name": "Asha",
+			"organization": "SO Test",
+			"email": CUSTOMER,
+			"facebook_lead_id": "so-test-1",
+			"facebook_form_id": FORM,
+			**values,
+		}
 		with patch("frappe.enqueue"):
 			return frappe.get_doc({"doctype": "CRM Lead", **values}).insert(ignore_permissions=True)
 
@@ -65,15 +81,36 @@ class TestMetaLeadEmail(FrappeTestCase):
 
 	def test_only_a_meta_lead_with_an_email_is_queued(self):
 		cases = (
-			({"facebook_lead_id": "1", "email": CUSTOMER}, True),
-			({"facebook_lead_id": None, "email": CUSTOMER}, False),
-			({"facebook_lead_id": "1", "email": None}, False),
+			({"facebook_lead_id": "1", "facebook_form_id": FORM, "email": CUSTOMER}, True),
+			({"facebook_lead_id": None, "facebook_form_id": FORM, "email": CUSTOMER}, False),
+			({"facebook_lead_id": "1", "facebook_form_id": None, "email": CUSTOMER}, False),
+			({"facebook_lead_id": "1", "facebook_form_id": FORM, "email": None}, False),
+			({"source": "META ADS", "email": CUSTOMER}, False),
 		)
 		for values, queued in cases:
 			with self.subTest(values), patch("frappe.enqueue") as enqueue:
 				lead = frappe.get_doc({"doctype": "CRM Lead", "name": "SO-TEST", **values})
 				meta_lead_email.on_lead_insert(lead)
 				self.assertEqual(enqueue.called, queued)
+
+	def test_an_imported_lead_is_not_queued(self):
+		lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"name": "SO-TEST",
+				"facebook_lead_id": "1",
+				"facebook_form_id": FORM,
+				"email": CUSTOMER,
+			}
+		)
+		with patch.dict(frappe.flags, in_import=True), patch("frappe.enqueue") as enqueue:
+			meta_lead_email.on_lead_insert(lead)
+		self.assertFalse(enqueue.called)
+
+	def test_a_form_that_crm_does_not_sync_gets_no_email(self):
+		lead = self.make_lead(facebook_form_id="so-test-other-form")
+		meta_lead_email.send(lead.name)
+		self.assertFalse(self.queued(lead.name))
 
 	def test_the_lead_gets_the_email_with_its_links_and_pictures(self):
 		lead = self.make_lead(first_name="Asha <b>", last_name="Rao")
