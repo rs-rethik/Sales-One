@@ -1,12 +1,12 @@
 <template>
 	<div class="flex min-h-0 flex-1">
-		<!-- a phone shows one screen: the list, a chat or its info; a laptop shows the list and the
-		     chat side by side, with the info beside them -->
+		<!-- a phone shows one screen: the list, a chat or its info; a tablet shows the list with
+		     the chat (or its info) beside it; a laptop all three -->
 		<!-- the list follows the channel chip; the right pane follows what is open, so opening an
 		     email from the All list keeps that list in place -->
 		<ChatList
-			class="lg:max-w-[20rem] lg:border-r 2xl:max-w-[24rem] lg:border-wa-divider"
-			:class="open && 'hidden lg:flex'"
+			class="md:max-w-[17.5rem] md:border-r md:border-wa-divider lg:max-w-[20rem] 2xl:max-w-[24rem]"
+			:class="open && 'hidden md:flex'"
 			:active-chat="name"
 			:active-thread="thread"
 		/>
@@ -16,7 +16,7 @@
 			<!-- a laptop on the email list with nothing open -->
 			<div
 				v-else-if="chats.channel === 'email'"
-				class="hidden min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-gm-canvas px-8 text-center lg:flex"
+				class="hidden min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-gm-canvas px-8 text-center md:flex"
 			>
 				<AppLogo app="gmail" class="h-12 w-16" />
 				<p class="max-w-sm text-base text-gm-muted">
@@ -26,7 +26,7 @@
 			<!-- a laptop with no chat open: a welcome on the wallpaper, like WhatsApp on the web -->
 			<div
 				v-else
-				class="chat-wallpaper hidden min-h-0 flex-1 flex-col items-center justify-center border-b-[6px] border-wa-green bg-wa-chat-bg px-8 lg:flex"
+				class="chat-wallpaper hidden min-h-0 flex-1 flex-col items-center justify-center border-b-[6px] border-wa-green bg-wa-chat-bg px-8 md:flex"
 			>
 				<div
 					class="flex max-w-md flex-col items-center gap-3 rounded-[1.5rem] bg-wa-panel px-10 py-9 text-center shadow-[0_1px_2px_rgb(11_20_26/0.12)]"

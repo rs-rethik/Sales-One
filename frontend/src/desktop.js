@@ -1,10 +1,15 @@
 // The laptop layout (1024px and wider): a top bar with the app's sections and a chat docked on the
-// right. Phones and tablets keep the tab bar and the icon rail.
+// right. Phones keep the tab bar and tablets a side rail.
 import { reactive, ref, watch } from "vue";
 
 const laptop = window.matchMedia("(min-width: 1024px)");
 export const isDesktop = ref(laptop.matches);
 laptop.addEventListener("change", (event) => (isDesktop.value = event.matches));
+
+// a tablet or a laptop: room for tables, two columns, and a list beside what it opens
+const roomy = window.matchMedia("(min-width: 768px)");
+export const isRoomy = ref(roomy.matches);
+roomy.addEventListener("change", (event) => (isRoomy.value = event.matches));
 
 const KEY = "sales_one_chat_dock";
 // room for a third column in the inbox

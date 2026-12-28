@@ -16,7 +16,26 @@ const WORDS = {
 	Closed: "Closed",
 };
 
+const TONES = {
+	Draft: "amber",
+	"On Hold": "amber",
+	Ordered: "green",
+	Completed: "green",
+	Lost: "red",
+	Expired: "red",
+	Cancelled: "red",
+	Closed: "gray",
+};
+
 export function docState(doc) {
 	if (doc.docstatus === 0) return "Draft";
 	return WORDS[doc.status] || doc.status || "";
+}
+
+// The state as a coloured badge (StatusBadge); still under way is blue.
+export function docBadge(doc) {
+	return {
+		text: docState(doc),
+		tone: TONES[doc.docstatus === 0 ? "Draft" : doc.status] || "blue",
+	};
 }

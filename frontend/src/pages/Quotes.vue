@@ -46,11 +46,12 @@
 						row.customer_name || row.party_name || row.customer
 					}}</span>
 					<span class="truncate text-sm text-ink-gray-6">
-						{{ row.name }} · {{ docState(row) }}
-						<template v-if="kind === 'orders'">
+						{{ row.name
+						}}<template v-if="kind === 'orders'">
 							· {{ Math.round(row.per_delivered) }}% delivered</template
 						>
 					</span>
+					<StatusBadge :badge="docBadge(row)" class="mt-1 self-start" />
 				</span>
 				<span class="flex shrink-0 flex-col items-end">
 					<span class="text-base font-medium tabular-nums text-ink-gray-9">{{
@@ -73,11 +74,12 @@ import { useRoute } from "vue-router";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import { boot } from "@/boot";
 import { isDesktop } from "@/desktop";
 import { get } from "@/utils/api";
-import { docState } from "@/utils/documents";
+import { docBadge } from "@/utils/documents";
 import { money } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 

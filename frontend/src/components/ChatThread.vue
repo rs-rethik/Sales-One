@@ -20,7 +20,7 @@
 				v-else
 				:href="router.resolve({ name: 'Chat' }).href"
 				@click.prevent="goBack(router, { name: 'Chat' })"
-				class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip lg:hidden"
+				class="tap grid size-10 shrink-0 place-items-center rounded-full text-wa-text hover:bg-wa-chip md:hidden"
 				aria-label="Back to the inbox"
 			>
 				<LucideArrowLeft class="size-5" />

@@ -17,9 +17,10 @@
 					:to="create.to"
 					:aria-label="create.label"
 					:title="create.label"
-					class="grid size-9 shrink-0 place-items-center rounded-pill bg-brand text-white transition-transform hover:bg-surface-gray-9 active:scale-95"
+					class="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-pill bg-brand text-sm font-semibold text-white transition-transform hover:bg-surface-gray-9 active:scale-95 max-md:w-9 md:pl-3 md:pr-4"
 				>
-					<LucidePlus class="size-5" />
+					<LucidePlus class="size-5 md:size-4" />
+					<span class="max-md:hidden">{{ create.label }}</span>
 				</router-link>
 			</div>
 		</Teleport>
@@ -45,8 +46,11 @@
 					:back="back"
 					@back="goBack"
 				>
+					<template v-if="$slots.badge" #badge><slot name="badge" /></template>
 					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
 				</PageHeader>
+				<!-- a page with its own heading (a deal, a customer) -->
+				<BackButton v-else-if="back && !title" :label="back" @click="goBack" />
 				<slot v-if="hero && isDesktop" name="hero" />
 				<slot />
 			</div>
@@ -61,6 +65,7 @@ const positions = new Map();
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import BackButton from "@/components/BackButton.vue";
 import HeroBand from "@/components/HeroBand.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { isDesktop } from "@/desktop";
@@ -80,7 +85,7 @@ const props = defineProps({
 	// a main page: its title (and its #hero slot, e.g. figures) at the head of the page (HeroBand)
 	hero: { type: Boolean, default: false },
 });
-const widths = { sm: "page-col-sm", md: "page-col-md", lg: "" };
+const widths = { sm: "page-col-sm", md: "page-col-md", form: "page-col-form", lg: "" };
 const router = useRouter();
 const route = useRoute();
 

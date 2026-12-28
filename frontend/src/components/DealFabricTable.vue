@@ -5,7 +5,8 @@
 				<th>Fabric</th>
 				<th>Colour</th>
 				<th>Dia</th>
-				<th>Stock</th>
+				<!-- a tablet shows the stock under the fabric -->
+				<th class="max-lg:hidden">Stock</th>
 				<th class="!text-right">Qty</th>
 				<th class="!text-right">Rate</th>
 				<th class="!text-right">Value</th>
@@ -22,13 +23,18 @@
 					{{ line.fabric }}
 					<span
 						v-if="supply(line).kind === 'mto'"
-						class="block text-xs font-normal text-ink-gray-6"
+						class="block text-xs font-normal text-ink-gray-6 max-lg:hidden"
 						>MTO · {{ MTO_FROM_KG }} kg or more</span
+					>
+					<span
+						class="mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums lg:hidden"
+						:class="stockBadge(line).tone"
+						>{{ stockBadge(line).text }}</span
 					>
 				</td>
 				<td>{{ line.colour || "None" }}</td>
 				<td>{{ line.width || "–" }}</td>
-				<td>
+				<td class="max-lg:hidden">
 					<span
 						class="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
 						:class="stockBadge(line).tone"
@@ -87,7 +93,8 @@
 		</tbody>
 		<tfoot class="border-t border-outline-gray-1 bg-surface-gray-1 text-ink-gray-9">
 			<tr>
-				<td colspan="4" class="font-semibold">Deal value</td>
+				<td colspan="3" class="font-semibold">Deal value</td>
+				<td class="max-lg:hidden" />
 				<td class="text-right font-semibold tabular-nums">{{ totalQty }}</td>
 				<td />
 				<td class="text-right text-lg font-bold tabular-nums">{{ rupees(value) }}</td>
@@ -116,10 +123,10 @@ const set = (index, change) => emit("update", index, { ...props.lines[index], ..
 
 <style scoped>
 th {
-	@apply px-3 py-2 font-semibold first:pl-4;
+	@apply px-2 py-2 font-semibold first:pl-4 lg:px-3 lg:first:pl-4;
 }
 td {
-	@apply px-3 py-2.5 align-middle first:pl-4;
+	@apply px-2 py-2.5 align-middle first:pl-4 lg:px-3 lg:first:pl-4;
 }
 .cell-field {
 	@apply h-8 rounded-control border border-outline-gray-2 bg-surface-base px-2 text-right text-sm font-medium tabular-nums text-ink-gray-9 focus:border-brand focus:shadow-focus focus:outline-none focus:ring-0;

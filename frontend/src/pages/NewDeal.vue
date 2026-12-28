@@ -4,7 +4,7 @@
 			title="New deal"
 			subtitle="Customer knows the fabric, colour and quantity"
 			back="Back"
-			:width="isDesktop ? 'lg' : 'sm'"
+			:width="isRoomy ? 'lg' : 'sm'"
 		>
 			<ExistingRecord
 				v-if="found"
@@ -12,8 +12,8 @@
 				@deal="searchCustomer(found.organization)"
 			/>
 
-			<!-- on a laptop each part is a card (desk-card), with its label inside -->
-			<div class="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-3">
+			<!-- on a tablet or laptop each part is a card (desk-card), with its label inside -->
+			<div class="flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-3">
 				<div class="desk-card">
 					<!-- 1. customer: an ERPNext customer, or a new name set up after saving -->
 					<SectionLabel label="Customer *" />
@@ -54,7 +54,7 @@
 				</div>
 
 				<!-- 2. contact: the one last used for this customer, or a new person -->
-				<div v-if="customer || isDesktop" class="desk-card">
+				<div v-if="customer || isRoomy" class="desk-card">
 					<SectionLabel label="Contact *" />
 					<p v-if="!customer" class="text-sm text-ink-gray-6">
 						Choose the customer first
@@ -111,7 +111,7 @@
 			</div>
 
 			<!-- 3. fabrics: one line per colour, each with its quantity and the typed rate -->
-			<section v-if="isDesktop" class="panel overflow-hidden">
+			<section v-if="isRoomy" class="panel overflow-hidden">
 				<div class="flex items-center justify-between gap-3 px-4 py-2.5">
 					<SectionLabel label="Fabrics *" />
 					<button
@@ -168,7 +168,7 @@
 			</template>
 
 			<!-- 4. source and the next action, which becomes a task -->
-			<div class="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:gap-3">
+			<div class="flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-3">
 				<div class="desk-card">
 					<SectionLabel label="Source *" />
 					<ChoicePills v-model="form.source" :options="sourceChips" />
@@ -180,18 +180,32 @@
 					>
 						More sources…
 					</button>
+					<!-- only where the site makes it mandatory on a deal -->
+					<FormField
+						v-if="options.needs_closing_date"
+						v-slot="{ id }"
+						label="Expected closing date *"
+					>
+						<input
+							:id="id"
+							v-model="form.expected_closure_date"
+							type="date"
+							:min="today"
+							class="field"
+						/>
+					</FormField>
 				</div>
 
 				<div class="desk-card">
 					<SectionLabel label="Next action *" />
-					<div class="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap" role="radiogroup">
+					<div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap" role="radiogroup">
 						<button
 							v-for="{ label: action } in options.next_actions"
 							:key="action"
 							type="button"
 							role="radio"
 							:aria-checked="form.next_action === action"
-							class="tap min-h-12 rounded-card border px-3 py-2 text-sm font-medium lg:min-h-8 lg:rounded-full lg:py-1"
+							class="tap min-h-12 rounded-card border px-3 py-2 text-sm font-medium md:min-h-9 md:rounded-full md:px-3.5 md:py-1.5 lg:min-h-8 lg:px-3 lg:py-1"
 							:class="
 								form.next_action === action
 									? 'border-brand bg-surface-green-1 text-ink-green-8'
@@ -253,7 +267,7 @@
 					</template>
 				</div>
 
-				<div class="desk-card">
+				<div class="desk-card md:col-span-2 lg:col-span-1">
 					<!-- 5. remarks, kept as a note on the deal -->
 					<SectionLabel label="More details (optional)" />
 					<textarea
@@ -274,14 +288,25 @@
 		<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
 			<div class="page-frame">
 				<div
-					class="page-col flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-end lg:gap-4"
-					:class="!isDesktop && 'page-col-sm'"
+					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-end md:gap-4"
+					:class="!isRoomy && 'page-col-sm'"
 				>
 					<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
 						{{ error }}
 					</p>
 					<p v-else class="text-center text-sm text-ink-gray-5">{{ footerNote }}</p>
-					<div class="grid grid-cols-[2fr_3fr] gap-2 lg:w-72 lg:shrink-0">
+					<!-- a phone shows it once the form is filled: the buttons keep their room -->
+					<Button
+						v-if="isRoomy || ready"
+						size="lg"
+						class="btn-lg"
+						:disabled="!ready || Boolean(saving)"
+						@click="previewing = true"
+					>
+						<template #prefix><LucideEye class="size-4" /></template>
+						Preview
+					</Button>
+					<div class="grid grid-cols-[2fr_3fr] gap-2 md:w-72 md:shrink-0">
 						<Button
 							size="lg"
 							class="btn-lg"
@@ -328,6 +353,14 @@
 			:lines="lines"
 			@add="addLine"
 		/>
+		<DealPreview
+			v-if="ready"
+			v-model="previewing"
+			:deal="preview"
+			:saving="saving"
+			:error="error"
+			@save="save"
+		/>
 	</div>
 </template>
 
@@ -342,12 +375,13 @@ import DealContactSheet from "@/components/DealContactSheet.vue";
 import DealCustomerSheet from "@/components/DealCustomerSheet.vue";
 import DealFabricCard from "@/components/DealFabricCard.vue";
 import DealFabricTable from "@/components/DealFabricTable.vue";
+import DealPreview from "@/components/DealPreview.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
-import { isDesktop } from "@/desktop";
+import { isRoomy } from "@/desktop";
 import { refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { quantity, rupees } from "@/utils/format";
@@ -365,14 +399,20 @@ const route = useRoute();
 const router = useRouter();
 const today = dayjs().format("YYYY-MM-DD");
 
-const options = reactive({ sources: [], next_actions: [] });
+const options = reactive({ sources: [], next_actions: [], needs_closing_date: false });
 const customer = ref(null); // { name, customer_name, territory, gstin } or { isNew, customer_name }
 const details = ref(null); // the picked customer's card: long overdue, city, contacts
 const loadingCustomer = ref(false);
 const contact = ref(null); // a saved contact, or { isNew, first_name, mobile_no, ... }
 const contactAuto = ref(false);
 const lines = ref([]);
-const form = reactive({ source: "", next_action: "", due_date: "", remarks: "" });
+const form = reactive({
+	source: "",
+	expected_closure_date: "",
+	next_action: "",
+	due_date: "",
+	remarks: "",
+});
 const pickingDate = ref(false);
 const allSources = ref(false);
 
@@ -380,6 +420,7 @@ const customerSheet = ref(false);
 const customerText = ref("");
 const contactSheet = ref(false);
 const fabricSheet = ref(false);
+const previewing = ref(false);
 const found = ref(null);
 const saving = ref(""); // "deal" or "quote" while saving
 const error = ref("");
@@ -419,6 +460,7 @@ const missing = computed(() =>
 		lines.value.some((line) => !(line.qty > 0)) && "quantity",
 		lines.value.some((line) => !(line.rate > 0)) && "rate",
 		!form.source && "source",
+		options.needs_closing_date && !form.expected_closure_date && "expected closing date",
 		!form.next_action && "next action",
 		form.next_action && !form.due_date && "due date",
 	].filter(Boolean)
@@ -427,6 +469,28 @@ const ready = computed(() => !missing.value.length);
 const footerNote = computed(() =>
 	ready.value ? "All required fields done" : `Still needed: ${missing.value.join(", ")}`
 );
+
+// what the preview shows (DealPreview.vue)
+const preview = computed(() => {
+	const person = contact.value;
+	const typed = [person.first_name, person.last_name].filter(Boolean).join(" ");
+	return {
+		customer: customer.value.customer_name,
+		customerLine: customerLine.value,
+		contact: person.full_name || typed || person.name || person.mobile_no,
+		contactLine: [person.designation, person.mobile_no, person.email]
+			.filter(Boolean)
+			.join(" · "),
+		lines: lines.value,
+		totalQty: totalQty.value,
+		value: dealValue.value,
+		source: form.source,
+		closing: form.expected_closure_date,
+		nextAction: form.next_action,
+		dueDate: form.due_date,
+		remarks: form.remarks.trim(),
+	};
+});
 
 function openCustomers(text = "") {
 	customerText.value = text;
@@ -520,6 +584,7 @@ async function save(then) {
 				source: form.source,
 				next_action: form.next_action,
 				due_date: form.due_date,
+				expected_closure_date: form.expected_closure_date,
 				remarks: form.remarks,
 				items: lines.value.map((line) => ({
 					item_code: line.item_code,
@@ -530,6 +595,7 @@ async function save(then) {
 		});
 		if (result.existing) {
 			found.value = result.existing;
+			previewing.value = false;
 			window.scrollTo({ top: 0, behavior: "smooth" });
 			return;
 		}
