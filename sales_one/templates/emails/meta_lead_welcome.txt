@@ -1,0 +1,23 @@
+Dear {{ lead_name }},
+
+Greetings from Flextra!
+
+Thank you for your interest in our fabric collections. We are delighted to connect with you.
+
+Flextra offers a wide range of quality knitted fabrics for diverse apparel and institutional wear requirements.
+
+Please find below our Flextra Fabric Catalogue and a short video introducing our brand and authenticity tags.
+
+Flextra Fabric Catalogue (PDF): {{ catalogue_url }}
+Our brand and authenticity tags (video): {{ brand_video_url }}
+
+We also offer an Exclusive School Uniform Sales Kit, featuring actual fabric as garment samples and colorway booklets to showcase our collections and secure business opportunities.
+
+School Uniform Sales Kit (video): {{ sales_kit_video_url }}
+
+We would be happy to understand your requirements and assist you with the right fabric solutions.
+
+Looking forward to connecting with you!
+
+Regards,
+Flextra | Pranera
