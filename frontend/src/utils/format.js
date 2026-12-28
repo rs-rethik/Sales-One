@@ -42,10 +42,13 @@ export function exactMoney(value, currency = "INR") {
 }
 
 // "₹1,24,500": whole rupees, for dues and claims.
-export function rupees(value) {
+export const rupees = (value) => wholeMoney(value);
+
+// the same in the record's own currency
+export function wholeMoney(value, currency = "INR") {
 	return new Intl.NumberFormat("en-IN", {
 		style: "currency",
-		currency: "INR",
+		currency: currency || "INR",
 		maximumFractionDigits: 0,
 	}).format(Number(value) || 0);
 }

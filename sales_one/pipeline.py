@@ -12,7 +12,7 @@ from frappe.utils import cint, now_datetime
 from pypika.analytics import RowNumber
 from pypika.terms import Field
 
-from sales_one import scope
+from sales_one import pipeline_filters, scope
 from sales_one.activity import DEAL, LEAD, last_activity
 from sales_one.attention import SPEC, no_action_days
 
@@ -56,7 +56,12 @@ def stages(doctype: str) -> list[dict]:
 
 
 def deals(
-	user: str, view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+	user: str,
+	view: str = "open",
+	text: str | None = None,
+	reach: str = "mine",
+	owner: str | None = None,
+	filters: str | None = None,
 ) -> dict:
 	"""Open deals as columns per stage, or the latest won or lost deals as one list. ``owner`` narrows
 	the list to one person's deals (Team's "Their deals"), within what the user reaches."""
@@ -64,7 +69,7 @@ def deals(
 	types = OPEN_TYPES if view == "open" else (view.title(),)
 	wanted = [s for s in all_stages if s.type in types]
 	extra = {"deal_owner": owner} if owner else None
-	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach, extra)
+	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach, extra, filters)
 	_add_follow_up(DEAL, rows)
 	columns = [
 		{
@@ -96,10 +101,12 @@ class LeadList:
 		text: str | None = None,
 		reach: str = "mine",
 		owner: str | None = None,
+		filters: str | None = None,
 	):
 		if view not in LEAD_VIEWS:
 			frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(LEAD_VIEWS), view))
 		self.user, self.view, self.text, self.reach, self.owner = user, view, text, reach, owner
+		self.filters = filters
 		self.stages = stages(LEAD)
 
 	def board(self) -> dict:
@@ -165,7 +172,7 @@ class LeadList:
 
 	def _found(self, fields: list[str]):
 		extra = {"lead_owner": self.owner} if self.owner else None
-		found, table = _found(LEAD, self.user, fields, self.text, self.reach, extra)
+		found, table = _found(LEAD, self.user, fields, self.text, self.reach, extra, self.filters)
 		if self.view == "converted":
 			return found.where((table.converted == 1) | table.status.isin(self._statuses())), table
 		return found.where((table.converted == 0) & table.status.isin(self._statuses())), table
@@ -203,8 +210,8 @@ def open_count(doctype: str, user: str, mine: bool = True) -> int:
 	return found.run()[0][0]
 
 
-def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra=None) -> list:
-	found, table = _found(doctype, user, fields, text, reach, extra)
+def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra=None, filters=None) -> list:
+	found, table = _found(doctype, user, fields, text, reach, extra, filters)
 	rows = (
 		found.where(table.status.isin(statuses or [""]))
 		.orderby(table.modified, order=frappe.qb.desc)
@@ -214,8 +221,9 @@ def _records(doctype, user, statuses, fields, text, is_open, reach="mine", extra
 	return _dress(doctype, rows)
 
 
-def _found(doctype, user, fields, text, reach="mine", extra=None):
-	"""The query over one of the user's Pipeline lists, with the search text and the caller's filters."""
+def _found(doctype, user, fields, text, reach="mine", extra=None, filters=None):
+	"""The query over one of the user's Pipeline lists, with the search text, the caller's own values
+	(``extra``) and the filters the user set (sales_one/pipeline_filters.py)."""
 	if reach not in [r["value"] for r in scope.reaches(user)]:
 		frappe.throw(_("That list isn't one of yours. Pick another."), frappe.PermissionError)
 	found, table = scope.query(doctype, fields, user, mine=reach == "mine")
@@ -227,29 +235,17 @@ def _found(doctype, user, fields, text, reach="mine", extra=None):
 		found = found.where(
 			Criterion.any([table[f].like(pattern) for f in ("name", *SPEC[doctype]["title"])])
 		)
-	return found, table
+	return pipeline_filters.apply(found, table, doctype, filters), table
 
 
 def _dress(doctype: str, rows: list) -> list:
 	"""Each row gets its title and its owner's full name."""
-	owners = _full_names({row.get(scope.OWNER[doctype]) for row in rows})
+	owners = pipeline_filters.full_names({row.get(scope.OWNER[doctype]) for row in rows})
 	for row in rows:
 		row.doctype = doctype
 		row.title = next((row.get(f) for f in SPEC[doctype]["title"] if row.get(f)), None) or row.name
 		row.owner_name = owners.get(row.get(scope.OWNER[doctype]))
 	return rows
-
-
-def _full_names(users: set) -> dict:
-	users.discard(None)
-	users.discard("")
-	if not users:
-		return {}
-	return dict(
-		frappe.get_all(
-			"User", filters={"name": ["in", list(users)]}, fields=["name", "full_name"], as_list=True
-		)
-	)
 
 
 def _add_follow_up(doctype: str, rows: list):
