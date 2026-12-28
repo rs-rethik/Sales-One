@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, flt, get_datetime, getdate, nowdate
 
-from sales_one import card_reader, deal_form, expenses, lead_origin, places, scope
+from sales_one import card_reader, closing_date, deal_form, expenses, lead_origin, places, scope
 from sales_one import gstin as lead_gstin
 from sales_one.activity import DEAL, LEAD
 from sales_one.capture import (
@@ -387,12 +387,7 @@ def deal(values: dict) -> dict:
 	)
 	lines = deal_form.products(checked_products(values.get("items")))
 	customer = deal_form.customer(data.customer)
-	if data.expected_closure_date and getdate(data.expected_closure_date) < getdate(nowdate()):
-		frappe.throw(
-			_("The expected closing date can't be in the past ({0}).").format(
-				frappe.format(data.expected_closure_date, "Date")
-			)
-		)
+	closing = closing_date.check(data.expected_closure_date)
 	value = flt(data.expected_deal_value)
 	if value < 0:
 		frappe.throw(_("The expected value can't be below zero ({0}).").format(value))
@@ -430,7 +425,7 @@ def deal(values: dict) -> dict:
 			"mobile_no": None if contact else data.mobile_no or None,
 			"email": None if contact else data.email or None,
 			"expected_deal_value": deal_form.expected_value(value, lines) or None,
-			"expected_closure_date": data.expected_closure_date or None,
+			"expected_closure_date": closing,
 			"status": _first_status(DEAL),
 			"deal_owner": frappe.session.user,
 			"source": _source(data.source),

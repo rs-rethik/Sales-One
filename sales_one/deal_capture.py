@@ -16,7 +16,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Max, Min, Sum
 from frappe.utils import add_days, escape_html, flt, getdate, nowdate
 
-from sales_one import create, customers, deal_customer, stock_board
+from sales_one import closing_date, create, customers, deal_customer, stock_board
 from sales_one.activity import DEAL
 from sales_one.capture import mobile_pattern
 from sales_one.deal_form import CUSTOMER_FIELD
@@ -45,6 +45,7 @@ def options() -> dict:
 	return {
 		"sources": frappe.get_all("CRM Lead Source", pluck="name", order_by="name asc"),
 		"next_actions": [{"label": label, "task": task} for label, task in NEXT_ACTIONS.items()],
+		"needs_closing_date": closing_date.needed(),
 	}
 
 
@@ -282,6 +283,7 @@ def save(values: dict) -> dict:
 			"source",
 			"next_action",
 			"due_date",
+			"expected_closure_date",
 		),
 	)
 	remarks = str(values.get("remarks") or "").strip()[:REMARKS_LENGTH]
@@ -299,6 +301,8 @@ def save(values: dict) -> dict:
 		frappe.throw(_("Pick when the next action is due."))
 	if getdate(data.due_date) < getdate(nowdate()):
 		frappe.throw(_("The next action can't be due in the past. Pick today or a later day."))
+
+	closing_date.check(data.expected_closure_date)
 
 	if data.customer:
 		doc = frappe.get_doc(CUSTOMER, data.customer)
@@ -318,7 +322,15 @@ def save(values: dict) -> dict:
 		if data.contact
 		else {key: data[key] for key in ("first_name", "last_name", "mobile_no", "email")}
 	)
-	made = create.deal({**party, **person, "source": data.source, "items": items})
+	made = create.deal(
+		{
+			**party,
+			**person,
+			"source": data.source,
+			"expected_closure_date": data.expected_closure_date,
+			"items": items,
+		}
+	)
 	if made.get("existing"):
 		return made
 	deal = made["name"]

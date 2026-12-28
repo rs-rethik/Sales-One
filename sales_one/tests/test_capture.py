@@ -98,6 +98,25 @@ class TestCapture(FrappeTestCase):
 			(deal.organization, deal.deal_owner, result["matched_by"]), ("Velan Fabrics Test", REP, "contact")
 		)
 
+	def test_a_contacts_new_deal_takes_the_closing_date_the_site_asks_for(self):
+		make_deal(OTHER_REP, "Velan Fabrics Test")
+		frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Velan",
+				"company_name": "Velan Fabrics Test",
+				"phone_nos": [{"phone": "+91 98430 55501", "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		closing = add_days(nowdate(), 14)
+		with patch("sales_one.closing_date.needed", return_value=True):
+			with self.assertRaisesRegex(frappe.ValidationError, "Pick the expected closing date"):
+				self.save()
+			result = self.save(expected_closure_date=closing)
+		self.assertEqual(
+			str(frappe.db.get_value("CRM Deal", result["record"]["name"], "expected_closure_date")), closing
+		)
+
 	def test_confirmed_order_on_a_deal_wins_it(self):
 		deal = make_deal(REP, "Arun Garments Test")
 		frappe.db.set_value("CRM Deal", deal, "mobile_no", "9843055501")
