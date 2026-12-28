@@ -3,7 +3,7 @@ records it links to (customer, deal, the quotation an order came from, the order
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, nowdate
+from frappe.utils import cint, flt, getdate, nowdate
 
 from sales_one import scope
 
@@ -46,10 +46,38 @@ def document(doctype: str, name: str) -> dict:
 		"desk_url": doc.get_url(),
 		"lines": [_line(row, is_quotation) for row in doc.items],
 		"links": _links(doc),
+		"print": printing(doc),
 	}
 	if is_quotation:
 		data["order_block"] = _order_block(doc, data["lines"])
 	return data
+
+
+def printing(doc) -> dict:
+	"""The print formats the document can be printed in, its usual one first, and why it can't be
+	printed, by the same rules as ERPNext's own Print page."""
+	settings = frappe.get_cached_doc("Print Settings")
+	blocked = ""
+	if not doc.has_permission("print"):
+		blocked = _("You don't have permission to print this.")
+	elif doc.docstatus.is_draft() and not cint(settings.allow_print_for_draft):
+		blocked = _("A draft can't be printed. Submit it first.")
+	elif doc.docstatus.is_cancelled() and not cint(settings.allow_print_for_cancelled):
+		blocked = _("A cancelled document can't be printed.")
+	# names only: a salesperson need not be able to open the Print Format records
+	names = frappe.get_all(
+		"Print Format",
+		filters={"doc_type": doc.doctype, "disabled": 0, "raw_printing": 0},
+		pluck="name",
+		order_by="name asc",
+	)
+	usual = doc.meta.default_print_format
+	first = usual if usual in names else "Standard"
+	return {
+		"formats": [first, *(name for name in names if name != first)],
+		"letterhead": bool(cint(settings.with_letterhead)),
+		"blocked": blocked,
+	}
 
 
 def _line(row, is_quotation: bool) -> dict:

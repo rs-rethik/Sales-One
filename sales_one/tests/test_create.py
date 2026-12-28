@@ -491,6 +491,43 @@ class TestCreate(FrappeTestCase):
 		order_page = create_api.get_document("Sales Order", first["name"])
 		self.assertIn(("Quotation", quote["name"]), [(l["doctype"], l["name"]) for l in order_page["links"]])
 
+	def test_print_formats_list_the_usual_one_first_and_leave_out_disabled_ones(self):
+		def add_format(name: str, disabled: int = 0):
+			frappe.get_doc(
+				{
+					"doctype": "Print Format",
+					"name": name,
+					"doc_type": "Quotation",
+					"print_format_type": "Jinja",
+					"custom_format": 1,
+					"html": "<p>{{ doc.name }}</p>",
+					"disabled": disabled,
+				}
+			).insert(ignore_permissions=True)
+
+		frappe.set_user("Administrator")
+		for name, disabled in (("SO Test A", 0), ("SO Test B", 0), ("SO Test Off", 1)):
+			add_format(name, disabled)
+		quotation = frappe.new_doc("Quotation")
+		with patch.object(quotation.meta, "default_print_format", "SO Test B", create=True):
+			formats = documents.printing(quotation)["formats"]
+			self.assertEqual(formats[0], "SO Test B")
+			self.assertIn("SO Test A", formats)
+			self.assertNotIn("SO Test Off", formats)
+			self.assertEqual(len(formats), len(set(formats)))
+		with patch.object(quotation.meta, "default_print_format", "SO Test Off", create=True):
+			self.assertEqual(documents.printing(quotation)["formats"][0], "Standard")
+
+	def test_a_draft_or_a_reader_without_print_permission_is_told_why(self):
+		frappe.set_user("Administrator")
+		quotation = frappe.new_doc("Quotation")
+		for allowed in (0, 1):
+			settings = frappe._dict(allow_print_for_draft=allowed, with_letterhead=1)
+			with patch("frappe.get_cached_doc", return_value=settings):
+				self.assertEqual(bool(documents.printing(quotation)["blocked"]), not allowed)
+		with patch.object(type(quotation), "has_permission", return_value=False):
+			self.assertIn("permission", documents.printing(quotation)["blocked"])
+
 	def test_deal_quote_uses_its_customer_once_the_office_enables_it(self):
 		frappe.set_user("Administrator")
 		deal = make_deal(REP, "Waiting Mills Test")
