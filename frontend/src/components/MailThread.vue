@@ -11,7 +11,7 @@
 			<a
 				:href="router.resolve(inbox).href"
 				@click.prevent="goBack(router, inbox)"
-				class="tap grid size-10 shrink-0 place-items-center rounded-full text-gm-text hover:bg-gm-hover lg:hidden"
+				class="tap grid size-10 shrink-0 place-items-center rounded-full text-gm-text hover:bg-gm-hover md:hidden"
 				aria-label="Back to the inbox"
 			>
 				<LucideArrowLeft class="size-5" />

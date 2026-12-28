@@ -1,5 +1,16 @@
 <template>
-	<PageBody title="Pipeline" :subtitle="subtitle" width="lg" hero>
+	<!-- create: a phone has its own ＋ (BottomBar) -->
+	<PageBody
+		title="Pipeline"
+		:subtitle="subtitle"
+		width="lg"
+		hero
+		:create="
+			!phone && boot.can_create?.[LEAD] !== false
+				? { to: { name: 'NewLead' }, label: 'New lead' }
+				: null
+		"
+	>
 		<div class="flex flex-col gap-3">
 			<div class="flex items-center gap-2">
 				<label class="relative flex min-w-0 flex-1 items-center">

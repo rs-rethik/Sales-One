@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
@@ -36,6 +39,14 @@ def customer_contact(customer: str, first_name: str, mobile: str, primary: int =
 	if primary:
 		frappe.db.set_value("Customer", customer, "customer_primary_contact", contact.name)
 	return contact.name
+
+
+@contextmanager
+def closing_date_mandatory():
+	"""As on a site whose Customize Form makes the field mandatory."""
+	field = frappe.get_meta("CRM Deal").get_field("expected_closure_date")
+	with patch.object(field, "reqd", 1):
+		yield
 
 
 class TestQuickDealCapture(FrappeTestCase):
@@ -103,6 +114,17 @@ class TestQuickDealCapture(FrappeTestCase):
 			with self.subTest(message), self.assertRaisesRegex(frappe.ValidationError, message):
 				api.create_quick_deal(self.values(**change))
 		self.assertFalse(frappe.db.exists("CRM Deal", {"deal_owner": REP}))
+
+	def test_closing_date_is_asked_for_where_the_site_makes_it_mandatory(self):
+		self.assertFalse(api.get_deal_options()["needs_closing_date"])
+		closing = add_days(nowdate(), 14)
+		with closing_date_mandatory():
+			self.assertTrue(api.get_deal_options()["needs_closing_date"])
+			for day, message in (("", "Pick the expected closing date"), (add_days(nowdate(), -1), "in the past")):
+				with self.assertRaisesRegex(frappe.ValidationError, message):
+					api.create_quick_deal(self.values(expected_closure_date=day))
+			made = api.create_quick_deal(self.values(expected_closure_date=closing))
+		self.assertEqual(str(frappe.db.get_value("CRM Deal", made["name"], "expected_closure_date")), closing)
 
 	def test_deal_for_a_customer_keeps_the_picked_contact_as_its_main_contact(self):
 		if not deal_form.can_pick_customer():

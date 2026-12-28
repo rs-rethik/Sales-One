@@ -1,7 +1,10 @@
 <template>
 	<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
 		<div class="page-frame">
-			<div class="page-col page-col-sm flex flex-col gap-2 py-3">
+			<div
+				class="page-col flex flex-col gap-2 py-3"
+				:class="wide ? 'page-col-form' : 'page-col-sm'"
+			>
 				<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
 					{{ error }}
 				</p>
@@ -31,6 +34,8 @@ defineProps({
 	error: { type: String, default: "" },
 	disabled: { type: Boolean, default: false },
 	loading: { type: Boolean, default: false },
+	// under a two-column form
+	wide: { type: Boolean, default: false },
 });
 const emit = defineEmits(["submit"]);
 </script>

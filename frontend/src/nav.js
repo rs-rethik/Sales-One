@@ -69,7 +69,7 @@ export function useNavLinks() {
 				icon: "kanban",
 				to: { name: "Pipeline" },
 				count: ui.counts.deals,
-				match: ["Pipeline", "Deal", "Lead"],
+				match: DEAL_PAGES,
 			},
 			{
 				label: "Customers",
@@ -79,9 +79,10 @@ export function useNavLinks() {
 			},
 			{
 				label: "Quotes and orders",
+				short: "Quotes",
 				icon: "file",
 				to: { name: "Quotes" },
-				match: ["Quotes", "Orders"],
+				match: ["Quotes", "Orders", "Quotation", "Order", "NewQuotation", "NewOrder"],
 			},
 			{
 				label: "Visits",
@@ -98,9 +99,10 @@ export function useNavLinks() {
 			},
 			{
 				label: "Catalogue and stock",
+				short: "Stock",
 				icon: "package",
 				to: { name: "Stock" },
-				match: ["Stock"],
+				match: ["Stock", "StockAsk", "StockShare", "StockRequests", "StockRequest"],
 			},
 			// everyone: a manager sees every salesperson, a regional manager their team, a rep themselves
 			{

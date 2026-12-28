@@ -13,8 +13,8 @@
 					aria-modal="true"
 					:aria-label="title"
 					tabindex="-1"
-					class="sheet-panel safe-bottom flex w-full max-w-lg flex-col bg-surface-base shadow-overlay outline-none lg:rounded-card"
-					:class="height"
+					class="sheet-panel safe-bottom flex w-full flex-col bg-surface-base shadow-overlay outline-none lg:rounded-card"
+					:class="[height, wide ? 'max-w-lg lg:max-w-3xl' : 'max-w-lg']"
 				>
 					<!-- an expandable sheet grows to full height when its handle is dragged up -->
 					<div
@@ -68,6 +68,8 @@ const props = defineProps({
 	title: { type: String, required: true },
 	subtitle: { type: String, default: "" },
 	expandable: { type: Boolean, default: false },
+	// a page to read: wider on a laptop
+	wide: { type: Boolean, default: false },
 });
 const height = computed(() => {
 	if (!props.expandable) return "max-h-[90dvh] rounded-t-card";

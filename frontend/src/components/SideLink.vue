@@ -3,51 +3,57 @@
 		:is="href ? 'a' : 'router-link'"
 		:to="href ? undefined : to"
 		:href="href"
-		class="relative flex items-center gap-2.5 rounded-control px-2.5 text-base transition-colors"
+		class="relative flex shrink-0 items-center transition-colors"
 		:title="label"
 		:class="[
-			expanded ? 'h-11 justify-start' : 'h-10 justify-center lg:h-9 lg:justify-start',
+			expanded
+				? 'h-11 gap-2.5 rounded-control px-2.5 text-base'
+				: 'h-[3.25rem] flex-col justify-center gap-1 rounded-field px-1 text-xs font-medium',
 			active
-				? 'bg-brand-soft font-medium text-brand-ink'
+				? 'bg-brand-soft font-semibold text-brand-ink'
 				: 'text-ink-gray-7 hover:bg-surface-gray-2 active:bg-surface-gray-3',
 		]"
 		:aria-current="active ? 'page' : undefined"
 	>
-		<LucideSun v-if="icon === 'sun'" class="size-4 shrink-0" />
-		<LucideKanban v-else-if="icon === 'kanban'" class="size-4 shrink-0" />
-		<LucideBuilding2 v-else-if="icon === 'building'" class="size-4 shrink-0" />
-		<LucideFileText v-else-if="icon === 'file'" class="size-4 shrink-0" />
-		<LucideMapPin v-else-if="icon === 'map-pin'" class="size-4 shrink-0" />
-		<LucideMessageCircle v-else-if="icon === 'message'" class="size-4 shrink-0" />
-		<LucidePackage v-else-if="icon === 'package'" class="size-4 shrink-0" />
-		<LucideUserRound v-else-if="icon === 'user'" class="size-4 shrink-0" />
-		<LucideUsers v-else-if="icon === 'users'" class="size-4 shrink-0" />
-		<LucideCircleCheck v-else-if="icon === 'check'" class="size-4 shrink-0" />
-		<LucideBriefcaseBusiness v-else-if="icon === 'briefcase'" class="size-4 shrink-0" />
-		<span class="min-w-0 flex-1 truncate" :class="!expanded && 'hidden lg:block'">{{
-			label
+		<LucideSun v-if="icon === 'sun'" class="shrink-0" :class="iconSize" />
+		<LucideKanban v-else-if="icon === 'kanban'" class="shrink-0" :class="iconSize" />
+		<LucideBuilding2 v-else-if="icon === 'building'" class="shrink-0" :class="iconSize" />
+		<LucideFileText v-else-if="icon === 'file'" class="shrink-0" :class="iconSize" />
+		<LucideMapPin v-else-if="icon === 'map-pin'" class="shrink-0" :class="iconSize" />
+		<LucideMessageCircle v-else-if="icon === 'message'" class="shrink-0" :class="iconSize" />
+		<LucidePackage v-else-if="icon === 'package'" class="shrink-0" :class="iconSize" />
+		<LucideUserRound v-else-if="icon === 'user'" class="shrink-0" :class="iconSize" />
+		<LucideUsers v-else-if="icon === 'users'" class="shrink-0" :class="iconSize" />
+		<LucideCircleCheck v-else-if="icon === 'check'" class="shrink-0" :class="iconSize" />
+		<LucideBriefcaseBusiness
+			v-else-if="icon === 'briefcase'"
+			class="shrink-0"
+			:class="iconSize"
+		/>
+		<span class="truncate" :class="expanded ? 'min-w-0 flex-1' : 'max-w-full'">{{
+			(!expanded && short) || label
 		}}</span>
-		<span v-if="!expanded" class="sr-only lg:hidden">{{ label }}</span>
 		<span
-			v-if="count"
+			v-if="count && expanded"
 			class="text-sm tabular-nums"
-			:class="[
-				!expanded && 'hidden lg:inline',
-				active ? 'text-brand-ink' : 'text-ink-gray-5',
-			]"
+			:class="active ? 'text-brand-ink' : 'text-ink-gray-5'"
 			>{{ count }}</span
 		>
-		<!-- on the rail a count is a dot -->
 		<span
-			v-if="count && !expanded"
-			class="absolute right-2 top-1.5 size-1.5 rounded-full bg-brand lg:hidden"
-		/>
+			v-else-if="count"
+			class="absolute left-1/2 top-0.5 ml-2 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-semibold tabular-nums text-white"
+			>{{ count > 99 ? "99+" : count }}</span
+		>
 	</component>
 </template>
 
 <script setup>
-defineProps({
+import { computed } from "vue";
+
+const props = defineProps({
 	label: { type: String, required: true },
+	// its name on the tablet's rail, where the label is too long
+	short: { type: String, default: "" },
 	icon: { type: String, required: true },
 	to: { type: Object, default: null },
 	href: { type: String, default: "" },
@@ -58,4 +64,5 @@ defineProps({
 	// in the phone's menu drawer: always the label and count, never the icon rail
 	expanded: { type: Boolean, default: false },
 });
+const iconSize = computed(() => (props.expanded ? "size-4" : "size-5"));
 </script>

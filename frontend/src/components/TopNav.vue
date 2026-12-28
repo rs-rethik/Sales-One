@@ -65,13 +65,35 @@
 					>{{ notes.unread > 99 ? "99+" : notes.unread }}</span
 				>
 			</router-link>
-			<router-link
-				v-if="boot.can_create?.['CRM Deal']"
-				:to="{ name: 'NewDeal' }"
-				class="flex h-8 items-center gap-1 rounded-control bg-brand px-3 text-sm font-semibold text-white hover:bg-surface-gray-9"
+			<div
+				v-if="canDeal || createMenu.length"
+				class="flex h-8 items-stretch rounded-control bg-brand"
 			>
-				<LucidePlus class="size-3.5" /> New deal
-			</router-link>
+				<router-link
+					v-if="canDeal"
+					:to="{ name: 'NewDeal' }"
+					class="flex items-center gap-1 rounded-l-control pl-3 pr-2.5 text-sm font-semibold text-white hover:bg-surface-gray-9"
+				>
+					<LucidePlus class="size-3.5" /> New deal
+				</router-link>
+				<Dropdown v-if="createMenu.length" :options="createMenu" placement="right">
+					<button
+						type="button"
+						class="flex h-full items-center gap-1 text-sm font-semibold text-white hover:bg-surface-gray-9"
+						:class="
+							canDeal
+								? 'rounded-r-control border-l border-white/30 px-1.5'
+								: 'rounded-control px-3'
+						"
+						:aria-label="canDeal ? 'Create a lead or something else' : undefined"
+						:title="canDeal ? 'New lead, quotation…' : undefined"
+						aria-haspopup="menu"
+					>
+						<template v-if="!canDeal">New</template>
+						<LucideChevronDown class="size-4" />
+					</button>
+				</Dropdown>
+			</div>
 			<Dropdown :options="accountMenu" placement="right">
 				<button type="button" class="rounded-full" aria-label="Your account">
 					<Avatar :label="boot.full_name" :image="boot.user_image" size="lg" />
@@ -91,13 +113,22 @@ import BrandLogo from "@/components/BrandLogo.vue";
 import { boot } from "@/boot";
 import { useNavLinks, useTopLinks } from "@/nav";
 import { notes } from "@/notifications";
-import { openNew, ui } from "@/ui";
+import { ui } from "@/ui";
 import { useAccountMenu } from "@/utils/account";
+import { createActions } from "@/utils/create";
 
 const router = useRouter();
 const accountMenu = useAccountMenu();
 const topLinks = useTopLinks();
 const { links, managerLinks, route } = useNavLinks();
+
+const canDeal = boot.can_create?.["CRM Deal"] !== false;
+const createMenu = createActions()
+	.filter((action) => action.kind !== "deal")
+	.map((action) => ({
+		label: `New ${action.label.toLowerCase()}`,
+		onClick: () => router.push({ name: action.route }),
+	}));
 
 const bar = ref(null);
 const width = ref(1280);
@@ -132,7 +163,6 @@ const moreMenu = computed(() => [
 		label: link.count ? `${link.label} (${link.count})` : link.label,
 		onClick: () => (link.href ? window.location.assign(link.href) : router.push(link.to)),
 	})),
-	{ label: "Create something else…", onClick: () => openNew() },
 ]);
 </script>
 

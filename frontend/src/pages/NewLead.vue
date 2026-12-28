@@ -1,6 +1,6 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="sm">
+		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="form">
 			<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
 			<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
 				<PhotoUpload
@@ -93,79 +93,82 @@
 					/>
 				</button>
 			</section>
-			<FormField v-slot="{ id }" label="Name">
-				<input
-					:id="id"
-					v-model="form.first_name"
-					type="text"
-					class="field"
-					placeholder="Senthil Kumar"
-				/>
-			</FormField>
-			<FormField v-slot="{ id }" label="Job title · optional">
-				<input
-					:id="id"
-					v-model="form.job_title"
-					type="text"
-					class="field"
-					placeholder="Purchase Manager"
-				/>
-			</FormField>
-			<!-- the GST name replaces what was typed: the lead carries the registered name -->
-			<GstinField v-model="form.gstin" @found="onGstFound" />
-			<FormField v-slot="{ id }" label="Company">
-				<CompanyInput
-					:id="id"
-					v-model="form.organization"
-					:locked="companyFromGst"
-					placeholder="Velan Fabrics"
-				/>
-			</FormField>
-			<!-- as the visitor app's gate asks: the state, then a city from its list or typed -->
-			<div class="grid grid-cols-2 gap-3">
-				<FormField v-slot="{ id }" label="State">
-					<SelectField
+			<!-- one column on a phone, two with more room -->
+			<div class="grid gap-4 md:grid-cols-2">
+				<FormField v-slot="{ id }" label="Name">
+					<input
 						:id="id"
-						:model-value="form.state"
-						:options="formOptions.places.states"
-						@update:model-value="pickState"
-						label="State"
-						placeholder="Pick the state"
+						v-model="form.first_name"
+						type="text"
+						class="field"
+						placeholder="Senthil Kumar"
 					/>
 				</FormField>
-				<FormField v-slot="{ id }" label="City">
+				<FormField v-slot="{ id }" label="Job title · optional">
+					<input
+						:id="id"
+						v-model="form.job_title"
+						type="text"
+						class="field"
+						placeholder="Purchase Manager"
+					/>
+				</FormField>
+				<!-- the GST name replaces what was typed: the lead carries the registered name -->
+				<GstinField v-model="form.gstin" @found="onGstFound" />
+				<FormField v-slot="{ id }" label="Company">
+					<CompanyInput
+						:id="id"
+						v-model="form.organization"
+						:locked="companyFromGst"
+						placeholder="Velan Fabrics"
+					/>
+				</FormField>
+				<!-- as the visitor app's gate asks: the state, then a city from its list or typed -->
+				<div class="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
+					<FormField v-slot="{ id }" label="State">
+						<SelectField
+							:id="id"
+							:model-value="form.state"
+							:options="formOptions.places.states"
+							@update:model-value="pickState"
+							label="State"
+							placeholder="Pick the state"
+						/>
+					</FormField>
+					<FormField v-slot="{ id }" label="City">
+						<SelectField
+							:id="id"
+							v-model="form.city"
+							:options="cityOptions"
+							label="City"
+							placeholder="Pick the city"
+							allow-custom
+						/>
+					</FormField>
+				</div>
+				<FormField v-slot="{ id }" label="Email">
+					<EmailInput :id="id" v-model="form.email" />
+				</FormField>
+				<FormField v-slot="{ id }" label="Source">
 					<SelectField
 						:id="id"
-						v-model="form.city"
-						:options="cityOptions"
-						label="City"
-						placeholder="Pick the city"
-						allow-custom
+						v-model="form.source"
+						:options="formOptions.sources"
+						label="Source"
+						placeholder="Not known"
+						allow-empty
 					/>
+				</FormField>
+				<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
+				<FormField
+					v-if="atEvent"
+					v-slot="{ id }"
+					label="Exhibition / Event name"
+					hint="Set by the office for the current event."
+				>
+					<LockedText :id="id" :text="formOptions.event.name || 'Not set yet'" />
 				</FormField>
 			</div>
-			<FormField v-slot="{ id }" label="Email">
-				<EmailInput :id="id" v-model="form.email" />
-			</FormField>
-			<FormField v-slot="{ id }" label="Source">
-				<SelectField
-					:id="id"
-					v-model="form.source"
-					:options="formOptions.sources"
-					label="Source"
-					placeholder="Not known"
-					allow-empty
-				/>
-			</FormField>
-			<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
-			<FormField
-				v-if="atEvent"
-				v-slot="{ id }"
-				label="Exhibition / Event name"
-				hint="Set by the office for the current event."
-			>
-				<LockedText :id="id" :text="formOptions.event.name || 'Not set yet'" />
-			</FormField>
 			<!-- CRM Lead's own Lead Temperature, required on every lead -->
 			<FormField v-slot="{ id }" label="Lead temperature">
 				<ChoicePills
@@ -179,6 +182,7 @@
 		</PageBody>
 		<FormFooter
 			label="Save lead"
+			wide
 			:note="
 				!form.lead_temperature
 					? 'Pick the lead temperature: Hot, Warm or Cold.'

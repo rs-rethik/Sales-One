@@ -96,6 +96,16 @@
 							<span class="text-sm text-ink-gray-7">{{ knownText }}</span>
 						</div>
 					</div>
+					<!-- only where the site makes it mandatory on a deal -->
+					<FormField v-if="asksClosing" v-slot="{ id }" label="Expected closing date">
+						<input
+							:id="id"
+							v-model="form.expected_closure_date"
+							type="date"
+							:min="today"
+							class="field"
+						/>
+					</FormField>
 
 					<template v-if="isNew">
 						<div class="flex flex-col gap-1.5">
@@ -263,7 +273,13 @@ const router = useRouter();
 const today = dayjs().format("YYYY-MM-DD");
 const PLACE_KEY = "sales_one.capture.place";
 
-const places = reactive({ place_types: [], locations: [], events: [], can_read_cards: false });
+const places = reactive({
+	place_types: [],
+	locations: [],
+	events: [],
+	can_read_cards: false,
+	needs_closing_date: false,
+});
 const form = reactive(blank());
 const known = ref(null);
 const looking = ref(false);
@@ -299,6 +315,7 @@ function blank() {
 		items: [],
 		temperature: "",
 		notes: "",
+		expected_closure_date: "",
 		next_action: "Call",
 		next_action_date: dayjs().add(1, "day").format("YYYY-MM-DD"),
 	};
@@ -317,6 +334,7 @@ const digits = computed(() => form.mobile_no.replace(/\D/g, ""));
 // enough digits for the country (10 for India)
 const complete = computed(() => mobileComplete(form.mobile_no));
 const isNew = computed(() => complete.value && !looking.value && !known.value);
+const asksClosing = computed(() => places.needs_closing_date && known.value?.kind === "contact");
 const knownText = computed(() => {
 	const k = known.value;
 	if (k.kind === "contact") return `Contact of ${k.organization}. A new deal opens on it.`;
@@ -344,6 +362,7 @@ const missing = computed(() => {
 	if (!complete.value) return "Type the mobile number: 10 digits for India.";
 	if (isNew.value && !form.contact_name.trim()) return "Type their name.";
 	if (isNew.value && !form.city.trim()) return "Type their city.";
+	if (asksClosing.value && !form.expected_closure_date) return "Pick the expected closing date.";
 	if (emailProblem(form.email)) return "Fix the email address, or leave it empty.";
 	const line = form.items.find(
 		(l) =>

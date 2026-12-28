@@ -59,7 +59,7 @@
 import { Button } from "frappe-ui";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import SelectField from "@/components/SelectField.vue";
-import { isDesktop } from "@/desktop";
+import { isRoomy } from "@/desktop";
 
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -72,7 +72,7 @@ const props = defineProps({
 const PAPER_WIDTH = 860;
 
 // a phone shows the preview when asked: it is long, and is loaded only then
-const open = ref(isDesktop.value);
+const open = ref(isRoomy.value);
 const format = ref(props.print.formats[0]);
 const formats = computed(() => props.print.formats.map((name) => ({ value: name, label: name })));
 const query = computed(() =>

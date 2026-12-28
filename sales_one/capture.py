@@ -11,7 +11,7 @@ from frappe import _
 from frappe.utils import add_days, escape_html, flt, get_datetime, getdate, nowdate
 
 from sales_one import gstin as lead_gstin
-from sales_one import lead_origin, scope
+from sales_one import closing_date, lead_origin, scope
 from sales_one import places as lead_places
 from sales_one.activity import DEAL, LEAD
 from sales_one.email_check import check_email
@@ -48,6 +48,8 @@ def places() -> dict:
 		"place_types": PLACE_TYPES,
 		"locations": [row.location for row in settings.walk_in_locations],
 		"events": events,
+		# a known contact's number opens a deal
+		"needs_closing_date": closing_date.needed(),
 	}
 
 
@@ -189,6 +191,7 @@ def _clean(values: dict) -> frappe._dict:
 			)
 		)
 	data["items"] = _items(values.get("items"))
+	data.expected_closure_date = _text(values.get("expected_closure_date"))
 	return data
 
 
@@ -385,6 +388,7 @@ def _new_lead(data):
 
 
 def _new_deal(found: dict, data):
+	closing = closing_date.check(data.expected_closure_date)
 	deal = frappe.new_doc(DEAL)
 	deal.update(
 		{
@@ -393,6 +397,7 @@ def _new_deal(found: dict, data):
 			"source": _source(data.place_type),
 			"mobile_no": data.mobile_no,
 			"email": data.email,
+			"expected_closure_date": closing,
 		}
 	)
 	deal.append("contacts", {"contact": found["contact"], "is_primary": 1})

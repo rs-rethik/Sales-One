@@ -1,5 +1,5 @@
 <template>
-	<PageBody back="Customers" :back-to="{ name: 'Customers' }">
+	<PageBody back="Back" :back-to="{ name: 'Customers' }">
 		<div v-if="loading && !customer" class="flex flex-col gap-3" aria-busy="true">
 			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />
 			<div class="h-24 animate-pulse rounded-card bg-surface-gray-2" />
@@ -186,10 +186,10 @@
 				>
 					<div class="flex min-w-0 flex-1 flex-col">
 						<span class="truncate text-base text-ink-gray-9">{{ quote.name }}</span>
-						<span class="text-sm text-ink-gray-6"
-							>{{ docState(quote) }} ·
-							{{ dayjs(quote.transaction_date).format("D MMM") }}</span
-						>
+						<span class="text-sm text-ink-gray-6">{{
+							dayjs(quote.transaction_date).format("D MMM")
+						}}</span>
+						<StatusBadge :badge="docBadge(quote)" class="mt-1 self-start" />
 					</div>
 					<span class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9">{{
 						money(quote.grand_total, quote.currency)
@@ -237,8 +237,9 @@ import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { get } from "@/utils/api";
-import { docState } from "@/utils/documents";
+import { docBadge } from "@/utils/documents";
 import { money, rupees } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 import { openNew } from "@/ui";

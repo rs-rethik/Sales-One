@@ -1,5 +1,5 @@
 <template>
-	<PageBody back="Pipeline" :back-to="{ name: 'Pipeline' }">
+	<PageBody back="Back" :back-to="{ name: 'Pipeline' }">
 		<div v-if="loading && !record" class="flex flex-col gap-3" aria-busy="true">
 			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />
 			<div class="h-12 animate-pulse rounded-card bg-surface-gray-2" />
@@ -340,8 +340,7 @@
 					<div class="flex min-w-0 flex-1 flex-col">
 						<span class="truncate text-base text-ink-gray-9">{{ quote.name }}</span>
 						<span class="truncate text-sm text-ink-gray-6">
-							{{ quote.doctype === "Sales Order" ? "Order" : "Quote" }} ·
-							{{ docState(quote)
+							{{ quote.doctype === "Sales Order" ? "Order" : "Quote"
 							}}<template v-if="quote.valid_till">
 								· valid till
 								{{ dayjs(quote.valid_till).format("D MMM") }}</template
@@ -350,6 +349,7 @@
 								{{ dayjs(quote.delivery_date).format("D MMM") }}</template
 							>
 						</span>
+						<StatusBadge :badge="docBadge(quote)" class="mt-1 self-start" />
 					</div>
 					<span class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9">{{
 						money(quote.grand_total, quote.currency)
@@ -480,6 +480,7 @@ import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordProducts from "@/components/RecordProducts.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import StageSheet from "@/components/StageSheet.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
@@ -487,7 +488,7 @@ import { markRead, notes } from "@/notifications";
 import { openCompose } from "@/ui";
 import { convertLead as convertTo, takeConverted } from "@/utils/convert";
 import { errorText, get, post } from "@/utils/api";
-import { docState } from "@/utils/documents";
+import { docBadge } from "@/utils/documents";
 import { dueText, exactMoney, money, quantity } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 

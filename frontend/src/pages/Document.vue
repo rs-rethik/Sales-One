@@ -6,8 +6,9 @@
 			:subtitle="subtitle"
 			back="Back"
 			:back-to="{ name: 'Quotes' }"
-			:width="isDesktop ? 'lg' : 'sm'"
+			:width="isRoomy ? 'lg' : 'sm'"
 		>
+			<template v-if="doc" #badge><StatusBadge :badge="docBadge(doc)" large /></template>
 			<SkeletonRows v-if="loading && !doc" :avatar="false" :rows="4" />
 			<div v-else-if="error && !doc" class="panel flex flex-col items-start gap-3 p-5">
 				<p class="text-base text-ink-gray-8">{{ error }}</p>
@@ -20,14 +21,7 @@
 				class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
 			>
 				<div class="flex min-w-0 flex-col gap-4">
-					<div class="flex flex-wrap items-center gap-2">
-						<span
-							class="rounded-full px-2.5 py-1 text-sm font-medium"
-							:class="stateTone"
-							>{{ docState(doc) }}</span
-						>
-						<span class="text-sm text-ink-gray-6">{{ dateLine }}</span>
-					</div>
+					<p class="text-sm text-ink-gray-6">{{ dateLine }}</p>
 
 					<section class="panel flex flex-col">
 						<div
@@ -145,8 +139,8 @@
 		>
 			<div class="page-frame">
 				<div
-					class="page-col flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-end lg:gap-4"
-					:class="!isDesktop && 'page-col-sm'"
+					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-end md:gap-4"
+					:class="!isRoomy && 'page-col-sm'"
 				>
 					<p class="text-center text-sm text-ink-gray-5">
 						{{
@@ -179,9 +173,10 @@ import PageBody from "@/components/PageBody.vue";
 import PrintPreview from "@/components/PrintPreview.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import SectionCard from "@/components/SectionCard.vue";
-import { isDesktop } from "@/desktop";
+import StatusBadge from "@/components/StatusBadge.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
-import { docState } from "@/utils/documents";
+import { docBadge, docState } from "@/utils/documents";
 import { exactMoney, money, quantity } from "@/utils/format";
 
 const props = defineProps({ name: { type: String, required: true } });
@@ -215,14 +210,6 @@ const dateLine = computed(() => {
 	if (d.delivery_date) parts.push(`deliver by ${dayjs(d.delivery_date).format("D MMM")}`);
 	if (isOrder && d.docstatus === 1) parts.push(`${Math.round(d.per_delivered || 0)}% delivered`);
 	return parts.join(" · ");
-});
-const stateTone = computed(() => {
-	const status = doc.value.docstatus === 0 ? "Draft" : doc.value.status;
-	if (["Ordered", "Completed"].includes(status)) return "bg-surface-green-2 text-ink-green-8";
-	if (["Lost", "Expired", "Cancelled", "Closed"].includes(status))
-		return "bg-surface-red-2 text-ink-red-8";
-	if (["Draft", "On Hold"].includes(status)) return "bg-surface-amber-2 text-ink-amber-8";
-	return "bg-surface-gray-2 text-ink-gray-8";
 });
 
 async function load() {

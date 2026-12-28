@@ -202,14 +202,7 @@
 
 html,
 body {
-	font-family:
-		system-ui,
-		-apple-system,
-		"Segoe UI",
-		Roboto,
-		"Helvetica Neue",
-		Arial,
-		sans-serif;
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 /* A main page's head (HeroBand): white like the top bar above it, so the two read as one, with a
@@ -288,6 +281,15 @@ body {
 .page-col-md {
 	max-width: 48rem;
 }
+/* a two-column form: one narrow column on a phone */
+.page-col-form {
+	max-width: 36rem;
+}
+@media (min-width: 768px) {
+	.page-col-form {
+		max-width: 48rem;
+	}
+}
 @media (min-width: 1024px) {
 	.page-frame {
 		padding-inline: 1.5rem;
@@ -328,8 +330,7 @@ body {
 
 /* A new page fades in; nothing waits for the old one to leave. */
 .page-enter-active {
-	transition:
-		opacity var(--duration-base) var(--ease-standard),
+	transition: opacity var(--duration-base) var(--ease-standard),
 		transform var(--duration-base) var(--ease-standard);
 }
 .page-enter-from {
@@ -389,8 +390,7 @@ body {
 	/* 16px on phones: a smaller field text makes an iPhone zoom in when the field is tapped */
 	font-size: 1rem;
 	color: var(--ink-gray-9);
-	transition:
-		border-color var(--duration-fast) var(--ease-standard),
+	transition: border-color var(--duration-fast) var(--ease-standard),
 		box-shadow var(--duration-fast) var(--ease-standard);
 }
 /* a mouse and a laptop screen: a size smaller, as phones don't zoom here */
@@ -411,7 +411,8 @@ body {
 /* The pill (dynaura): the app's notifications and short messages, in the app's own type (:root, so it
    wins over dynaura's own sheet, which loads later). */
 :root .dynaura-root {
-	--dynaura-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--dynaura-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+		sans-serif;
 	--dynaura-info: #21c063;
 }
 /* dynaura sizes the title row to its text and never wraps it, so a long deal or status name ran off
@@ -533,14 +534,14 @@ body {
 	}
 }
 
-/* A form's part (NewDeal.vue): on a phone a label over its own card; on a laptop one card with the
+/* A form's part (NewDeal.vue): on a phone a label over its own card; with more room one card with the
    label inside, so the card in it loses its own frame. */
 .desk-card {
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
 	.desk-card {
 		gap: 0.625rem;
 		padding: 0.75rem 1rem;
@@ -557,9 +558,9 @@ body {
 	}
 }
 
-/* On a phone an opened conversation slides in over the inbox, as in WhatsApp. A laptop shows it
+/* On a phone an opened conversation slides in over the inbox, as in WhatsApp. A tablet or laptop shows it
    beside the list, so nothing moves there. */
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
 	.thread-enter {
 		animation: thread-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
