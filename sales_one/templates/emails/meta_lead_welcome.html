@@ -1,0 +1,121 @@
+{#- The welcome email for a lead from a Meta ad (sales_one/meta_lead_email.py). In the email the pictures
+travel inside the mail (Frappe's `embed`); the copy on the lead's page links to them.
+Text blocks are <div>: Frappe's email stylesheet forces its own margins on <p>. -#}
+{%- macro picture(file) -%}
+{%- if sending %}embed="assets/sales_one/images/meta_lead_email/{{ file }}"
+{%- else %}src="/assets/sales_one/images/meta_lead_email/{{ file }}"{% endif -%}
+{%- endmacro -%}
+<style>
+	@media only screen and (max-width:480px) {
+		.outer { padding:0 !important; }
+		.shell { border-radius:0 !important; }
+		.px { padding-left:20px !important; padding-right:20px !important; }
+		.cap { font-size:12px !important; line-height:16px !important; }
+	}
+</style>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#F4F1F2;">Your Flextra Fabric Catalogue and a short brand video are inside.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F1F2" style="background:#F4F1F2;">
+	<tr>
+		<td class="outer" align="center" style="padding:24px 12px;">
+			<table class="shell" role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+				<tr>
+					<td height="6" bgcolor="#D0204E" style="height:6px;line-height:6px;font-size:0;background:#D0204E;">&nbsp;</td>
+				</tr>
+				<tr>
+					<td class="px" style="padding:30px 36px 34px 36px;">
+						<div style="margin:0px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Dear {{ lead_name | e }},</div>
+						<h1 style="margin:14px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:28px;line-height:34px;font-weight:bold;color:#D0204E;">Greetings from Flextra!</h1>
+						<div style="margin-top:12px;width:48px;height:3px;line-height:3px;font-size:0;background:#D0204E;border-radius:2px;">&nbsp;</div>
+						<div style="margin:18px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Thank you for your interest in our fabric collections. We are delighted to connect with you.</div>
+						<div style="margin:16px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Flextra offers a wide range of quality knitted fabrics for diverse apparel and institutional wear requirements.</div>
+						<div style="margin:16px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Please find below our Flextra Fabric Catalogue and a short video introducing our brand and authenticity tags.</div>
+						<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">
+							<tr>
+								<td width="50%" valign="top" style="padding:0 8px 0 0;">
+									<a href="{{ catalogue_url | e }}" style="text-decoration:none;"><img {{ picture('catalogue.jpg') }} width="256" alt="Flextra Fabric Catalogue" style="display:block;width:100%;height:auto;border:0;border-radius:12px;"></a></td>
+								<td width="50%" valign="top" style="padding:0 0 0 8px;">
+									<a href="{{ brand_video_url | e }}" style="text-decoration:none;"><img {{ picture('brand-video.jpg') }} width="256" alt="Flextra brand video" style="display:block;width:100%;height:auto;border:0;border-radius:12px;"></a></td>
+							</tr>
+							<tr>
+								<td width="50%" valign="top" style="padding:12px 8px 0 0;">
+									<div style="font-family:Arial, Helvetica, sans-serif;font-size:11px;line-height:14px;letter-spacing:0.8px;font-weight:bold;color:#D0204E;text-transform:uppercase;">PDF</div>
+									<div style="margin-top:4px;font-family:Arial, Helvetica, sans-serif;font-size:17px;line-height:22px;font-weight:bold;color:#2B2529;">Flextra Fabric Catalogue</div>
+								</td>
+								<td width="50%" valign="top" style="padding:12px 0 0 8px;">
+									<div style="font-family:Arial, Helvetica, sans-serif;font-size:11px;line-height:14px;letter-spacing:0.8px;font-weight:bold;color:#D0204E;text-transform:uppercase;">Video &middot; 52 sec</div>
+									<div style="margin-top:4px;font-family:Arial, Helvetica, sans-serif;font-size:17px;line-height:22px;font-weight:bold;color:#2B2529;">Our brand and authenticity tags</div>
+								</td>
+							</tr>
+							<tr>
+								<td width="50%" valign="bottom" style="padding:12px 8px 0 0;">
+									<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+										<tr>
+											<td align="center" bgcolor="#D0204E" style="border-radius:8px;background:#D0204E;">
+												<a href="{{ catalogue_url | e }}" style="display:block;padding:12px 8px;font-family:Arial, Helvetica, sans-serif;font-size:15px;line-height:18px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px;">View catalogue</a>
+											</td>
+										</tr>
+									</table>
+								</td>
+								<td width="50%" valign="bottom" style="padding:12px 0 0 8px;">
+									<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+										<tr>
+											<td align="center" bgcolor="#D0204E" style="border-radius:8px;background:#D0204E;">
+												<a href="{{ brand_video_url | e }}" style="display:block;padding:12px 8px;font-family:Arial, Helvetica, sans-serif;font-size:15px;line-height:18px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px;">Watch video</a>
+											</td>
+										</tr>
+									</table>
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+				<tr>
+					<td class="px" bgcolor="#F5EEE8" style="padding:30px 36px 32px 36px;background:#F5EEE8;">
+						<div style="font-family:Arial, Helvetica, sans-serif;font-size:12px;line-height:16px;letter-spacing:1px;font-weight:bold;color:#D0204E;text-transform:uppercase;">School Uniform Sales Kit</div>
+						<div style="margin:8px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">We also offer an Exclusive School Uniform Sales Kit, featuring actual fabric as garment samples and colorway booklets to showcase our collections and secure business opportunities.</div>
+						<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;"><tr>
+								<td width="33.33%" valign="top" style="padding:0 8px 0 0;">
+									<a href="{{ sales_kit_video_url | e }}" style="text-decoration:none;"><img {{ picture('kit-garment-samples.jpg') }} width="165" alt="Garment samples" style="display:block;width:100%;height:auto;border:0;border-radius:10px;"></a></td>
+								<td width="33.33%" valign="top" style="padding:0 4px;">
+									<a href="{{ sales_kit_video_url | e }}" style="text-decoration:none;"><img {{ picture('kit-colorway-booklets.jpg') }} width="165" alt="Colorway booklets" style="display:block;width:100%;height:auto;border:0;border-radius:10px;"></a></td>
+								<td width="33.33%" valign="top" style="padding:0 0 0 8px;">
+									<a href="{{ sales_kit_video_url | e }}" style="text-decoration:none;"><img {{ picture('kit-product-brochure.jpg') }} width="165" alt="Product brochure" style="display:block;width:100%;height:auto;border:0;border-radius:10px;"></a></td>
+							</tr>
+							<tr>
+								<td class="cap" width="33.33%" valign="top" align="center" style="padding:8px 8px 0 0;font-family:Arial, Helvetica, sans-serif;font-size:13px;line-height:17px;font-weight:bold;color:#2B2529;">Garment samples</td>
+								<td class="cap" width="33.33%" valign="top" align="center" style="padding:8px 4px 0 4px;font-family:Arial, Helvetica, sans-serif;font-size:13px;line-height:17px;font-weight:bold;color:#2B2529;">Colorway booklets</td>
+								<td class="cap" width="33.33%" valign="top" align="center" style="padding:8px 0 0 8px;font-family:Arial, Helvetica, sans-serif;font-size:13px;line-height:17px;font-weight:bold;color:#2B2529;">Product brochure</td>
+							</tr>
+						</table>
+						<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;"><tr>
+								<td align="center">
+									<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+										<tr>
+											<td align="center" bgcolor="#D0204E" style="border-radius:8px;background:#D0204E;">
+												<a href="{{ sales_kit_video_url | e }}" style="display:inline-block;padding:12px 20px;font-family:Arial, Helvetica, sans-serif;font-size:15px;line-height:18px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px;">Watch the kit video &middot; 55 sec</a>
+											</td>
+										</tr>
+									</table>
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+				<tr>
+					<td class="px" style="padding:30px 36px 32px 36px;">
+						<div style="margin:0px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">We would be happy to understand your requirements and assist you with the right fabric solutions.</div>
+						<div style="margin:16px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Looking forward to connecting with you!</div>
+						<div style="margin:22px 0 0 0;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:25px;color:#2B2529;">Regards,<br><strong style="color:#D0204E;">Flextra | Pranera</strong></div>
+					</td>
+				</tr>
+				<tr>
+					<td class="px" align="center" bgcolor="#D0204E" style="padding:26px 36px 26px 36px;background:#D0204E;">
+						<img {{ picture('flextra-logo-white.png') }} width="150" alt="Flextra, Future-Forward Fabrics" style="display:block;width:150px;height:auto;border:0;margin:0 auto;">
+						<div style="margin-top:12px;font-family:Arial, Helvetica, sans-serif;font-size:13px;line-height:18px;color:#FFFFFF;">From the House of Pranera</div>
+						<div style="margin-top:10px;font-family:Arial, Helvetica, sans-serif;font-size:12px;line-height:18px;color:#F9D3DD;">You are receiving this email because you enquired about Flextra fabrics on Facebook or Instagram.</div>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
