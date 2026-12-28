@@ -549,3 +549,8 @@ body {
 		animation: none;
 	}
 }
+
+/* the browser's own audio player follows the theme */
+:root[data-theme="dark"] audio {
+	color-scheme: dark;
+}

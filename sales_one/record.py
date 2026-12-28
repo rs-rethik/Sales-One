@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import assignment, scope
+from sales_one import assignment, notes, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
@@ -113,7 +113,7 @@ def timeline(doctype: str, name: str) -> list[dict]:
 		return _reached_timeline(doctype, name)
 	from crm.api.activities import get_activities
 
-	activities, calls, notes, tasks, _attachments = get_activities(name)
+	activities, calls, written, tasks, _attachments = get_activities(name)
 	items = []
 	for a in activities:
 		kind = a.get("activity_type")
@@ -130,12 +130,11 @@ def timeline(doctype: str, name: str) -> list[dict]:
 		title = f"{c.get('type') or 'Call'} call · {c.get('status') or ''}".strip(" ·")
 		minutes = round((c.get("duration") or 0) / 60)
 		items.append(_item("call", title, f"{minutes} min" if minutes else None, c))
-	for n in notes:
-		items.append(_item("note", n.get("title") or "Note", n.get("content"), n))
+	for n in written:
+		items.append(_note(n))
 	for t in tasks:
 		items.append(_item("task", t.get("title") or "Task", t.get("status"), t))
-	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
-	return items[:TIMELINE_LIMIT]
+	return _latest(items)
 
 
 def _reached_timeline(doctype: str, name: str) -> list[dict]:
@@ -165,18 +164,39 @@ def _reached_timeline(doctype: str, name: str) -> list[dict]:
 	):
 		items.append(_item("comment", "Comment", comment.content, comment))
 	for note in frappe.get_all(
-		"FCRM Note", filters=reference, fields=["title", "content", "creation", "owner"], limit=TIMELINE_LIMIT
+		"FCRM Note",
+		filters=reference,
+		fields=["name", "title", "content", "creation", "owner"],
+		order_by="creation desc",
+		limit=TIMELINE_LIMIT,
 	):
-		items.append(_item("note", note.title or "Note", note.content, note))
+		items.append(_note(note))
 	for task in frappe.get_all(
 		"CRM Task", filters=reference, fields=["title", "status", "creation", "owner"], limit=TIMELINE_LIMIT
 	):
 		items.append(_item("task", task.title or "Task", task.status, task))
+	return _latest(items)
+
+
+def _latest(items: list[dict]) -> list[dict]:
+	"""The newest entries, the notes among them with their recording's length (sales_one/notes.py)."""
 	items.sort(key=lambda i: str(i["time"] or ""), reverse=True)
-	return items[:TIMELINE_LIMIT]
+	items = items[:TIMELINE_LIMIT]
+	lengths = notes.voices([i["note"] for i in items if i.get("note")])
+	for item in items:
+		if item.get("note") in lengths:
+			item["voice"] = lengths[item["note"]]
+	return items
 
 
-def _item(kind: str, title: str, text, row) -> dict:
+def _note(row) -> dict:
+	item = _item("note", row.get("title") or "Note", row.get("content"), row, notes.TEXT_LIMIT)
+	item["note"] = str(row.get("name"))
+	item["title"] = notes.own_title(item["title"], item["text"])
+	return item
+
+
+def _item(kind: str, title: str, text, row, limit: int = TEXT_LIMIT) -> dict:
 	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
 	text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.I) if text else ""
 	# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
@@ -185,7 +205,7 @@ def _item(kind: str, title: str, text, row) -> dict:
 	return {
 		"kind": kind,
 		"title": title,
-		"text": text[:TEXT_LIMIT],
+		"text": text[:limit],
 		"time": str(row.get("creation") or row.get("modified") or ""),
 		"by": frappe.utils.get_fullname(by) if by else None,
 	}

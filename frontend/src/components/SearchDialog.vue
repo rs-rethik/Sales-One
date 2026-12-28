@@ -302,6 +302,7 @@ const PLACES = [
 	{ name: "Quotes", label: "Quotes and orders", hint: "What you sent and booked" },
 	{ name: "Stock", label: "Catalogue and stock", hint: "Every item, every warehouse" },
 	{ name: "Visits", label: "Visits", hint: "Where you checked in" },
+	{ name: "Notes", label: "My notes", hint: "What you typed or recorded" },
 	{ name: "Team", label: "Team", hint: "People, targets, approvals" },
 	{ name: "Me", label: "Me", hint: "Your day, profile and settings" },
 	{ name: "NewLead", label: "New lead", hint: "Someone to follow up" },

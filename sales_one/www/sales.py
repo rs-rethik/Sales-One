@@ -59,7 +59,16 @@ def get_boot() -> dict:
 		# whose numbers Team shows: all (a manager), team (a regional manager) or me
 		boot["team_reach"] = team.reach(user)
 		boot["can_create"] = _can_create(
-			("CRM Lead", "CRM Deal", "Quotation", "Sales Order", "Payment Entry", "CRM Task", "Expense Claim")
+			(
+				"CRM Lead",
+				"CRM Deal",
+				"Quotation",
+				"Sales Order",
+				"Payment Entry",
+				"CRM Task",
+				"Expense Claim",
+				"FCRM Note",
+			)
 		)
 	return frappe._dict({"sales_boot": boot, "csrf_token": boot["csrf_token"]})
 

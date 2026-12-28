@@ -23,7 +23,9 @@
 				v-model="text"
 				type="search"
 				class="field"
-				placeholder="Search your deals and leads"
+				:placeholder="
+					customers ? 'Search customers, deals and leads' : 'Search your deals and leads'
+				"
 				autocomplete="off"
 			/>
 			<ul v-if="rows.length" class="panel flex flex-col">
@@ -38,13 +40,13 @@
 							row.title
 						}}</span>
 						<span class="shrink-0 text-sm text-ink-gray-5">
-							{{ kind(row.doctype) }} · {{ row.status }}
+							{{ [kind(row.doctype), row.status].filter(Boolean).join(" · ") }}
 						</span>
 					</button>
 				</li>
 			</ul>
 			<p v-else-if="text.trim() && !loading" class="text-sm text-ink-gray-6">
-				No deal or lead matches.
+				{{ customers ? "No customer, deal or lead matches." : "No deal or lead matches." }}
 			</p>
 		</template>
 	</div>
@@ -55,10 +57,11 @@ import { ref, watch } from "vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import { get } from "@/utils/api";
 
-// v-model: { doctype, name, title } — a deal or a lead.
-defineProps({
+// v-model: { doctype, name, title } — a deal or a lead, and with `customers` also a customer.
+const props = defineProps({
 	modelValue: { type: Object, default: null },
 	id: { type: String, default: undefined },
+	customers: { type: Boolean, default: false },
 });
 const emit = defineEmits(["update:modelValue"]);
 const text = ref("");
@@ -66,7 +69,7 @@ const rows = ref([]);
 const loading = ref(false);
 let timer = null;
 
-const kind = (doctype) => (doctype === "CRM Deal" ? "Deal" : "Lead");
+const kind = (doctype) => ({ "CRM Deal": "Deal", Customer: "Customer" }[doctype] || "Lead");
 
 watch(text, (value) => {
 	clearTimeout(timer);
@@ -81,6 +84,12 @@ watch(text, (value) => {
 				text: value.trim(),
 			});
 			rows.value = [
+				...(props.customers ? found.customers : []).map((c) => ({
+					doctype: "Customer",
+					name: c.name,
+					title: c.customer_name || c.name,
+					status: c.territory,
+				})),
 				...found.deals.map((d) => ({
 					doctype: "CRM Deal",
 					name: d.name,

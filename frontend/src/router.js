@@ -65,6 +65,8 @@ const routes = [
 	page("DealCustomer", "/deal/:name/customer", "CustomerWizard", { form: true, wizard: "deal" }),
 	page("NewReceipt", "/new/receipt", "NewSimple", { kind: "receipt", form: true }),
 	page("NewFollowUp", "/new/follow-up", "NewSimple", { kind: "follow-up", form: true }),
+	page("NewNote", "/new/note", "NewNote", { form: true }),
+	page("Notes", "/notes", "Notes"),
 	page("NewExpense", "/new/expense", "NewExpense", { form: true }),
 	page("Me", "/me", "Me"),
 	page("Claims", "/claims", "Claims"),

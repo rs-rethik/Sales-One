@@ -225,6 +225,29 @@
 					</a>
 				</div>
 			</SectionCard>
+
+			<SectionCard v-if="tab === 'notes'" title="Notes" :count="customer.notes.length">
+				<template v-if="canNote" #actions>
+					<router-link
+						:to="{
+							name: 'NewNote',
+							query: {
+								doctype: 'Customer',
+								name: customer.name,
+								title: customer.customer_name,
+							},
+						}"
+						class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
+						aria-label="Add a note"
+					>
+						<LucidePlus class="size-4" /> Add
+					</router-link>
+				</template>
+				<p v-if="!customer.notes.length" class="px-4 pb-4 text-base text-ink-gray-6">
+					No notes yet.
+				</p>
+				<NoteCard v-for="note in customer.notes" :key="note.name" :note="note" show-by />
+			</SectionCard>
 		</template>
 	</PageBody>
 </template>
@@ -234,9 +257,11 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import NoteCard from "@/components/NoteCard.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SectionCard from "@/components/SectionCard.vue";
+import { boot } from "@/boot";
 import { get } from "@/utils/api";
 import { docState } from "@/utils/documents";
 import { money, rupees } from "@/utils/format";
@@ -255,6 +280,7 @@ const {
 	"This customer couldn't be opened. You may not have access."
 );
 const tab = ref("overview");
+const canNote = boot.can_create?.["FCRM Note"] !== false;
 
 const tabs = computed(() => [
 	{ value: "overview", label: "Overview" },
@@ -262,6 +288,7 @@ const tabs = computed(() => [
 	{ value: "quotes", label: "Quotes", count: customer.value?.quotes.length || undefined },
 	{ value: "dues", label: "Dues", count: customer.value?.overdue.count || undefined },
 	{ value: "people", label: "People", count: customer.value?.people.length || undefined },
+	{ value: "notes", label: "Notes", count: customer.value?.notes.length || undefined },
 ]);
 
 const inr = rupees;

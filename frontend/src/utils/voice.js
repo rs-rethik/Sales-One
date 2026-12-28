@@ -17,6 +17,13 @@ const PROBLEMS = {
 	"no-speech": "Nothing was heard. Tap the mic and speak.",
 };
 
+const DICTATION_PROBLEMS = {
+	...PROBLEMS,
+	"not-allowed": "Allow the microphone for this site to dictate.",
+	"service-not-allowed": "Allow the microphone for this site to dictate.",
+	network: "Dictation needs the internet. Try again.",
+};
+
 // useVoice(onText): start() listens once; onText gets the words as they are heard, then the final
 // ones. A search box reads them like typed text.
 export function useVoice(onText) {
@@ -59,4 +66,73 @@ export function useVoice(onText) {
 
 	onBeforeUnmount(() => recognition?.abort());
 	return { listening, error, start, stop, toggle };
+}
+
+// Dictating a longer text: it listens until it is stopped, through the pauses between sentences.
+// useDictation(onText): onText gets everything heard since start(), as it is heard. One phrase at a
+// time, started again after each: Android repeats words when it is asked to go on by itself.
+export function useDictation(onText) {
+	const listening = ref(false);
+	const error = ref("");
+	let recognition = null;
+	let heard = "";
+
+	function start() {
+		if (!Recognition || listening.value) return;
+		error.value = "";
+		heard = "";
+		listening.value = true;
+		listen();
+	}
+
+	function listen() {
+		const mine = new Recognition();
+		recognition = mine;
+		mine.lang = LANGUAGE;
+		mine.interimResults = true;
+		mine.maxAlternatives = 1;
+		let phrase = "";
+		mine.onresult = (event) => {
+			phrase = [...event.results]
+				.map((r) => r[0].transcript)
+				.join("")
+				.trim();
+			onText([heard, phrase].filter(Boolean).join(" "));
+		};
+		mine.onerror = (event) => {
+			// silence after some words is the end of the note, not a problem
+			const quiet = event.error === "aborted" || (event.error === "no-speech" && heard);
+			if (!quiet)
+				error.value =
+					DICTATION_PROBLEMS[event.error] || "Dictation didn't work. Try again.";
+			listening.value = false;
+		};
+		mine.onend = () => {
+			if (recognition !== mine) return;
+			recognition = null;
+			heard = [heard, phrase].filter(Boolean).join(" ");
+			// it ended with nothing heard: starting again would go on for ever
+			if (listening.value && phrase) listen();
+			else listening.value = false;
+		};
+		try {
+			mine.start();
+		} catch {
+			recognition = null;
+			listening.value = false;
+			error.value = "Dictation didn't work. Try again.";
+		}
+	}
+
+	function stop() {
+		listening.value = false;
+		recognition?.stop();
+	}
+
+	onBeforeUnmount(() => {
+		listening.value = false;
+		recognition?.abort();
+		recognition = null;
+	});
+	return { listening, error, start, stop };
 }
