@@ -47,7 +47,74 @@
 						>{{ filterCount }}</span
 					>
 				</button>
+				<template v-if="!phone">
+					<button
+						type="button"
+						class="tap flex h-11 shrink-0 items-center gap-2 rounded-field border px-3.5 text-sm font-medium transition-colors"
+						:class="
+							list.filters.length
+								? 'border-transparent bg-brand-soft text-brand-ink'
+								: 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
+						"
+						aria-haspopup="dialog"
+						@click="filtering = true"
+					>
+						<LucideListFilter class="size-4" aria-hidden="true" /> Filter
+						<span v-if="list.filters.length" class="tabular-nums">{{
+							list.filters.length
+						}}</span>
+					</button>
+					<div
+						class="flex h-11 shrink-0 items-center gap-0.5 rounded-field border border-outline-gray-2 bg-surface-base p-1"
+						role="radiogroup"
+						aria-label="Show as"
+					>
+						<button
+							v-for="option in LAYOUT_OPTIONS"
+							:key="option.value"
+							type="button"
+							role="radio"
+							:aria-checked="layout === option.value"
+							class="tap flex h-full items-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors"
+							:class="
+								layout === option.value
+									? 'bg-brand-soft text-brand-ink'
+									: 'text-ink-gray-6 hover:bg-surface-gray-2'
+							"
+							@click="layout = option.value"
+						>
+							<component :is="option.icon" class="size-4" aria-hidden="true" />
+							{{ option.label }}
+						</button>
+					</div>
+				</template>
 			</div>
+			<!-- the filters in use, each with its own ✕ -->
+			<div v-if="!phone && list.filters.length" class="flex flex-wrap items-center gap-2">
+				<span
+					v-for="(filter, index) in list.filters"
+					:key="filter.join('|')"
+					class="flex max-w-full items-center gap-1 rounded-full bg-surface-gray-2 py-1 pl-3 pr-1 text-sm text-ink-gray-8"
+				>
+					<span class="truncate">{{ filterText(doctype, filter) }}</span>
+					<button
+						type="button"
+						class="grid size-6 shrink-0 place-items-center rounded-full hover:bg-surface-gray-4"
+						:aria-label="`Remove filter: ${filterText(doctype, filter)}`"
+						@click="list.filters.splice(index, 1)"
+					>
+						<LucideX class="size-3.5" />
+					</button>
+				</span>
+				<button
+					type="button"
+					class="tap rounded-control px-2 py-1 text-sm font-medium text-brand-ink hover:bg-surface-gray-2"
+					@click="list.filters = []"
+				>
+					Clear all
+				</button>
+			</div>
+			<PipelineFilters v-if="!phone" v-model="filtering" :doctype="doctype" />
 			<!-- deals or leads: the user's own choice, always in sight; won and lost are in Filter -->
 			<PillTabs v-if="phone" v-model="kind" :tabs="tabs.slice(0, 2)" aria-label="Show" />
 			<p v-if="phone" class="flex items-center gap-2 text-sm text-ink-gray-6">
@@ -74,7 +141,14 @@
 						: {}
 				"
 			>
-				<div class="flex flex-col gap-3" :class="phone && 'gap-5 px-5 pb-5 pt-1'">
+				<div
+					class="flex flex-col gap-3"
+					:class="
+						phone
+							? 'gap-5 px-5 pb-5 pt-1'
+							: 'md:flex-row md:flex-wrap md:items-center md:gap-x-5'
+					"
+				>
 					<PillTabs v-if="!phone" v-model="view" :tabs="tabs" aria-label="Show" />
 					<!-- a phone's closed deals: won or lost, the latest first -->
 					<section v-if="phone && kind === 'open'" class="flex flex-col gap-2">
@@ -155,11 +229,10 @@
 							aria-label="Whose records"
 						/>
 					</div>
-					<!-- on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
+					<!-- a phone, on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
 					<div
-						v-if="reach === 'team' && (people.length || owner)"
-						class="no-scrollbar flex gap-1.5 pb-0.5"
-						:class="phone ? 'flex-wrap' : '-mx-4 overflow-x-auto px-4'"
+						v-if="phone && reach === 'team' && (people.length || owner)"
+						class="flex flex-wrap gap-1.5 pb-0.5"
 						role="radiogroup"
 						aria-label="Whose records"
 					>
@@ -221,6 +294,33 @@
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load">Try again</Button>
 		</div>
+
+		<PipelineTable
+			v-else-if="shape === 'list' && board"
+			:doctype="doctype"
+			:rows="board.rows"
+			:count="board.count"
+			:days="board.days"
+			:stages="board.stages"
+			:show-owner="reach !== 'mine'"
+			:sort="list.sort"
+			:descending="list.descending"
+			:busy="adding"
+			@open="open"
+			@sort="sortBy"
+			@more="moreRows"
+		>
+			<template #empty>{{ emptyText }}</template>
+		</PipelineTable>
+		<PipelineReport
+			v-else-if="shape === 'report' && board"
+			:doctype="doctype"
+			:report="board"
+			@group="(field) => (list.groupBy = field)"
+			@pick="showGroup"
+		>
+			<template #empty>{{ emptyText }}</template>
+		</PipelineReport>
 
 		<!-- open deals: one column per stage, swipe sideways on a phone -->
 		<template v-else-if="view === 'open' && deals">
@@ -314,14 +414,21 @@
 
 <script setup>
 import { Button } from "frappe-ui";
+import dayjs from "dayjs";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import LucideChartBar from "~icons/lucide/chart-bar";
+import LucideColumns3 from "~icons/lucide/columns-3";
+import LucideList from "~icons/lucide/list";
 import BottomSheet from "@/components/BottomSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import PipelineBoard from "@/components/PipelineBoard.vue";
+import PipelineFilters from "@/components/PipelineFilters.vue";
 import PipelineList from "@/components/PipelineList.vue";
+import PipelineReport from "@/components/PipelineReport.vue";
+import PipelineTable from "@/components/PipelineTable.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
 import { convertLead, convertsLead } from "@/utils/convert";
@@ -330,6 +437,7 @@ import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { firstName, money } from "@/utils/format";
 import { useKept } from "@/utils/kept";
+import { fields, filterParam, filterText, layout, listOf, loadFields } from "@/utils/pipelineView";
 import { boot } from "@/boot";
 import { ui } from "@/ui";
 
@@ -383,15 +491,80 @@ narrow.addEventListener("change", onWidth);
 onBeforeUnmount(() => narrow.removeEventListener("change", onWidth));
 const filtering = ref(false);
 const stage = ref("");
+
+// a tablet or laptop: the list, the board or the report, with the user's filters (utils/pipelineView.js)
+const LAYOUT_OPTIONS = [
+	{ value: "list", label: "List", icon: LucideList },
+	{ value: "board", label: "Kanban", icon: LucideColumns3 },
+	{ value: "report", label: "Report", icon: LucideChartBar },
+];
+const doctype = computed(() => (view.value === "leads" ? LEAD : DEAL));
+const list = computed(() => listOf(doctype.value));
+// won and lost deals have no board: they are a list there too
+const shape = computed(() => {
+	if (phone.value) return "board";
+	return layout.value === "board" && ["won", "lost"].includes(view.value)
+		? "list"
+		: layout.value;
+});
+const emptyText = computed(() => {
+	const noun = `${onLeads() ? leadView.value : view.value} ${onLeads() ? "leads" : "deals"}`;
+	return list.value.filters.length || text.value.trim()
+		? `No ${noun} match. Change the search or the filters.`
+		: `No ${noun} here.`;
+});
+// a person picked on Team is a filter here, and a chip like any other
+if (!phone.value && owner.value) {
+	list.value.filters = [["deal_owner", "is", owner.value]];
+	owner.value = "";
+}
+const needFields = () =>
+	!phone.value && !fields[doctype.value].length && loadFields(doctype.value).catch(() => {});
+watch(doctype, needFields, { immediate: true });
+
+function sortBy(field) {
+	// a second tap turns it round; a new column starts with the biggest, the latest, or A
+	const down = ["deal_value", "expected_closure_date", "creation", "modified"].includes(field);
+	list.value.descending = list.value.sort === field ? !list.value.descending : down;
+	list.value.sort = field;
+}
+
+// a report's row, as the filters that make the same records in the list
+function showGroup(row) {
+	const field = list.value.groupBy;
+	const others = list.value.filters.filter(([name]) => name !== field);
+	const month = ["expected_closure_date", "creation"].includes(field);
+	const day = (date) => date.format("YYYY-MM-DD");
+	if (!row.key) others.push([field, "not set", ""]);
+	else if (month) {
+		const first = dayjs(`${row.key}-01`);
+		others.push([field, ">=", day(first)], [field, "<=", day(first.endOf("month"))]);
+	} else others.push([field, "is", row.key]);
+	list.value.filters = others;
+	layout.value = "list";
+}
 function query() {
 	return {
 		text: text.value.trim() || undefined,
 		reach: reach.value,
 		owner: owner.value || undefined,
+		filters: phone.value ? undefined : filterParam(doctype.value),
 	};
 }
 const onLeads = () => view.value === "leads";
 const listView = () => (onLeads() ? leadView.value : view.value);
+// what only the list or only the report asks for
+const order = () =>
+	({
+		list: { sort: list.value.sort, descending: Number(list.value.descending) },
+		report: { group_by: list.value.groupBy },
+	}[shape.value]);
+const tableQuery = () => ({
+	...query(),
+	...order(),
+	doctype: doctype.value,
+	view: listView(),
+});
 // the list the filters ask for, as the server sends it: a board of deals or of leads
 const {
 	data: board,
@@ -401,8 +574,12 @@ const {
 	show,
 	dropRead,
 } = useKept(
-	() => `pipeline:${JSON.stringify([onLeads(), listView(), query()])}`,
+	() => `pipeline:${JSON.stringify([onLeads(), listView(), query(), shape.value, order()])}`,
 	async () => {
+		if (shape.value !== "board") {
+			const method = shape.value === "list" ? "get_table" : "get_report";
+			return get(`sales_one.api.pipeline.${method}`, tableQuery());
+		}
 		const method = onLeads() ? "get_leads" : "get_deals";
 		const answer = await get(`sales_one.api.pipeline.${method}`, {
 			...query(),
@@ -414,8 +591,32 @@ const {
 	},
 	"The pipeline couldn't be loaded. Try again."
 );
-const deals = computed(() => (onLeads() ? null : board.value));
-const leads = computed(() => (onLeads() ? board.value : null));
+const columnsOf = () => (board.value?.columns ? board.value : null);
+const deals = computed(() => (onLeads() ? null : columnsOf()));
+const leads = computed(() => (onLeads() ? columnsOf() : null));
+
+// the list's next page, under the rows shown
+const adding = ref(false);
+async function moreRows() {
+	const shownNow = board.value;
+	adding.value = true;
+	try {
+		const next = await get("sales_one.api.pipeline.get_table", {
+			...tableQuery(),
+			start: shownNow.rows.length,
+		});
+		// another list was asked for meanwhile
+		if (board.value !== shownNow) return;
+		const names = new Set(shownNow.rows.map((row) => row.name));
+		const fresh = next.rows.filter((row) => !names.has(row.name));
+		shownNow.rows.push(...fresh);
+		shownNow.count = fresh.length ? next.count : shownNow.rows.length;
+	} catch (e) {
+		toast.error("More couldn't be loaded", errorText(e, "Try again."));
+	} finally {
+		adding.value = false;
+	}
+}
 function firstPages() {
 	for (const column of board.value?.columns || [])
 		if (column.rows.length > column.first) column.rows = column.rows.slice(0, column.first);
@@ -446,10 +647,11 @@ const DEAL_VIEWS = [
 ];
 
 const subtitle = computed(() => {
-	if (view.value === "open" && deals.value)
-		return `${money(deals.value.value)} open · ${deals.value.count} deals`;
-	if (view.value === "leads" && leads.value)
-		return `${leads.value.count.toLocaleString("en-IN")} ${leadView.value} leads`;
+	if (!board.value) return "";
+	const count = board.value.count.toLocaleString("en-IN");
+	if (view.value === "leads") return `${count} ${leadView.value} leads`;
+	if (view.value === "open" || shape.value !== "board")
+		return `${money(board.value.value)} ${view.value} · ${count} deals`;
 	return "";
 });
 
@@ -600,7 +802,8 @@ watch(owner, (value) => {
 });
 watch([view, leadView], () => (stage.value = ""));
 watch(() => view.value === "leads", loadPeople, { immediate: true });
-watch([view, leadView, reach, owner], () => {
+watch([view, leadView, reach, owner, shape, order, () => query().filters], (now, before) => {
+	if (JSON.stringify(now) === JSON.stringify(before)) return;
 	show();
 	firstPages();
 	load();

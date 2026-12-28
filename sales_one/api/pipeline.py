@@ -3,7 +3,7 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import access, assignment, lead_edit, pipeline, record, scope, stage, today
+from sales_one import access, assignment, lead_edit, pipeline, pipeline_filters, pipeline_table, record, scope, stage, today
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -11,23 +11,31 @@ VIEWS = ("open", "won", "lost")
 
 @frappe.whitelist(methods=["GET"])
 def get_deals(
-	view: str = "open", text: str | None = None, reach: str = "mine", owner: str | None = None
+	view: str = "open",
+	text: str | None = None,
+	reach: str = "mine",
+	owner: str | None = None,
+	filters: str | None = None,
 ) -> dict:
 	access.require_user()
 	frappe.has_permission(DEAL, "read", throw=True)
 	if view not in VIEWS:
 		frappe.throw(frappe._("Pick one of {0}, not {1}.").format(", ".join(VIEWS), view))
-	return pipeline.deals(frappe.session.user, view, text, reach, owner)
+	return pipeline.deals(frappe.session.user, view, text, reach, owner, filters)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_leads(
-	text: str | None = None, reach: str = "mine", owner: str | None = None, view: str = "open"
+	text: str | None = None,
+	reach: str = "mine",
+	owner: str | None = None,
+	view: str = "open",
+	filters: str | None = None,
 ) -> dict:
 	"""The open, converted or lost leads the user reaches: a column per status, a page of each."""
 	access.require_user()
 	frappe.has_permission(LEAD, "read", throw=True)
-	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).board()
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner, filters).board()
 
 
 @frappe.whitelist(methods=["GET"])
@@ -38,11 +46,59 @@ def get_more_leads(
 	reach: str = "mine",
 	owner: str | None = None,
 	view: str = "open",
+	filters: str | None = None,
 ) -> list[dict]:
 	"""The next leads of one status column, after the ``start`` already on the screen."""
 	access.require_user()
 	frappe.has_permission(LEAD, "read", throw=True)
-	return pipeline.LeadList(frappe.session.user, view, text, reach, owner).more(stage, start)
+	return pipeline.LeadList(frappe.session.user, view, text, reach, owner, filters).more(stage, start)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_table(
+	doctype: str,
+	view: str = "open",
+	text: str | None = None,
+	reach: str = "mine",
+	filters: str | None = None,
+	sort: str = "modified",
+	descending: bool = True,
+	start: int = 0,
+) -> dict:
+	"""A page of the Pipeline's List view, with the count and value of the whole list."""
+	return _table(doctype, view, text, reach, filters).page(sort, descending, start)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_report(
+	doctype: str,
+	view: str = "open",
+	text: str | None = None,
+	reach: str = "mine",
+	filters: str | None = None,
+	group_by: str = "status",
+) -> dict:
+	"""The Pipeline's Report view: the list added up by one field."""
+	return _table(doctype, view, text, reach, filters).report(group_by)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_filter_fields(doctype: str) -> list[dict]:
+	"""What the Pipeline can be filtered by, with the choices the user has."""
+	_require_list(doctype)
+	return pipeline_filters.options(doctype)
+
+
+def _table(doctype, view, text, reach, filters):
+	_require_list(doctype)
+	return pipeline_table.PipelineTable(doctype, frappe.session.user, view, text, reach, filters)
+
+
+def _require_list(doctype: str):
+	access.require_user()
+	if doctype not in (DEAL, LEAD):
+		frappe.throw(frappe._("The Pipeline has only leads and deals."))
+	frappe.has_permission(doctype, "read", throw=True)
 
 
 @frappe.whitelist(methods=["GET"])
