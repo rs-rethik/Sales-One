@@ -80,6 +80,7 @@ def colour_stock(fabric: str, colour: str, uom: str, only: dict | None = None) -
 			{**filters, "commercial_name": ["is", "not set"], "item_name": fabric}, MAX_DIAS
 		)
 	totals = stock.totals([item.name for item in items])
+	texts = stock.texts_of([item.name for item in items])
 	limits = _low_limits()
 	dias = []
 	for item in items:
@@ -88,6 +89,7 @@ def colour_stock(fabric: str, colour: str, uom: str, only: dict | None = None) -
 			{
 				"name": item.name,
 				"item_name": item.item_name,
+				"description": (texts.get(item.name) or {}).get("description"),
 				"width": item.get("width"),
 				**quantities,
 				"status": _status(quantities["available"], uom, limits),

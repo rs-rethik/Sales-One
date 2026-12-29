@@ -56,15 +56,11 @@
 						@click="add(row)"
 					>
 						<ItemThumb :image="row.image" />
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								row.item_name || row.name
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6"
-								>{{ quantity(row.available, row.stock_uom) }} free ·
-								{{ row.name }}</span
+						<ItemText :item="{ ...row, item_code: row.name }" class="flex-1">
+							<span class="mt-0.5 text-sm text-ink-gray-7"
+								>{{ quantity(row.available, row.stock_uom) }} free</span
 							>
-						</span>
+						</ItemText>
 					</button>
 				</li>
 			</ul>
@@ -93,17 +89,13 @@
 				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 			>
 				<ColourDot :hex="line.hex" />
-				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="break-words text-base font-medium leading-snug text-ink-gray-9">{{
-						lineName(line)
-					}}</span>
-					<span class="break-words text-sm text-ink-gray-6">{{ lineDetail(line) }}</span>
-					<span class="text-sm tabular-nums text-ink-gray-6">
+				<ItemText :item="line" class="flex-1">
+					<span class="mt-0.5 text-sm tabular-nums text-ink-gray-7">
 						{{ line.qty ? quantity(line.qty, line.uom) : "Quantity not known" }} ×
 						<span v-if="line.rate != null">{{ exactMoney(line.rate) }}</span>
 						<span v-else class="font-medium text-danger">rate needed</span>
 					</span>
-				</span>
+				</ItemText>
 				<span
 					class="shrink-0 text-base font-semibold tabular-nums"
 					:class="line.rate != null ? 'text-ink-gray-9' : 'text-ink-gray-5'"
@@ -126,12 +118,11 @@
 			class="panel flex flex-col gap-3 p-4"
 		>
 			<div class="flex items-start gap-3">
-				<div class="flex min-w-0 flex-1 flex-col">
-					<span class="text-base font-medium text-ink-gray-9">{{ line.item_name }}</span>
-					<span class="text-sm text-ink-gray-6"
+				<ItemText :item="line" class="flex-1">
+					<span class="mt-0.5 text-sm text-ink-gray-7"
 						>{{ quantity(line.available, line.uom) }} free to sell</span
 					>
-				</div>
+				</ItemText>
 				<button
 					type="button"
 					class="grid size-8 shrink-0 place-items-center rounded-full text-ink-gray-5 hover:bg-surface-gray-2 active:bg-surface-gray-3"
@@ -192,9 +183,10 @@ import BarcodeScanner from "@/components/BarcodeScanner.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import ColourDot from "@/components/ColourDot.vue";
 import FormField from "@/components/FormField.vue";
+import ItemText from "@/components/ItemText.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
 import ProductPicker from "@/components/ProductPicker.vue";
-import { cartLine, lineDetail, lineName, scannedRow, searchItems } from "@/utils/cart";
+import { cartLine, scannedRow, searchItems } from "@/utils/cart";
 import { exactMoney, quantity } from "@/utils/format";
 import { lineAmount } from "@/utils/quickDeal";
 

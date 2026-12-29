@@ -26,7 +26,7 @@
 			<thead>
 				<tr>
 					<th class="max-sm:hidden">#</th>
-					<th>Fabric</th>
+					<th>Item</th>
 					<th class="!text-right">Qty</th>
 					<th class="!text-right">Rate</th>
 					<th class="!text-right">Amount</th>
@@ -37,6 +37,10 @@
 					<td class="max-sm:hidden">{{ index + 1 }}</td>
 					<td class="[overflow-wrap:anywhere]">
 						<span class="font-semibold">{{ line.name }}</span>
+						<span v-if="line.code" class="block text-xs">{{ line.code }}</span>
+						<span v-if="line.description" class="muted block text-xs">{{
+							line.description
+						}}</span>
 						<span v-if="line.note" class="muted block text-xs">{{ line.note }}</span>
 					</td>
 					<td class="text-right tabular-nums">
@@ -72,8 +76,8 @@
 
 <script setup>
 // A deal or lead as a sheet of paper: DealPreview (not saved yet) and RecordPreview (saved).
-// page: { kind, number, date, parties: [{ label, name, line }], lines: [{ name, note, qty, uom,
-// rate, amount }], currency, total, totalQty, facts: [[label, value]], remarks }
+// page: { kind, number, date, parties: [{ label, name, line }], lines: [{ name, code,
+// description, note, qty, uom, rate, amount }], currency, total, totalQty, facts: [[label, value]], remarks }
 import { computed, ref } from "vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { boot } from "@/boot";

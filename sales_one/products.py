@@ -36,6 +36,8 @@ def _looks(items: list) -> dict:
 		item.name: {
 			"item_code": item.name,
 			"item_name": item.item_name or item.name,
+			"commercial_name": item.get("commercial_name"),
+			"description": item.get("description"),
 			"fabric": item.get("commercial_name") or item.item_name or item.name,
 			"colour": item.get("color") or "",
 			"width": item.get("width") or "",

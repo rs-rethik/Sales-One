@@ -6,6 +6,7 @@ shown (the user's choice). Two numbers per warehouse:
 - available: in stock minus what submitted Sales Orders still hold (Bin.reserved_qty), never below 0.
 """
 
+import html
 import unicodedata
 from bisect import bisect_right
 
@@ -494,12 +495,31 @@ def item_fields() -> list[str]:
 def description_of(item, limit: int | None = None) -> str:
 	"""The Item's description as plain text, cut to ``limit`` characters. Empty when it only repeats the
 	name, as ERPNext fills it with the item name when it is left empty."""
-	text = " ".join(strip_html(item.description or "").split())
+	text = " ".join(html.unescape(strip_html(item.description or "")).split())
 	if text in (item.item_name, item.name, item.get("commercial_name")):
 		return ""
 	if limit and len(text) > limit:
 		return text[: limit - 1].rstrip() + "…"
 	return text
+
+
+def texts_of(item_codes) -> dict:
+	"""{item: its commercial name, item name and description}, for lines the user already sees
+	(ItemText.vue shows them)."""
+	codes = list({code for code in item_codes if code})
+	if not codes:
+		return {}
+	fields = ["name", "item_name", "description"]
+	if frappe.get_meta("Item").has_field("commercial_name"):
+		fields.append("commercial_name")
+	return {
+		row.name: {
+			"commercial_name": row.get("commercial_name"),
+			"item_name": row.item_name,
+			"description": description_of(row, SHORT_DESCRIPTION),
+		}
+		for row in frappe.get_all("Item", filters={"name": ["in", codes]}, fields=fields)
+	}
 
 
 def totals(item_codes: list[str]) -> dict:

@@ -7,14 +7,7 @@
 		>
 			<div class="flex items-start gap-3">
 				<ColourDot :hex="line.hex" class="mt-0.5" />
-				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="break-words text-base font-medium leading-snug text-ink-gray-9">{{
-						lineName(line)
-					}}</span>
-					<span v-if="lineDetail(line)" class="break-words text-sm text-ink-gray-6">{{
-						lineDetail(line)
-					}}</span>
-				</span>
+				<ItemText :item="line" class="flex-1" />
 				<button
 					type="button"
 					class="tap grid size-8 shrink-0 place-items-center rounded-control text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-red-7"
@@ -61,6 +54,7 @@
 // The products picked so far, each with its quantity, rate and amount to change in place: beside the
 // list on a laptop, in a sheet on a phone (ProductPicker.vue).
 import ColourDot from "@/components/ColourDot.vue";
+import ItemText from "@/components/ItemText.vue";
 import NumberBox from "@/components/NumberBox.vue";
 import { hasRate, lineDetail, lineName } from "@/utils/cart";
 import { exactMoney } from "@/utils/format";

@@ -2,10 +2,8 @@
 	<table class="w-full text-left text-sm">
 		<thead class="bg-surface-gray-1 text-xs uppercase tracking-[0.06em] text-ink-gray-6">
 			<tr>
-				<th>Fabric</th>
-				<th>Colour</th>
-				<th>Dia</th>
-				<!-- a tablet shows the stock under the fabric -->
+				<th class="w-full">Item</th>
+				<!-- a tablet shows the stock under the item -->
 				<th class="max-lg:hidden">Stock</th>
 				<th class="!text-right">Qty</th>
 				<th class="!text-right">Rate</th>
@@ -19,8 +17,8 @@
 				:key="line.item_code"
 				class="border-t border-outline-gray-1"
 			>
-				<td class="font-semibold text-ink-gray-9">
-					{{ line.fabric }}
+				<td>
+					<ItemText :item="line" />
 					<span
 						v-if="supply(line).kind === 'mto'"
 						class="block text-xs font-normal text-ink-gray-6 max-lg:hidden"
@@ -32,8 +30,6 @@
 						>{{ stockBadge(line).text }}</span
 					>
 				</td>
-				<td>{{ line.colour || "None" }}</td>
-				<td>{{ line.width || "–" }}</td>
 				<td class="max-lg:hidden">
 					<span
 						class="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
@@ -93,7 +89,7 @@
 		</tbody>
 		<tfoot class="border-t border-outline-gray-1 bg-surface-gray-1 text-ink-gray-9">
 			<tr>
-				<td colspan="3" class="font-semibold">Deal value</td>
+				<td class="font-semibold">Deal value</td>
 				<td class="max-lg:hidden" />
 				<td class="text-right font-semibold tabular-nums">{{ totalQty }}</td>
 				<td />
@@ -107,6 +103,7 @@
 <script setup>
 // The deal's fabrics on a laptop: one row per item, quantity and rate typed in place. A phone shows
 // the same lines as cards (DealFabricCard.vue).
+import ItemText from "@/components/ItemText.vue";
 import { rupees } from "@/utils/format";
 import { lineAmount, rateHint, stockBadge, supply, unitLabel } from "@/utils/quickDeal";
 import { MTO_FROM_KG } from "@/utils/stockRequest";

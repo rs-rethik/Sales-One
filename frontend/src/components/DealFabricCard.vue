@@ -2,11 +2,7 @@
 	<section class="panel flex flex-col gap-3 p-4">
 		<div class="flex items-start justify-between gap-3">
 			<div class="flex min-w-0 flex-col items-start gap-0.5">
-				<h3 class="truncate text-lg font-semibold text-ink-gray-9">{{ line.fabric }}</h3>
-				<p class="text-sm text-ink-gray-6">
-					Colour: <strong class="text-ink-gray-8">{{ line.colour || "None" }}</strong>
-					<template v-if="line.width"> · Dia {{ line.width }}</template>
-				</p>
+				<ItemText :item="line" />
 				<span
 					class="mt-1 rounded-full px-2 py-px text-xs font-semibold tabular-nums"
 					:class="badge.tone"
@@ -104,6 +100,7 @@
 
 <script setup>
 import { computed } from "vue";
+import ItemText from "@/components/ItemText.vue";
 import SupplyNote from "@/components/SupplyNote.vue";
 import { rupees } from "@/utils/format";
 import {

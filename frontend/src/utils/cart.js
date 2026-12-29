@@ -11,6 +11,8 @@ export function cartLine(row) {
 	return {
 		item_code: row.name,
 		item_name: row.item_name || row.name,
+		commercial_name: row.commercial_name || "",
+		description: row.description || "",
 		uom: row.stock_uom,
 		available: row.available,
 		colour: "",
@@ -20,7 +22,7 @@ export function cartLine(row) {
 	};
 }
 
-// A picked line's two texts: "MARS 200" over "TRUE NAVY · Dia 68OW".
+// A picked line said aloud, in labels: "MARS 200", "TRUE NAVY · Dia 68OW".
 export const lineName = (line) => line.fabric || line.item_name;
 export const lineDetail = (line) =>
 	[line.colour, line.width && `Dia ${line.width}`].filter(Boolean).join(" · ");

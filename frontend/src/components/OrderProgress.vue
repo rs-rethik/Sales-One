@@ -59,17 +59,19 @@
 			<li
 				v-for="(line, index) in order.lines"
 				:key="index"
-				class="flex items-center gap-3 border-b border-outline-gray-1 py-2 text-sm last:border-b-0 last:pb-0"
+				class="flex items-start gap-3 border-b border-outline-gray-1 py-2 text-sm last:border-b-0 last:pb-0"
 			>
 				<LucideCircleCheck
 					v-if="line.complete"
-					class="size-4 shrink-0 text-success"
+					class="mt-0.5 size-4 shrink-0 text-success"
 					aria-label="Delivered"
 				/>
-				<LucideCircle v-else class="size-4 shrink-0 text-ink-gray-4" aria-hidden="true" />
-				<span class="min-w-0 flex-1 text-ink-gray-9 [overflow-wrap:anywhere]">{{
-					line.item_name || line.item_code
-				}}</span>
+				<LucideCircle
+					v-else
+					class="mt-0.5 size-4 shrink-0 text-ink-gray-4"
+					aria-hidden="true"
+				/>
+				<ItemText :item="line" class="flex-1" />
 				<span class="shrink-0 text-right tabular-nums text-ink-gray-7">
 					{{ plain(line.delivered) }} of {{ quantity(line.ordered, line.uom) }}
 					<span v-if="line.over" class="block text-ink-amber-8">more than ordered</span>
@@ -84,6 +86,7 @@
 // 5% of its quantity counts as delivered (sales_one/order_progress.py).
 import dayjs from "dayjs";
 import { reactive } from "vue";
+import ItemText from "@/components/ItemText.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { quantity } from "@/utils/format";
 

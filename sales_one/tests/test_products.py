@@ -1,6 +1,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from sales_one import record
 from sales_one.api import create as create_api
 from sales_one.tests.test_create import make_item
 from sales_one.tests.utils import make_user
@@ -37,6 +38,17 @@ class TestRecordProducts(FrappeTestCase):
 		self.assertEqual(
 			[(line["item_code"], line["qty"], line["rate"]) for line in lines], [(FIRST, 2, 100)]
 		)
+
+	def test_a_product_is_told_by_its_name_code_and_description(self):
+		text = "<div><p>Soft &amp; light knitted fabric</p></div>"
+		frappe.db.set_value("Item", FIRST, {"item_name": "Full Item Name", "description": text})
+		lead = record.get("CRM Lead", self.lead)["products"][0]
+		picked = create_api.get_record_products("CRM Lead", self.lead)[0]
+		for row in (lead, picked):
+			self.assertEqual(
+				(row["item_code"], row["item_name"], row["description"]),
+				(FIRST, "Full Item Name", "Soft & light knitted fabric"),
+			)
 
 	def test_an_item_on_two_lines_comes_back_as_two(self):
 		rows = [{"item_code": FIRST, "qty": 2, "rate": 100}, {"item_code": FIRST, "qty": 7, "rate": 90}]
