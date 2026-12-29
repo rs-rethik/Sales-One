@@ -85,6 +85,16 @@ function valueText(field, operator, value) {
 // where the user was on the Pipeline ({ view, reach, owner… }), for Back from a record
 export const place = {};
 
+// Home's way in: the open leads or deals its numbers count, of one stage or all. Filters set before go,
+// or the list would show fewer than the number did.
+export function openPipeline(router, view, reach, stage) {
+	const doctype = view === "leads" ? "CRM Lead" : "CRM Deal";
+	kept[doctype].filters = stage ? [["status", "is", [stage]]] : [];
+	const query = { view: view === "leads" ? view : undefined };
+	if (reach !== "me") query.reach = "team";
+	router.push({ name: "Pipeline", query });
+}
+
 export const filterParam = (doctype) => {
 	const { filters } = kept[doctype];
 	return filters.length ? JSON.stringify(filters) : undefined;

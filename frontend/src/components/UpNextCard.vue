@@ -1,10 +1,11 @@
 <template>
 	<!-- the one task to do next, with what it takes to do it -->
 	<section
-		class="flex flex-col gap-3 rounded-card bg-brand p-4 text-white shadow-sm"
+		class="flex gap-3 rounded-card bg-brand p-4 text-white shadow-sm"
+		:class="wide ? 'flex-wrap items-end justify-between px-5' : 'flex-col'"
 		aria-label="Up next"
 	>
-		<div class="flex items-center gap-2">
+		<div class="flex items-center gap-2" :class="wide && 'w-full'">
 			<p
 				class="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-[0.08em] text-white/80"
 			>
@@ -20,7 +21,7 @@
 		</div>
 		<button
 			type="button"
-			class="flex flex-col gap-1 text-left"
+			class="flex min-w-0 flex-col gap-1 text-left"
 			:disabled="!task.reference_docname"
 			@click="emit('open', task)"
 		>
@@ -32,7 +33,13 @@
 				{{ task.reference_doctype === "CRM Deal" ? "Deal" : "Lead" }}
 			</p>
 		</button>
-		<div class="grid gap-2" :class="task.mobile_no ? 'grid-cols-3' : 'grid-cols-1'">
+		<div
+			:class="
+				wide
+					? 'up-next-wide flex shrink-0 gap-2'
+					: ['grid gap-2', task.mobile_no ? 'grid-cols-3' : 'grid-cols-1']
+			"
+		>
 			<template v-if="task.mobile_no">
 				<a
 					:href="`tel:${task.mobile_no}`"
@@ -74,6 +81,8 @@ const props = defineProps({
 	task: { type: Object, required: true },
 	now: { type: Object, required: true },
 	busy: { type: Boolean, default: false },
+	// a laptop: the buttons beside the task, not across the whole card
+	wide: { type: Boolean, default: false },
 });
 const emit = defineEmits(["open", "message", "log"]);
 
@@ -83,3 +92,9 @@ const when = computed(() =>
 		: dayjs(props.task.due_date).format("h:mm A")
 );
 </script>
+
+<style scoped>
+.up-next-wide > * {
+	@apply px-4;
+}
+</style>

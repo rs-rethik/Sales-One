@@ -13,7 +13,7 @@
 		</div>
 		<ul
 			v-if="rows.length"
-			class="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1"
+			class="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:scroll-px-0 lg:px-0"
 			aria-label="Most ordered items this week"
 		>
 			<li

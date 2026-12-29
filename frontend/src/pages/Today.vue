@@ -2,7 +2,7 @@
 	<div class="flex min-h-0 flex-1 flex-col">
 		<main class="min-h-0 flex-1 overflow-y-auto">
 			<div class="page-frame flex flex-col pb-10 pt-3">
-				<div class="page-col page-col-md flex flex-col gap-4">
+				<div class="page-col page-col-md home flex flex-col gap-4">
 					<!-- signed in, but not a Sales One user -->
 					<section v-if="!boot.can_use" class="panel flex flex-col gap-3 p-5">
 						<span
@@ -22,7 +22,7 @@
 					</section>
 
 					<template v-else>
-						<h1 class="sr-only">Today</h1>
+						<h1 v-if="!isDesktop || !data" class="sr-only">Today</h1>
 						<div
 							v-if="!data && loading"
 							class="flex flex-col gap-4"
@@ -43,129 +43,189 @@
 						</div>
 
 						<template v-else-if="data">
-							<UpNextCard
-								v-if="upNext"
-								:task="upNext"
+							<HomeDesk
+								v-if="isDesktop"
+								:day="data"
 								:now="now"
-								:busy="busyTask === upNext.name"
-								@open="openTask"
-								@message="message"
-								@log="logResult"
+								:reach="reach"
+								:pipeline="pipeline"
+								:month="month"
+								:waiting="{ pipeline: pipelineWaits, month: monthWaits }"
+								@tasks="showTasks"
 							/>
-							<section
-								v-else
-								class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3.5 text-base text-brand-ink"
-							>
-								<LucideCircleCheck class="size-5 shrink-0" />
-								Nothing due today. A good day to call a new lead.
-							</section>
-
-							<HomeFigures :figures="data.figures" @tasks="showTasks" />
-
-							<div ref="lists" class="flex scroll-mt-3 flex-col gap-2.5">
-								<PillTabs v-model="tab" :tabs="tabs" />
-
-								<template v-if="tab === 'tasks'">
-									<div
-										v-if="data.overdue.total"
-										class="flex items-center gap-2 rounded-card bg-surface-amber-2 py-2 pl-3.5 pr-2"
-										role="status"
+							<div :class="isDesktop ? 'home-columns' : 'contents'">
+								<div
+									:class="isDesktop ? 'flex min-w-0 flex-col gap-4' : 'contents'"
+								>
+									<h2
+										v-if="isDesktop && reach !== 'me'"
+										class="-mb-1.5 text-base font-semibold text-ink-gray-9"
 									>
-										<p
-											class="min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-amber-8"
-										>
-											{{ overdueText }}
-										</p>
-										<Button
-											size="sm"
-											class="shrink-0"
-											:loading="movingAll"
-											@click="moveOverdue"
-											>Move to tomorrow</Button
-										>
-									</div>
-									<div class="panel overflow-hidden">
-										<TaskList
-											:rows="taskRows"
-											:now="now"
-											:busy="busyTask"
-											empty-text="No tasks due today."
-											@done="complete"
-											@open="openTask"
-											@message="message"
-										/>
-										<p
-											v-if="hiddenTasks"
-											class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
-										>
-											and {{ hiddenTasks }} more
-										</p>
-									</div>
-								</template>
-
-								<div v-else-if="tab === 'new'" class="panel overflow-hidden">
-									<RecordList
-										v-if="data.new_leads.total"
-										:rows="data.new_leads.rows"
-										kind="new"
-										:currency="data.currency"
-										@open="openRecord"
+										My day
+									</h2>
+									<UpNextCard
+										v-if="upNext"
+										:task="upNext"
+										:now="now"
+										:busy="busyTask === upNext.name"
+										:wide="isDesktop"
+										@open="openTask"
+										@message="message"
+										@log="logResult"
 									/>
-									<p v-else class="px-4 py-4 text-base text-ink-gray-6">
-										No new leads waiting for you.
-									</p>
-									<p
-										v-if="moreText(data.new_leads)"
-										class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
-									>
-										{{ moreText(data.new_leads) }}
-									</p>
-								</div>
-
-								<template v-else>
 									<section
-										v-for="group in waitingGroups"
-										:key="group.key"
-										class="panel flex flex-col overflow-hidden"
+										v-else
+										class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3.5 text-base text-brand-ink"
 									>
-										<h2
-											class="px-4 pt-3 text-sm font-semibold text-ink-gray-6"
-										>
-											{{ group.title }}
-											<span class="tabular-nums text-ink-gray-5">{{
-												data[group.key].total
-											}}</span>
-										</h2>
-										<RecordList
-											:rows="data[group.key].rows"
-											:kind="group.kind"
-											:currency="data.currency"
-											@open="openRecord"
-										/>
-										<p
-											v-if="moreText(data[group.key])"
-											class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
-										>
-											{{ moreText(data[group.key]) }}
-										</p>
+										<LucideCircleCheck class="size-5 shrink-0" />
+										Nothing due today. A good day to call a new lead.
 									</section>
-									<p
-										v-if="!waitingGroups.length"
-										class="panel flex items-center gap-3 px-4 py-4 text-base text-ink-gray-6"
-									>
-										<LucideCircleCheck
-											class="size-5 shrink-0 text-ink-green-7"
-										/>
-										No leads or deals are waiting on you. Nice work.
-									</p>
-								</template>
-							</div>
 
-							<SellingFast
-								:rows="data.top_items.rows"
-								:days="data.top_items.days"
-								@open="(code) => (shownItem = code)"
-							/>
+									<HomeFigures
+										v-if="!isDesktop"
+										:figures="data.figures"
+										@tasks="showTasks"
+									/>
+
+									<div ref="lists" class="flex scroll-mt-3 flex-col gap-2.5">
+										<PillTabs v-model="tab" :tabs="tabs" />
+
+										<template v-if="tab === 'tasks'">
+											<div
+												v-if="data.overdue.total"
+												class="flex items-center gap-2 rounded-card bg-surface-amber-2 py-2 pl-3.5 pr-2"
+												role="status"
+											>
+												<p
+													class="min-w-0 flex-1 text-[13px] font-medium leading-snug text-ink-amber-8"
+												>
+													{{ overdueText }}
+												</p>
+												<Button
+													size="sm"
+													class="shrink-0"
+													:loading="movingAll"
+													@click="moveOverdue"
+													>Move to tomorrow</Button
+												>
+											</div>
+											<div class="panel overflow-hidden">
+												<TaskList
+													:rows="taskRows"
+													:now="now"
+													:busy="busyTask"
+													empty-text="No tasks due today."
+													@done="complete"
+													@open="openTask"
+													@message="message"
+												/>
+												<p
+													v-if="hiddenTasks"
+													class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+												>
+													and {{ hiddenTasks }} more
+												</p>
+											</div>
+										</template>
+
+										<div
+											v-else-if="tab === 'new'"
+											class="panel overflow-hidden"
+										>
+											<RecordList
+												v-if="data.new_leads.total"
+												:rows="data.new_leads.rows"
+												kind="new"
+												:currency="data.currency"
+												@open="openRecord"
+											/>
+											<p v-else class="px-4 py-4 text-base text-ink-gray-6">
+												No new leads waiting for you.
+											</p>
+											<p
+												v-if="moreText(data.new_leads)"
+												class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+											>
+												{{ moreText(data.new_leads) }}
+											</p>
+										</div>
+
+										<template v-else>
+											<section
+												v-for="group in waitingGroups"
+												:key="group.key"
+												class="panel flex flex-col overflow-hidden"
+											>
+												<h2
+													class="px-4 pt-3 text-sm font-semibold text-ink-gray-6"
+												>
+													{{ group.title }}
+													<span class="tabular-nums text-ink-gray-5">{{
+														data[group.key].total
+													}}</span>
+												</h2>
+												<RecordList
+													:rows="data[group.key].rows"
+													:kind="group.kind"
+													:currency="data.currency"
+													@open="openRecord"
+												/>
+												<p
+													v-if="moreText(data[group.key])"
+													class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+												>
+													{{ moreText(data[group.key]) }}
+												</p>
+											</section>
+											<p
+												v-if="!waitingGroups.length"
+												class="panel flex items-center gap-3 px-4 py-4 text-base text-ink-gray-6"
+											>
+												<LucideCircleCheck
+													class="size-5 shrink-0 text-ink-green-7"
+												/>
+												No leads or deals are waiting on you. Nice work.
+											</p>
+										</template>
+									</div>
+									<SellingFast
+										:rows="data.top_items.rows"
+										:days="data.top_items.days"
+										@open="(code) => (shownItem = code)"
+									/>
+								</div>
+								<aside v-if="isDesktop" class="flex min-w-0 flex-col gap-4">
+									<h2
+										v-if="reach !== 'me'"
+										class="-mb-1.5 text-base font-semibold text-ink-gray-9"
+									>
+										{{ reach === "all" ? "Whole team" : "My team" }}
+									</h2>
+									<HomeStages
+										v-if="pipeline"
+										:rows="pipeline.rows"
+										@open="
+											(stage) => openPipeline(router, 'deals', reach, stage)
+										"
+									/>
+									<div
+										v-else-if="pipelineWaits"
+										class="h-64 animate-pulse rounded-card bg-surface-gray-2"
+									/>
+									<HomeMonth v-if="month" :month="month" />
+									<div
+										v-else-if="monthWaits"
+										class="h-40 animate-pulse rounded-card bg-surface-gray-2"
+									/>
+									<div
+										v-if="sideError"
+										class="panel flex flex-col items-start gap-3 p-4"
+									>
+										<p class="text-base text-ink-gray-8">{{ sideError }}</p>
+										<Button @click="loadSide">Try again</Button>
+									</div>
+								</aside>
+							</div>
 						</template>
 					</template>
 				</div>
@@ -181,7 +241,10 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import HomeDesk from "@/components/HomeDesk.vue";
 import HomeFigures from "@/components/HomeFigures.vue";
+import HomeMonth from "@/components/HomeMonth.vue";
+import HomeStages from "@/components/HomeStages.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
@@ -190,10 +253,11 @@ import StockSheet from "@/components/StockSheet.vue";
 import TaskList from "@/components/TaskList.vue";
 import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
-import { isRoomy } from "@/desktop";
+import { isDesktop, isRoomy } from "@/desktop";
 import { openCompose, refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { useKept } from "@/utils/kept";
+import { openPipeline } from "@/utils/pipelineView";
 import { toast } from "@/utils/toast";
 
 const router = useRouter();
@@ -209,6 +273,46 @@ const {
 	() => get("sales_one.api.today.get_today"),
 	"Your day couldn't be loaded. Check your connection and try again."
 );
+// A laptop's Home also has the open deals by stage and the month's results: the whole team's for a
+// manager, as the numbers above them. A phone doesn't ask for them.
+const reach = boot.team_reach || "me";
+const {
+	data: pipeline,
+	loading: pipelineLoads,
+	error: pipelineError,
+	load: loadPipeline,
+} = useKept(
+	"home-pipeline",
+	() =>
+		get("sales_one.api.pipeline.get_report", {
+			doctype: "CRM Deal",
+			group_by: "status",
+			reach: reach === "me" ? "mine" : "team",
+		}),
+	"The pipeline couldn't be loaded. Try again."
+);
+const {
+	data: month,
+	loading: monthLoads,
+	error: monthError,
+	load: loadMonth,
+} = useKept(
+	"home-month",
+	() => get("sales_one.api.me.get_team", { period: "month" }),
+	"This month's results couldn't be loaded. Try again."
+);
+const pipelineWaits = computed(() => !pipeline.value && pipelineLoads.value);
+const monthWaits = computed(() => !month.value && monthLoads.value);
+const sideError = computed(() =>
+	[pipelineError.value, monthError.value].filter(Boolean).join(" ")
+);
+function loadSide() {
+	if (!boot.can_use || !isDesktop.value) return;
+	loadPipeline();
+	loadMonth();
+}
+watch(isDesktop, loadSide);
+
 const busyTask = ref(null);
 const movingAll = ref(false);
 const shown = ref(null);
@@ -357,16 +461,19 @@ function message(task) {
 
 // Log result: the task is done; its lead or deal opens to note where it now stands (status)
 async function logResult(task) {
-	if ((await complete(task)) && recordOf(task)) shown.value = recordOf(task);
+	if ((await complete(task)) && recordOf(task)) openRecord(recordOf(task));
 }
 
 // Fresh lists when the rep comes back to the app, and the clock moves on its own.
 function onVisible() {
-	if (document.visibilityState === "visible" && boot.can_use) load();
+	if (document.visibilityState !== "visible" || !boot.can_use) return;
+	load();
+	loadSide();
 }
 const timer = setInterval(() => (now.value = dayjs()), 30000);
 onMounted(() => {
 	if (boot.can_use) load();
+	loadSide();
 	document.addEventListener("visibilitychange", onVisible);
 });
 onBeforeUnmount(() => {
@@ -374,3 +481,23 @@ onBeforeUnmount(() => {
 	document.removeEventListener("visibilitychange", onVisible);
 });
 </script>
+
+<style scoped>
+@media (min-width: 1024px) {
+	/* its columns follow the room it has: the docked chat takes some */
+	.home {
+		container: home / inline-size;
+	}
+}
+.home-columns {
+	display: grid;
+	gap: 1rem;
+	align-items: start;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+}
+@container home (max-width: 48rem) {
+	.home-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+</style>
