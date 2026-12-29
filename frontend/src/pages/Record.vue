@@ -1,5 +1,5 @@
 <template>
-	<PageBody back="Back" :back-to="{ name: 'Pipeline' }">
+	<PageBody back="Back" :back-to="{ name: 'Pipeline' }" :width="isRoomy ? 'full' : 'md'">
 		<div v-if="loading && !record" class="flex flex-col gap-3" aria-busy="true">
 			<div class="h-16 animate-pulse rounded-card bg-surface-gray-2" />
 			<div class="h-12 animate-pulse rounded-card bg-surface-gray-2" />
@@ -21,7 +21,9 @@
 						>
 							{{ record.title }}
 						</h1>
-						<p class="truncate text-sm text-ink-gray-6">{{ headline }}</p>
+						<p class="truncate text-sm text-ink-gray-6">
+							<template v-if="isRoomy">{{ record.name }} · </template>{{ headline }}
+						</p>
 					</div>
 					<button
 						type="button"
@@ -31,14 +33,14 @@
 						<LucideEye class="size-4" /> Preview
 					</button>
 					<button
+						v-if="!isRoomy"
 						type="button"
-						class="tap grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-surface-gray-9 active:scale-[0.97] sm:flex sm:w-auto sm:gap-1.5 sm:pl-3 sm:pr-3.5 sm:text-sm sm:font-medium"
+						class="tap grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-surface-gray-9 active:scale-[0.97]"
 						aria-label="Actions: call, chat, email, visit, quote"
 						title="Actions"
 						@click="acting = true"
 					>
-						<LucideZap class="size-5 sm:size-4" />
-						<span class="max-sm:hidden">Actions</span>
+						<LucideZap class="size-5" />
 					</button>
 				</div>
 				<!-- the status and the people, each opening its own sheet, on one line under the name -->
@@ -88,6 +90,7 @@
 					>
 						<LucideEye class="size-4" /> Preview
 					</button>
+					<RecordActions v-if="isRoomy" :record="record" inline class="ml-auto" />
 				</div>
 			</header>
 
@@ -123,95 +126,36 @@
 				@saved="load"
 			/>
 
-			<PillTabs v-model="tab" :tabs="tabs" />
+			<RecordDesk
+				v-if="isRoomy"
+				:record="record"
+				:details="details"
+				:can-edit-details="Boolean(canEditDetails)"
+				@products="productsDrawer.open()"
+				@edit="editDetails"
+				@people="assigning = true"
+			>
+				<template #next>
+					<RecordNext
+						:record="record"
+						:can-convert="canConvert"
+						:converting="converting"
+						@changed="load"
+						@convert="convertLead()"
+					/>
+				</template>
+			</RecordDesk>
 
-			<template v-if="tab === 'activity'">
-				<!-- next step, like Pranera Connect's CRM panel -->
-				<section class="panel flex flex-col gap-3 p-4">
-					<div class="flex items-center gap-2">
-						<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">
-							Next step<template v-if="record.next_task?.due_date">
-								· {{ dueText(record.next_task.due_date).toLowerCase() }}</template
-							>
-						</h2>
-						<!-- straight to a follow-up for this record: the ＋ sheet's other forms don't belong here -->
-						<router-link
-							:to="{ name: 'NewFollowUp', query: context }"
-							class="tap flex items-center gap-1 rounded-control px-2 py-1 text-sm text-ink-gray-6 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-							aria-label="Add a follow-up"
-						>
-							<LucidePlus class="size-4" /> Add
-						</router-link>
-					</div>
-					<template v-if="record.next_task">
-						<p class="text-base text-ink-gray-9">{{ record.next_task.title }}</p>
-						<div class="flex justify-end gap-2">
-							<MoveTaskMenu
-								:title="record.next_task.title"
-								:busy="busy === 'move'"
-								@move="(day) => changeTask('move_task', { due_date: day }, 'move')"
-							/>
-							<Button
-								variant="solid"
-								:loading="busy === 'done'"
-								@click="changeTask('complete_task', {}, 'done')"
-							>
-								<template #prefix><LucideCheck class="size-4" /></template>
-								Done
-							</Button>
-						</div>
-					</template>
-					<p v-else class="text-base text-ink-gray-6">
-						No follow-up planned. Add one so this {{ kind.toLowerCase() }} doesn't go
-						quiet.
-					</p>
-					<p
-						v-if="record.next_step && record.next_step !== record.next_task?.title"
-						class="text-sm text-ink-gray-6"
-					>
-						Noted in CRM: {{ record.next_step }}
-					</p>
-				</section>
-
-				<p
-					v-if="record.customer_disabled"
-					role="status"
-					class="flex items-start gap-3 rounded-card bg-surface-amber-1 px-4 py-3 text-base text-ink-amber-8"
-				>
-					<LucideClock class="mt-0.5 size-5 shrink-0" />
-					<span
-						>The customer {{ record.customer }} is waiting for the office to check and
-						enable it in ERPNext. Quotes and orders open after that.</span
-					>
-				</p>
-
-				<!-- a lead made into a deal: the deal is where the work goes on -->
-				<router-link
-					v-if="record.deal"
-					:to="{ name: 'Deal', params: { name: record.deal } }"
-					class="flex items-center gap-3 rounded-card bg-surface-green-1 px-4 py-3 text-ink-green-8 hover:opacity-90"
-				>
-					<LucideHandshake class="size-5 shrink-0" />
-					<span class="flex-1 text-base">Converted to deal {{ record.deal }}</span>
-					<LucideChevronRight class="size-4 shrink-0" />
-				</router-link>
-				<div
-					v-else-if="canConvert && stageType === 'Won'"
-					class="flex items-center gap-3 rounded-card bg-brand-soft px-4 py-3 text-brand-ink"
-				>
-					<span class="flex-1 text-base">
-						{{ record.status }}. Make it a deal to quote and follow the order.
-					</span>
-					<Button
-						variant="solid"
-						class="shrink-0"
-						:loading="converting"
-						@click="convertLead()"
-					>
-						Convert to deal
-					</Button>
-				</div>
-
+			<PillTabs v-if="!isRoomy" v-model="tab" :tabs="tabs" />
+			<template v-if="isRoomy" />
+			<template v-else-if="tab === 'activity'">
+				<RecordNext
+					:record="record"
+					:can-convert="canConvert"
+					:converting="converting"
+					@changed="load"
+					@convert="convertLead()"
+				/>
 				<section class="panel p-4">
 					<TimeLine :items="record.timeline" />
 				</section>
@@ -320,163 +264,26 @@
 						aria-hidden="true"
 					/>
 				</button>
-				<RecordProducts
-					v-if="record.can_edit"
-					ref="productsDrawer"
-					:doctype="doctype"
-					:name="props.name"
-					@saved="load"
-				/>
 			</template>
 
 			<section v-else-if="tab === 'quotes'" class="panel flex flex-col">
-				<p v-if="!record.quotes.length" class="px-4 py-4 text-base text-ink-gray-6">
-					{{
-						record.customer || doctype !== "CRM Deal"
-							? `No quotations or orders for ${
-									record.organization || "this customer"
-							  } yet.`
-							: "No ERPNext customer yet: Quote or Order sets it up first."
-					}}
-				</p>
-				<router-link
-					v-for="quote in record.quotes"
-					:key="quote.name"
-					:to="{
-						name: quote.doctype === 'Sales Order' ? 'Order' : 'Quotation',
-						params: { name: quote.name },
-					}"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-				>
-					<LucideShoppingCart
-						v-if="quote.doctype === 'Sales Order'"
-						class="size-5 shrink-0 text-ink-gray-5"
-					/>
-					<LucideFileText v-else class="size-5 shrink-0 text-ink-gray-5" />
-					<div class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base text-ink-gray-9">{{ quote.name }}</span>
-						<span class="truncate text-sm text-ink-gray-6">
-							{{ quote.doctype === "Sales Order" ? "Order" : "Quote"
-							}}<template v-if="quote.valid_till">
-								· valid till
-								{{ dayjs(quote.valid_till).format("D MMM") }}</template
-							><template v-if="quote.delivery_date">
-								· deliver by
-								{{ dayjs(quote.delivery_date).format("D MMM") }}</template
-							>
-						</span>
-						<StatusBadge :badge="docBadge(quote)" class="mt-1 self-start" />
-					</div>
-					<span class="shrink-0 text-base font-medium tabular-nums text-ink-gray-9">{{
-						money(quote.grand_total, quote.currency)
-					}}</span>
-				</router-link>
+				<RecordQuotes :record="record" />
 			</section>
 
 			<section v-else class="panel flex flex-col">
-				<p v-if="!record.files.length" class="px-4 py-4 text-base text-ink-gray-6">
-					No files yet.
-				</p>
-				<a
-					v-for="file in record.files"
-					:key="file.name"
-					:href="file.file_url"
-					target="_blank"
-					rel="noopener"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-				>
-					<LucidePaperclip class="size-5 shrink-0 text-ink-gray-5" />
-					<span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">{{
-						file.file_name
-					}}</span>
-					<span class="shrink-0 text-sm text-ink-gray-6">{{
-						dayjs(file.creation).format("D MMM")
-					}}</span>
-				</a>
+				<RecordFiles :files="record.files" />
 			</section>
-			<!-- call, chat, visit, quote, order: one tap away in a sheet, so the page opens on its tabs -->
-			<BottomSheet v-model="acting" title="Actions" :subtitle="record.title">
-				<div class="grid grid-cols-3 gap-2 px-5 pb-5 pt-2" @click="acting = false">
-					<a
-						v-if="record.mobile_no"
-						:href="`tel:${record.mobile_no}`"
-						class="action"
-						:class="primary === 'call' && 'action-primary'"
-					>
-						<LucidePhone class="size-5" /> Call
-					</a>
-					<span v-else class="action action-off" title="No phone number"
-						><LucidePhone class="size-5" /> Call</span
-					>
-					<router-link
-						v-if="record.chat && boot.has_inbox"
-						:to="{ name: 'ChatThread', params: { name: record.chat } }"
-						class="action"
-					>
-						<LucideMessageCircle class="size-5" /> Chat
-					</router-link>
-					<!-- no chat yet: start one, to the record's mobile, linked to the record -->
-					<button
-						v-else-if="boot.has_inbox"
-						type="button"
-						class="action"
-						@click="startChat"
-					>
-						<LucideMessageCirclePlus class="size-5" /> Chat
-					</button>
-					<span
-						v-else
-						class="action action-off"
-						aria-disabled="true"
-						title="You have no WhatsApp number"
-						><LucideMessageCircle class="size-5" /> Chat</span
-					>
-					<button v-if="boot.has_mail" type="button" class="action" @click="startMail">
-						<LucideMail class="size-5" /> Email
-					</button>
-					<span
-						v-else
-						class="action action-off"
-						aria-disabled="true"
-						title="You have no mailbox"
-						><LucideMail class="size-5" /> Email</span
-					>
-					<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
-						<LucideMapPin class="size-5" /> Visit
-					</router-link>
-					<span
-						v-if="record.customer_disabled"
-						class="action action-off"
-						title="The customer is waiting for the office to enable it"
-						><LucideFileText class="size-5" /> Quote</span
-					>
-					<router-link
-						v-else
-						:to="sellTo('quote')"
-						class="action"
-						:class="primary === 'quote' && 'action-primary'"
-					>
-						<LucideFileText class="size-5" /> Quote
-					</router-link>
-					<template
-						v-if="doctype === 'CRM Deal' && boot.can_create?.['Sales Order'] !== false"
-					>
-						<span
-							v-if="record.customer_disabled"
-							class="action action-off"
-							title="The customer is waiting for the office to enable it"
-							><LucideShoppingCart class="size-5" /> Order</span
-						>
-						<router-link
-							v-else
-							:to="sellTo('order')"
-							class="action"
-							:class="primary === 'order' && 'action-primary'"
-						>
-							<LucideShoppingCart class="size-5" /> Order
-						</router-link>
-					</template>
-				</div>
+			<!-- the catalogue over this page, to change the products -->
+			<RecordProducts
+				v-if="record.can_edit"
+				ref="productsDrawer"
+				:doctype="doctype"
+				:name="props.name"
+				@saved="load"
+			/>
+			<!-- a phone: call, chat, visit, quote, order: one tap away in a sheet, so the page opens on its tabs -->
+			<BottomSheet v-if="!isRoomy" v-model="acting" title="Actions" :subtitle="record.title">
+				<RecordActions :record="record" @click="acting = false" />
 			</BottomSheet>
 		</template>
 	</PageBody>
@@ -491,22 +298,24 @@ import { useRoute, useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import FollowUpSheet from "@/components/FollowUpSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
-import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
+import RecordActions from "@/components/RecordActions.vue";
+import RecordDesk from "@/components/RecordDesk.vue";
+import RecordFiles from "@/components/RecordFiles.vue";
+import RecordNext from "@/components/RecordNext.vue";
 import RecordPreview from "@/components/RecordPreview.vue";
 import RecordProducts from "@/components/RecordProducts.vue";
-import StatusBadge from "@/components/StatusBadge.vue";
 import StageSheet from "@/components/StageSheet.vue";
+import RecordQuotes from "@/components/RecordQuotes.vue";
 import TimeLine from "@/components/TimeLine.vue";
 import { boot } from "@/boot";
+import { isRoomy } from "@/desktop";
 import { markRead, notes } from "@/notifications";
-import { openCompose } from "@/ui";
 import { convertLead as convertTo, takeConverted } from "@/utils/convert";
-import { errorText, get, post } from "@/utils/api";
-import { docBadge } from "@/utils/documents";
-import { dueText, exactMoney, money, quantity } from "@/utils/format";
+import { errorText, get } from "@/utils/api";
+import { exactMoney, money, quantity } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 
 const props = defineProps({ name: { type: String, required: true } });
@@ -525,7 +334,6 @@ const {
 	() => get("sales_one.api.pipeline.get_record", { doctype, name: props.name }),
 	`This ${kind.toLowerCase()} couldn't be opened. It may have been removed, or you may not have access.`
 );
-const busy = ref("");
 // Back from Edit lead opens the tab it was opened from (editDetails)
 const tab = ref(window.history.state?.tab || "activity");
 const moving = ref(false);
@@ -536,32 +344,6 @@ const previewing = ref(false);
 const productsDrawer = ref(null);
 const askingFollowUp = ref(false);
 
-const context = computed(() => ({ doctype, name: props.name, title: record.value?.title }));
-const primary = computed(() => {
-	if (doctype !== "CRM Deal") return "call";
-	return stageType.value === "Won" ? "order" : "quote";
-});
-
-// A quote or order for a deal goes to its ERPNext customer: a deal without one sets it up first.
-// write first to the lead or deal's contact: the new chat or email is kept on this record
-function startChat() {
-	openCompose("whatsapp", { phone: record.value.mobile_no || "", record: context.value });
-}
-
-function startMail() {
-	openCompose("email", { email: record.value.email || "", record: context.value });
-}
-
-function sellTo(kind) {
-	const form = kind === "order" ? "NewOrder" : "NewQuotation";
-	if (doctype === "CRM Deal" && !record.value?.customer && boot.customer_wizard)
-		return {
-			name: "DealCustomer",
-			params: { name: props.name },
-			query: { next: kind, title: record.value?.title },
-		};
-	return { name: form, query: context.value };
-}
 const stageType = computed(
 	() => record.value?.stages.find((s) => s.name === record.value.status)?.type
 );
@@ -676,24 +458,6 @@ function askAfterConversion() {
 	if (!record.value.next_task && record.value.can_edit) askingFollowUp.value = true;
 }
 
-async function changeTask(method, values, which) {
-	busy.value = which;
-	try {
-		await post(`sales_one.api.today.${method}`, {
-			task: record.value.next_task.name,
-			...values,
-		});
-		toast.success(
-			which === "done" ? "Done" : `Moved to ${dayjs(values.due_date).format("ddd D MMM")}`
-		);
-		await load();
-	} catch (e) {
-		toast.error(errorText(e, "The follow-up couldn't be changed. Try again."));
-	} finally {
-		busy.value = "";
-	}
-}
-
 // from the banner (a lead already at a Won status), or a Won status picked in the status sheet
 async function convertLead(status = "") {
 	converting.value = true;
@@ -734,46 +498,5 @@ load();
 .chip-action:focus-visible {
 	outline: none;
 	box-shadow: var(--focus-ring);
-}
-.action {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 0.125rem;
-	border-radius: var(--radius-field);
-	border: 1px solid var(--outline-gray-1);
-	box-shadow: var(--shadow-card);
-	transition: background-color var(--duration-fast) var(--ease-standard),
-		transform var(--duration-fast) var(--ease-standard);
-	background: var(--surface-base);
-	padding: 0.4375rem 0.25rem;
-	font-size: 0.8125rem;
-	font-weight: 500;
-	color: var(--ink-gray-8);
-}
-.action:hover {
-	background: var(--surface-gray-1);
-}
-.action:active {
-	transform: scale(0.97);
-}
-.action-primary {
-	border-color: transparent;
-	background: var(--surface-gray-10);
-	color: var(--ink-base);
-}
-.action-primary:hover {
-	background: var(--surface-gray-9);
-}
-.action-off {
-	color: var(--ink-gray-4);
-	cursor: not-allowed;
-	box-shadow: none;
-}
-.action-off:active {
-	transform: none;
-}
-.action-off:hover {
-	background: var(--surface-base);
 }
 </style>

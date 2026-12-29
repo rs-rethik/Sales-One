@@ -82,6 +82,9 @@ function valueText(field, operator, value) {
 	return value;
 }
 
+// where the user was on the Pipeline ({ view, reach, owner… }), for Back from a record
+export const place = {};
+
 export const filterParam = (doctype) => {
 	const { filters } = kept[doctype];
 	return filters.length ? JSON.stringify(filters) : undefined;

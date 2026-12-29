@@ -438,8 +438,17 @@ import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { firstName, money } from "@/utils/format";
 import { useKept } from "@/utils/kept";
-import { fields, filterParam, filterText, layout, listOf, loadFields } from "@/utils/pipelineView";
+import {
+	fields,
+	filterParam,
+	filterText,
+	layout,
+	listOf,
+	loadFields,
+	place,
+} from "@/utils/pipelineView";
 import { boot } from "@/boot";
+import { isRoomy } from "@/desktop";
 import { ui } from "@/ui";
 
 const router = useRouter();
@@ -447,9 +456,12 @@ const route = useRoute();
 const LEAD = "CRM Lead";
 const DEAL = "CRM Deal";
 // Home's "Open leads" opens the leads
-const view = ref(route.query.view === "leads" ? "leads" : "open");
+// Back from a record finds the list as it was left, whatever link first opened it
+const returned = Boolean(window.history.state?.forward && place.view);
+const back = returned ? { ...place } : {};
+const view = ref(back.view || (route.query.view === "leads" ? "leads" : "open"));
 // which leads: open, converted or lost
-const leadView = ref("open");
+const leadView = ref(back.leadView || "open");
 const LEAD_VIEWS = [
 	{ value: "open", label: "Open" },
 	{ value: "converted", label: "Converted" },
@@ -457,8 +469,12 @@ const LEAD_VIEWS = [
 ];
 const reaches = boot.reaches || [];
 // Team's "Their deals" opens the team list narrowed to one person (the server keeps it in scope)
-const reach = ref(reaches.some((r) => r.value === route.query.reach) ? route.query.reach : "mine");
-const owner = ref(reach.value === route.query.reach ? route.query.owner || "" : "");
+const reach = ref(
+	back.reach || (reaches.some((r) => r.value === route.query.reach) ? route.query.reach : "mine")
+);
+const owner = ref(
+	returned ? back.owner : reach.value === route.query.reach ? route.query.owner || "" : ""
+);
 // who the user may pick on a team list: the team for a regional manager, and for a manager every
 // Sales Person who owns a lead (or a deal) in Frappe CRM
 const people = ref([]);
@@ -483,7 +499,7 @@ const whose = (row) =>
 	reach.value === "mine"
 		? ""
 		: [row.owner_name || "Unassigned", row.territory].filter(Boolean).join(" · ");
-const text = ref("");
+const text = ref(back.text || "");
 // a phone lists the stages one under another and keeps its filters in a sheet; a laptop has the board
 const narrow = window.matchMedia("(max-width: 767px)");
 const phone = ref(narrow.matches);
@@ -491,7 +507,7 @@ const onWidth = (event) => (phone.value = event.matches);
 narrow.addEventListener("change", onWidth);
 onBeforeUnmount(() => narrow.removeEventListener("change", onWidth));
 const filtering = ref(false);
-const stage = ref("");
+const stage = ref(back.stage || "");
 
 // a tablet or laptop: the list, the board or the report, with the user's filters (utils/pipelineView.js)
 const LAYOUT_OPTIONS = [
@@ -578,8 +594,9 @@ const {
 	() => `pipeline:${JSON.stringify([onLeads(), listView(), query(), shape.value, order()])}`,
 	async () => {
 		if (shape.value !== "board") {
-			const method = shape.value === "list" ? "get_table" : "get_report";
-			return get(`sales_one.api.pipeline.${method}`, tableQuery());
+			if (shape.value === "report")
+				return get("sales_one.api.pipeline.get_report", tableQuery());
+			return readTable();
 		}
 		const method = onLeads() ? "get_leads" : "get_deals";
 		const answer = await get(`sales_one.api.pipeline.${method}`, {
@@ -595,6 +612,21 @@ const {
 const columnsOf = () => (board.value?.columns ? board.value : null);
 const deals = computed(() => (onLeads() ? null : columnsOf()));
 const leads = computed(() => (onLeads() ? columnsOf() : null));
+
+// The list again, as many rows of it as are on the screen: after Show more, coming back or changing a
+// record doesn't cut it to the first page.
+const TABLE_PAGE = 50;
+async function readTable() {
+	const pages = Math.min(10, Math.ceil((board.value?.rows?.length || 1) / TABLE_PAGE));
+	const asked = tableQuery();
+	const answers = await Promise.all(
+		Array.from({ length: pages }, (_, page) =>
+			get("sales_one.api.pipeline.get_table", { ...asked, start: page * TABLE_PAGE })
+		)
+	);
+	const rows = new Map(answers.flatMap((a) => a.rows).map((row) => [row.name, row]));
+	return { ...answers[0], rows: [...rows.values()] };
+}
 
 // the list's next page, under the rows shown
 const adding = ref(false);
@@ -727,8 +759,13 @@ async function more(column) {
 	}
 }
 
-// a deal or lead opens its quick look first; the sheet has the way into the full record
+// a phone opens a quick look first, with the way into the full record; a larger screen the record itself
 function open(row) {
+	if (isRoomy.value)
+		return router.push({
+			name: row.doctype === LEAD ? "Lead" : "Deal",
+			params: { name: row.name },
+		});
 	shown.value = { doctype: row.doctype, name: row.name };
 }
 
@@ -740,8 +777,8 @@ const finePointer = window.matchMedia("(pointer: fine)").matches;
 const hint = computed(() => {
 	if (phone.value) return "Tap a card for a quick look. Open it to change its status.";
 	return finePointer
-		? "Tap a card for a quick look. Drag it to another status, or focus it and press ← or →."
-		: "Tap a card for a quick look. To move it, press and hold, then drag it to another status.";
+		? "Click a card to open it. Drag it to another status, or focus it and press ← or →."
+		: "Tap a card to open it. To move it, press and hold, then drag it to another status.";
 });
 
 async function move(row, to) {
@@ -800,6 +837,19 @@ watch(owner, (value) => {
 	if (!value) router.replace({ query: {} });
 });
 watch([view, leadView], () => (stage.value = ""));
+watch(
+	[view, leadView, reach, owner, stage, text],
+	() =>
+		Object.assign(place, {
+			view: view.value,
+			leadView: leadView.value,
+			reach: reach.value,
+			owner: owner.value,
+			stage: stage.value,
+			text: text.value,
+		}),
+	{ immediate: true }
+);
 watch(() => view.value === "leads", loadPeople, { immediate: true });
 watch([view, leadView, reach, owner, shape, order, () => query().filters], (now, before) => {
 	if (JSON.stringify(now) === JSON.stringify(before)) return;
