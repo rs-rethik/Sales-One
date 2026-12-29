@@ -50,10 +50,17 @@
 					@back="goBack"
 				>
 					<template v-if="$slots.badge" #badge><slot name="badge" /></template>
+					<template v-if="$slots.tools && isDesktop" #tools
+						><slot name="tools"
+					/></template>
 					<template v-if="$slots.actions" #actions><slot name="actions" /></template>
 				</PageHeader>
 				<!-- a page with its own heading (a deal, a customer) -->
 				<BackButton v-else-if="back && !title" :label="back" @click="goBack" />
+				<!-- a list's search and views: beside the title on a laptop, else in a row of their own -->
+				<div v-if="$slots.tools && !isDesktop" class="flex items-center gap-2">
+					<slot name="tools" />
+				</div>
 				<slot v-if="hero && isDesktop" name="hero" />
 				<slot />
 			</div>

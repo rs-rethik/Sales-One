@@ -27,27 +27,14 @@ import dayjs from "dayjs";
 import { computed } from "vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { quantity } from "@/utils/format";
-
-const TONES = {
-	Open: "amber",
-	Supplied: "green",
-	Lost: "red",
-	Requested: "blue",
-	Forwarded: "blue",
-	"Planning Checked": "blue",
-	"Date Confirmed": "green",
-	"Sent Back": "amber",
-};
+import { requestBadge } from "@/utils/stockRequests";
 
 const props = defineProps({
 	row: { type: Object, required: true },
 	tappable: { type: Boolean, default: false },
 });
 const day = (value) => dayjs(value).format("D MMM");
-const badge = computed(() => ({
-	text: props.row.status,
-	tone: TONES[props.row.status] || "gray",
-}));
+const badge = computed(() => requestBadge(props.row));
 const detail = computed(() => {
 	const row = props.row;
 	const parts = [day(row.requested_on || row.enquired_on)];

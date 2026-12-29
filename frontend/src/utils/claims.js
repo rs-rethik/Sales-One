@@ -1,3 +1,5 @@
+import { TONE_CLASSES } from "@/utils/format";
+
 // An expense claim's state in words, as the salesperson sees it (Me, My claims, the claim sheet).
 export function claimLabel(row) {
 	if (row.docstatus === 0) return "Draft";
@@ -7,11 +9,10 @@ export function claimLabel(row) {
 	return "Waiting";
 }
 
-const TONES = {
-	Paid: "bg-surface-green-2 text-ink-green-8",
-	Approved: "bg-surface-green-2 text-ink-green-8",
-	Rejected: "bg-surface-red-2 text-ink-red-8",
-	Waiting: "bg-surface-amber-2 text-ink-amber-8",
-};
+const TONES = { Paid: "green", Approved: "green", Rejected: "red", Waiting: "amber" };
 
-export const claimTone = (row) => TONES[claimLabel(row)] || "bg-surface-gray-2 text-ink-gray-7";
+export const claimBadge = (row) => ({
+	text: claimLabel(row),
+	tone: TONES[claimLabel(row)] || "gray",
+});
+export const claimTone = (row) => TONE_CLASSES[claimBadge(row).tone];

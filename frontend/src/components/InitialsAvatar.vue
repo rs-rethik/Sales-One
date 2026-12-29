@@ -1,7 +1,7 @@
 <template>
 	<span
-		class="inline-grid shrink-0 select-none place-items-center rounded-full font-semibold"
-		:class="[tone, sizes[size]]"
+		class="inline-grid shrink-0 select-none place-items-center font-semibold"
+		:class="[tone, square ? 'size-9 rounded-field text-xs' : [sizes[size], 'rounded-full']]"
 		aria-hidden="true"
 		>{{ initials(name) }}</span
 	>
@@ -15,6 +15,8 @@ import { initials } from "@/utils/format";
 const props = defineProps({
 	name: { type: String, default: "" },
 	size: { type: String, default: "md" },
+	// a table's row
+	square: { type: Boolean, default: false },
 });
 
 const TONES = [

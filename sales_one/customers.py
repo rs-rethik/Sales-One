@@ -7,9 +7,10 @@ invoice numbers, dates and amounts leave this module.
 """
 
 import frappe
+from frappe import _
 from frappe.query_builder import Case
 from frappe.query_builder.functions import Max, Sum
-from frappe.utils import add_days, date_diff, flt, get_first_day, getdate, nowdate
+from frappe.utils import add_days, cint, date_diff, flt, get_first_day, getdate, nowdate
 
 PAGE = 20
 LIST_LIMIT = 10
@@ -18,11 +19,22 @@ VIEWS = ("billed", "overdue")
 OPEN_ORDER = ("To Deliver and Bill", "To Deliver", "To Bill", "On Hold")
 
 
-def search(text: str | None, start: int = 0, view: str = "all") -> dict:
+SORTS = ("customer_name", "customer_group", "territory")
+
+
+def search(
+	text: str | None,
+	start: int = 0,
+	view: str = "all",
+	sort: str = "customer_name",
+	descending: bool = False,
+) -> dict:
 	"""One page of customers the caller may read, each with this month's sales and overdue amount.
 
 	view: "all", "billed" (invoiced this month) or "overdue" (an invoice past its due date).
 	"""
+	if sort not in SORTS:
+		frappe.throw(_("The list can't be sorted by {0}.").format(sort))
 	filters = {"disabled": 0}
 	if view in VIEWS:
 		filters["name"] = ["in", _customers_in(view) or [""]]
@@ -43,7 +55,7 @@ def search(text: str | None, start: int = 0, view: str = "all") -> dict:
 			"image",
 			*gstin_fields(),
 		],
-		order_by="customer_name asc",
+		order_by=f"{sort} {'desc' if cint(descending) else 'asc'}, customer_name asc, name asc",
 		start=start,
 		limit_page_length=PAGE + 1,
 	)
@@ -248,48 +260,6 @@ def _year_start():
 		# no fiscal year set up: the Indian one, from 1 April
 		today = getdate(nowdate())
 		return today.replace(year=today.year if today.month >= 4 else today.year - 1, month=4, day=1)
-
-
-def documents(user: str, kind: str, manager: bool) -> list[dict]:
-	"""The user's latest quotations or open sales orders (a manager's: everyone's they may read)."""
-	mine = {} if manager else {"owner": user}
-	if kind == "quotes":
-		return frappe.get_list(
-			"Quotation",
-			filters={"docstatus": ["<", 2], **mine},
-			fields=[
-				"name",
-				"quotation_to",
-				"party_name",
-				"customer_name",
-				"status",
-				"grand_total",
-				"currency",
-				"transaction_date",
-				"valid_till",
-				"docstatus",
-			],
-			order_by="transaction_date desc, creation desc",
-			limit_page_length=PAGE * 2,
-		)
-	return frappe.get_list(
-		"Sales Order",
-		filters={"docstatus": 1, "status": ["in", OPEN_ORDER], **mine},
-		fields=[
-			"name",
-			"customer",
-			"customer_name",
-			"status",
-			"grand_total",
-			"currency",
-			"transaction_date",
-			"delivery_date",
-			"per_delivered",
-			"docstatus",
-		],
-		order_by="transaction_date desc, creation desc",
-		limit_page_length=PAGE * 2,
-	)
 
 
 def gstin_fields() -> list[str]:

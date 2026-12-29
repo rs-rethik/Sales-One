@@ -35,6 +35,17 @@
 			No claims yet. Add the bills of a trip or a day with New claim.
 		</p>
 
+		<DataTable
+			v-else-if="isRoomy"
+			:columns="columns"
+			:rows="rows"
+			:count="more ? rows.length + 1 : rows.length"
+			noun="claims"
+			:open-ended="more"
+			:busy="loading"
+			@open="(row) => openClaim(row.name)"
+			@more="load()"
+		/>
 		<section v-else class="panel flex flex-col overflow-hidden [&>*:first-child]:border-t-0">
 			<ClaimRow v-for="row in rows" :key="row.name" :row="row" @open="openClaim" />
 			<button
@@ -59,9 +70,13 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import ClaimRow from "@/components/ClaimRow.vue";
 import ClaimSheet from "@/components/ClaimSheet.vue";
+import DataTable from "@/components/DataTable.vue";
 import PageBody from "@/components/PageBody.vue";
 import { boot } from "@/boot";
+import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
+import { claimBadge } from "@/utils/claims";
+import { rupees, shortDate } from "@/utils/format";
 
 const router = useRouter();
 const rows = ref([]);
@@ -70,6 +85,32 @@ const loading = ref(false);
 const error = ref("");
 const viewing = ref(false);
 const picked = ref("");
+
+const columns = [
+	{
+		field: "name",
+		label: "Claim",
+		kind: "main",
+		share: "main",
+		sort: false,
+		text: (row) => row.name,
+	},
+	{ field: "status", label: "Status", kind: "badge", dot: true, sort: false, badge: claimBadge },
+	{
+		field: "total_claimed_amount",
+		label: "Amount",
+		right: true,
+		strong: true,
+		sort: false,
+		text: (row) => rupees(row.total_claimed_amount),
+	},
+	{
+		field: "posting_date",
+		label: "Date",
+		sort: false,
+		text: (row) => shortDate(row.posting_date),
+	},
+];
 
 async function load(again = false) {
 	loading.value = true;

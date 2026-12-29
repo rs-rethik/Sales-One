@@ -10,6 +10,11 @@
 		]"
 	>
 		<span v-if="large" class="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
+		<span
+			v-else-if="dot"
+			class="mr-1 inline-block size-1.5 rounded-full bg-current align-middle"
+			aria-hidden="true"
+		/>
 		{{ badge.text }}
 	</span>
 </template>
@@ -21,5 +26,7 @@ defineProps({
 	badge: { type: Object, default: null },
 	// beside a page's title
 	large: { type: Boolean, default: false },
+	// a stage or state in a table
+	dot: { type: Boolean, default: false },
 });
 </script>
