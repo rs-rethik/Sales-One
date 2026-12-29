@@ -60,12 +60,17 @@
 							{{ span }}
 						</option>
 					</select>
+					<DateField
+						v-else-if="needsValue(row.operator) && fieldOf(row).kind === 'date'"
+						v-model="row.value"
+						:label="`Filter ${index + 1}: value`"
+					/>
 					<input
 						v-else-if="needsValue(row.operator)"
 						v-model.trim="row.value"
 						class="field"
 						required
-						:type="{ number: 'number', date: 'date' }[fieldOf(row).kind] || 'text'"
+						:type="fieldOf(row).kind === 'number' ? 'number' : 'text'"
 						:step="fieldOf(row).kind === 'number' ? 'any' : undefined"
 						autocomplete="off"
 						:aria-label="`Filter ${index + 1}: value`"
@@ -143,6 +148,7 @@
 import { Button } from "frappe-ui";
 import { ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
+import DateField from "@/components/DateField.vue";
 import { errorText } from "@/utils/api";
 import {
 	TIMESPANS,
@@ -206,6 +212,11 @@ function apply() {
 	const empty = rows.value.find((row) => picks(row) && !row.value.length);
 	failed.value = empty ? `Pick at least one ${fieldOf(empty).label.toLowerCase()}.` : "";
 	if (empty) return (empty.open = true);
+	// the other values are the browser's to ask for (required); a date field is ours
+	const undated = rows.value.find(
+		(row) => fieldOf(row).kind === "date" && needsValue(row.operator) && !row.value
+	);
+	if (undated) return (failed.value = `Pick the ${fieldOf(undated).label.toLowerCase()}.`);
 	listOf(props.doctype).filters = rows.value.map((row) => [
 		row.field,
 		row.operator,

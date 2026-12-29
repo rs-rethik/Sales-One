@@ -219,12 +219,11 @@
 									v-slot="{ id }"
 									:label="isOrder ? 'Delivery date' : 'Valid till'"
 								>
-									<input
+									<DateField
 										:id="id"
 										v-model="date"
-										type="date"
 										:min="today"
-										class="field"
+										:label="isOrder ? 'Delivery date' : 'Valid till'"
 									/>
 								</FormField>
 								<div
@@ -253,11 +252,18 @@
 										rows="2"
 										class="field"
 									/>
+									<DateField
+										v-else-if="field.type === 'Date'"
+										:id="id"
+										v-model="answers[field.fieldname]"
+										:label="field.label"
+										clearable
+									/>
 									<input
 										v-else
 										:id="id"
 										v-model="answers[field.fieldname]"
-										:type="field.type === 'Date' ? 'date' : 'text'"
+										type="text"
 										class="field"
 									/>
 								</FormField>
@@ -342,6 +348,7 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";

@@ -160,12 +160,12 @@
 				</FormField>
 			</div>
 			<FormField v-if="needsDate(line)" v-slot="{ id }" label="Needed by">
-				<input
+				<DateField
 					:id="id"
 					v-model="line.required_date"
-					type="date"
 					:min="today"
-					class="field"
+					label="Needed by"
+					clearable
 				/>
 			</FormField>
 		</div>
@@ -179,6 +179,7 @@
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
+import DateField from "@/components/DateField.vue";
 import BarcodeScanner from "@/components/BarcodeScanner.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import ColourDot from "@/components/ColourDot.vue";

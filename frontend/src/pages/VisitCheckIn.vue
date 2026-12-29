@@ -59,12 +59,11 @@
 									/>
 								</FormField>
 								<FormField v-slot="{ id }" label="When">
-									<input
+									<DateField
 										:id="id"
 										v-model="nextDate"
-										type="date"
 										:min="today"
-										class="field"
+										label="When"
 									/>
 								</FormField>
 							</div>
@@ -85,6 +84,7 @@
 import dayjs from "dayjs";
 import { ref } from "vue";
 import { useRoute } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormCard from "@/components/FormCard.vue";

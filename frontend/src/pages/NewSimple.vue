@@ -75,12 +75,12 @@
 							</FormField>
 							<FormField v-slot="{ id }" label="When">
 								<div class="flex flex-wrap items-center gap-2">
-									<input
+									<DateField
 										:id="id"
 										v-model="date"
-										type="date"
 										:min="today"
-										class="field md:!w-44"
+										class="md:!w-48"
+										label="When"
 									/>
 									<ChoicePills
 										v-if="isRoomy"
@@ -118,6 +118,7 @@
 import dayjs from "dayjs";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormCard from "@/components/FormCard.vue";

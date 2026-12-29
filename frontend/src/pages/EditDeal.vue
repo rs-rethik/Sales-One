@@ -88,12 +88,12 @@
 								"
 							>
 								<!-- a date already past stays until it is changed -->
-								<input
+								<DateField
 									:id="id"
 									v-model="form.expected_closure_date"
-									type="date"
 									:min="today"
-									class="field"
+									label="Expected closing date"
+									:clearable="!deal.needs_closing_date"
 								/>
 							</FormField>
 							<FormField v-slot="{ id }" label="Source">
@@ -152,6 +152,7 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import DealContactSheet from "@/components/DealContactSheet.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";

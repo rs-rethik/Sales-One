@@ -128,12 +128,11 @@
 									v-slot="{ id }"
 									label="Expected closing date"
 								>
-									<input
+									<DateField
 										:id="id"
 										v-model="form.expected_closure_date"
-										type="date"
 										:min="today"
-										class="field"
+										label="Expected closing date"
 									/>
 								</FormField>
 
@@ -257,12 +256,11 @@
 											v-model="form.next_action"
 											:options="['Call', 'Mail', 'Visit']"
 										/>
-										<input
+										<DateField
 											v-model="form.next_action_date"
-											type="date"
 											:min="today"
-											class="field !w-auto"
-											aria-label="Next action date"
+											class="!w-48"
+											label="Next action date"
 										/>
 									</div>
 								</FormField>
@@ -290,6 +288,7 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import CaptureProducts from "@/components/CaptureProducts.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import EmailInput from "@/components/EmailInput.vue";

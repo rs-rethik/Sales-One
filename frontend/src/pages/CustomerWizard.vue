@@ -469,13 +469,13 @@
 												:options="ctx.deal_statuses.map((s) => s.name)"
 												:label="field.label || 'Status'"
 											/>
-											<input
+											<DateField
 												v-else-if="field.fieldtype === 'Date'"
 												:id="id"
 												v-model="dealValues[field.fieldname]"
-												type="date"
 												:min="today"
-												class="field"
+												:label="field.label || field.fieldname"
+												clearable
 											/>
 											<input
 												v-else
@@ -592,6 +592,7 @@ import { markConverted } from "@/utils/convert";
 import { toast } from "@/utils/toast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
