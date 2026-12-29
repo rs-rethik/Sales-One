@@ -103,15 +103,12 @@ def get_document(doctype: str, name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_selling_start(
-	doctype: str, party_doctype: str | None = None, party: str | None = None, quotation: str | None = None
-) -> dict:
-	"""What a new quotation or sales order starts with for this customer, deal, lead or quotation: the
-	lines, the fields the site makes mandatory and the next step (selling.start checks read access)."""
+def get_selling_start(doctype: str, party_doctype: str | None = None, party: str | None = None) -> dict:
+	"""What a new quotation (for a customer, deal or lead) or sales order (for a deal) starts with: the lines, the fields the site makes mandatory and the next step (selling.start checks read access)."""
 	if doctype not in ("Quotation", "Sales Order"):
 		frappe.throw(_("Only a quotation or a sales order starts here."))
 	_require(doctype)
-	return selling.start(doctype, {"doctype": party_doctype, "name": party}, quotation)
+	return selling.start(doctype, {"doctype": party_doctype, "name": party})
 
 
 @frappe.whitelist(methods=["POST"])

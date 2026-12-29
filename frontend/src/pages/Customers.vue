@@ -1,41 +1,37 @@
 <template>
 	<PageBody
 		title="Customers"
-		:overline="boot.company ? `${boot.company} · Sales` : 'Sales'"
 		:subtitle="subtitle"
+		width="full"
 		:create="{ to: { name: 'NewLead' }, label: 'New lead' }"
 		hero
 	>
-		<template #actions>
-			<router-link
-				:to="{ name: 'Stock' }"
-				class="hidden shrink-0 items-center gap-1.5 rounded-control border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 active:bg-surface-gray-3 sm:flex"
-			>
-				<LucidePackage class="size-4" /> Catalogue and stock
-			</router-link>
+		<template #tools>
+			<SearchField v-model="text" label="Name, phone or GSTIN" />
 		</template>
-		<div class="flex flex-col gap-3">
-			<label class="relative flex items-center">
-				<span class="sr-only">Search customers</span>
-				<LucideSearch
-					class="pointer-events-none absolute left-3.5 size-4 text-ink-gray-5"
-				/>
-				<input
-					v-model="text"
-					type="search"
-					placeholder="Name, phone or GSTIN"
-					autocomplete="off"
-					class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
-				/>
-			</label>
-			<PillTabs v-model="view" :tabs="views" />
-		</div>
+		<FilterPills v-if="isRoomy" v-model="view" label="Show" :options="views" />
+		<PillTabs v-else v-model="view" :tabs="views" />
 
 		<SkeletonRows v-if="loading && !data" />
 		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
 			<Button @click="load()">Try again</Button>
 		</div>
+		<DataTable
+			v-else-if="isRoomy"
+			:columns="columns"
+			:rows="rows"
+			:count="total"
+			noun="customers"
+			:sort="sort.field"
+			:descending="sort.descending"
+			:busy="loadingMore"
+			@open="openCustomer"
+			@sort="sortBy"
+			@more="loadMore"
+		>
+			<template #empty>{{ emptyText }}</template>
+		</DataTable>
 		<p
 			v-else-if="!rows.length"
 			class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
@@ -58,7 +54,7 @@
 								.filter(Boolean)
 								.join(' · ') || row.customer_group
 						"
-						@open="router.push({ name: 'Customer', params: { name: row.name } })"
+						@open="openCustomer(row)"
 					>
 						<template v-if="row.overdue" #meta>
 							<span
@@ -96,16 +92,19 @@
 
 <script setup>
 import { Button } from "frappe-ui";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import DataTable from "@/components/DataTable.vue";
+import FilterPills from "@/components/FilterPills.vue";
 import PageBody from "@/components/PageBody.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordRow from "@/components/RecordRow.vue";
+import SearchField from "@/components/SearchField.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
-import { boot } from "@/boot";
+import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
-import { money } from "@/utils/format";
+import { money, wholeMoney } from "@/utils/format";
 import { useKept } from "@/utils/kept";
 import { toast } from "@/utils/toast";
 
@@ -118,8 +117,9 @@ const views = [
 const router = useRouter();
 const text = ref("");
 const view = ref("all");
+const sort = reactive({ field: "customer_name", descending: false });
 const { data, loading, error, load, show } = useKept(
-	() => `customers:${view.value}:${text.value.trim()}`,
+	() => `customers:${view.value}:${sort.field}:${sort.descending}:${text.value.trim()}`,
 	() => page(0),
 	"Customers couldn't be loaded. Try again."
 );
@@ -137,8 +137,53 @@ let timer = null;
 
 const subtitle = computed(() => {
 	if (!total.value) return "Sales, dues and orders from ERPNext";
-	return `${total.value === 1 ? "1 customer" : `${total.value} customers`} · from ERPNext`;
+	return total.value === 1 ? "1 customer" : `${total.value.toLocaleString("en-IN")} customers`;
 });
+
+const columns = [
+	{
+		field: "customer_name",
+		label: "Customer",
+		kind: "main",
+		share: "main",
+		text: (row) => row.customer_name,
+		second: (row) => [row.mobile_no, row.gstin].filter(Boolean).join(" · ") || row.name,
+	},
+	{
+		field: "customer_group",
+		label: "Group",
+		share: "name",
+		drop: 1,
+		text: (row) => row.customer_group,
+	},
+	{
+		field: "territory",
+		label: "Territory",
+		share: "name",
+		drop: 2,
+		text: (row) => row.territory,
+	},
+	{
+		field: "sales_this_month",
+		label: "Sales this month",
+		right: true,
+		strong: true,
+		sort: false,
+		text: (row) => (row.sales_this_month ? wholeMoney(row.sales_this_month) : ""),
+	},
+	{
+		field: "overdue",
+		label: "Overdue",
+		kind: "badge",
+		sort: false,
+		badge: (row) => (row.overdue ? { text: wholeMoney(row.overdue), tone: "red" } : null),
+	},
+];
+function sortBy(field) {
+	sort.descending = sort.field === field && !sort.descending;
+	sort.field = field;
+}
+const openCustomer = (row) => router.push({ name: "Customer", params: { name: row.name } });
 
 const emptyText = computed(() => {
 	const search = text.value.trim();
@@ -152,6 +197,8 @@ function page(start) {
 	return get("sales_one.api.customers.search_customers", {
 		text: text.value.trim() || undefined,
 		view: view.value,
+		sort: sort.field,
+		descending: Number(sort.descending),
 		start,
 	});
 }
@@ -173,7 +220,7 @@ watch(text, () => {
 	clearTimeout(timer);
 	timer = setTimeout(() => load(), 300);
 });
-watch(view, () => {
+watch([view, sort], () => {
 	show();
 	load();
 });

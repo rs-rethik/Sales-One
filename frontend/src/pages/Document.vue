@@ -131,7 +131,7 @@
 		</PageBody>
 
 		<footer
-			v-if="doc && !isOrder"
+			v-if="doc && canOrder"
 			class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
 		>
 			<div class="page-frame">
@@ -141,16 +141,17 @@
 				>
 					<p class="text-center text-sm text-ink-gray-5">
 						{{
-							doc.order_block ||
-							"The order keeps the quoted rates and links back to this quotation."
+							deal
+								? "The order is made from the deal, with its items and rates."
+								: "A sales order is made from a deal, and this quotation has none."
 						}}
 					</p>
 					<Button
+						v-if="deal"
 						variant="solid"
 						size="lg"
 						class="btn-lg"
-						:disabled="Boolean(doc.order_block)"
-						@click="router.push({ name: 'NewOrder', query: { quotation: doc.name } })"
+						@click="router.push({ name: 'NewOrder', query: deal })"
 					>
 						<template #prefix><LucideShoppingCart class="size-4" /></template>
 						Make sales order
@@ -172,6 +173,7 @@ import PrintPreview from "@/components/PrintPreview.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
+import { boot } from "@/boot";
 import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
 import { docBadge, docState } from "@/utils/documents";
@@ -193,6 +195,15 @@ const LINK_ROUTES = {
 	"Sales Order": "Order",
 };
 const routeOf = (link) => ({ name: LINK_ROUTES[link.doctype], params: { name: link.name } });
+
+// a quotation leads to an order through its deal
+const canOrder = computed(
+	() => !isOrder && doc.value.docstatus === 1 && boot.can_create?.["Sales Order"] !== false
+);
+const deal = computed(() => {
+	const link = doc.value.links.find((row) => row.doctype === "CRM Deal");
+	return link && { doctype: link.doctype, name: link.name, title: link.title };
+});
 
 function linkLine(link) {
 	if (link.doctype === "Customer") return "Customer";

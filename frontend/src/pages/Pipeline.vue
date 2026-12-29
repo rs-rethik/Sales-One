@@ -11,84 +11,72 @@
 				: null
 		"
 	>
-		<div class="flex flex-col gap-3">
-			<div class="flex items-center gap-2">
-				<label class="relative flex min-w-0 flex-1 items-center">
-					<span class="sr-only">Search deals and leads</span>
-					<LucideSearch
-						class="pointer-events-none absolute left-3.5 size-4 text-ink-gray-5"
-					/>
-					<input
-						v-model="text"
-						type="search"
-						placeholder="Search deals and leads"
-						autocomplete="off"
-						class="h-11 w-full rounded-field border border-outline-gray-2 bg-surface-base pl-10 pr-4 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:border-outline-gray-4 focus:outline-none focus:ring-0"
-					/>
-				</label>
-				<!-- a phone: every filter in one sheet, so the list keeps the screen -->
+		<template #tools>
+			<SearchField v-model="text" label="Search deals and leads" />
+			<!-- a phone: every filter in one sheet, so the list keeps the screen -->
+			<button
+				v-if="phone"
+				type="button"
+				class="tap relative grid size-11 shrink-0 place-items-center rounded-field border transition-colors"
+				:class="
+					filterCount
+						? 'border-transparent bg-brand-soft text-brand-ink'
+						: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+				"
+				:aria-label="`Filter: ${filterSummary}`"
+				aria-haspopup="dialog"
+				@click="filtering = true"
+			>
+				<LucideSlidersHorizontal class="size-5" aria-hidden="true" />
+				<span
+					v-if="filterCount"
+					class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
+					>{{ filterCount }}</span
+				>
+			</button>
+			<template v-if="!phone">
 				<button
-					v-if="phone"
 					type="button"
-					class="tap relative grid size-11 shrink-0 place-items-center rounded-field border transition-colors"
+					class="tap flex h-11 shrink-0 items-center gap-2 rounded-field border px-3.5 lg:h-10 text-sm font-medium transition-colors"
 					:class="
-						filterCount
+						list.filters.length
 							? 'border-transparent bg-brand-soft text-brand-ink'
-							: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+							: 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
 					"
-					:aria-label="`Filter: ${filterSummary}`"
 					aria-haspopup="dialog"
 					@click="filtering = true"
 				>
-					<LucideSlidersHorizontal class="size-5" aria-hidden="true" />
-					<span
-						v-if="filterCount"
-						class="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-white"
-						>{{ filterCount }}</span
-					>
+					<LucideListFilter class="size-4" aria-hidden="true" /> Filter
+					<span v-if="list.filters.length" class="tabular-nums">{{
+						list.filters.length
+					}}</span>
 				</button>
-				<template v-if="!phone">
+				<div
+					class="flex h-11 shrink-0 items-center gap-0.5 lg:h-10 rounded-field border border-outline-gray-2 bg-surface-base p-1"
+					role="radiogroup"
+					aria-label="Show as"
+				>
 					<button
+						v-for="option in LAYOUT_OPTIONS"
+						:key="option.value"
 						type="button"
-						class="tap flex h-11 shrink-0 items-center gap-2 rounded-field border px-3.5 text-sm font-medium transition-colors"
+						role="radio"
+						:aria-checked="layout === option.value"
+						class="tap flex h-full items-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors"
 						:class="
-							list.filters.length
-								? 'border-transparent bg-brand-soft text-brand-ink'
-								: 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
+							layout === option.value
+								? 'bg-brand-soft text-brand-ink'
+								: 'text-ink-gray-6 hover:bg-surface-gray-2'
 						"
-						aria-haspopup="dialog"
-						@click="filtering = true"
+						@click="layout = option.value"
 					>
-						<LucideListFilter class="size-4" aria-hidden="true" /> Filter
-						<span v-if="list.filters.length" class="tabular-nums">{{
-							list.filters.length
-						}}</span>
+						<component :is="option.icon" class="size-4" aria-hidden="true" />
+						{{ option.label }}
 					</button>
-					<div
-						class="flex h-11 shrink-0 items-center gap-0.5 rounded-field border border-outline-gray-2 bg-surface-base p-1"
-						role="radiogroup"
-						aria-label="Show as"
-					>
-						<button
-							v-for="option in LAYOUT_OPTIONS"
-							:key="option.value"
-							type="button"
-							role="radio"
-							:aria-checked="layout === option.value"
-							class="tap flex h-full items-center gap-1.5 rounded-control px-3 text-sm font-medium transition-colors"
-							:class="
-								layout === option.value
-									? 'bg-brand-soft text-brand-ink'
-									: 'text-ink-gray-6 hover:bg-surface-gray-2'
-							"
-							@click="layout = option.value"
-						>
-							<component :is="option.icon" class="size-4" aria-hidden="true" />
-							{{ option.label }}
-						</button>
-					</div>
-				</template>
-			</div>
+				</div>
+			</template>
+		</template>
+		<div class="flex flex-col gap-3">
 			<!-- the filters in use, each with its own ✕ -->
 			<div v-if="!phone && list.filters.length" class="flex flex-wrap items-center gap-2">
 				<span
@@ -149,10 +137,30 @@
 							: 'md:flex-row md:flex-wrap md:items-center md:gap-x-5'
 					"
 				>
-					<PillTabs v-if="!phone" v-model="kind" :tabs="tabs" aria-label="Show" />
+					<template v-if="!phone">
+						<PillTabs v-model="kind" joined :tabs="tabs" aria-label="Show" />
+						<FilterPills
+							v-if="kind === 'open'"
+							v-model="view"
+							label="Status"
+							:options="DEAL_VIEWS"
+						/>
+						<FilterPills
+							v-else
+							v-model="leadView"
+							label="Status"
+							:options="LEAD_VIEWS"
+						/>
+						<FilterPills
+							v-if="reaches.length > 1"
+							v-model="reach"
+							label="Owner"
+							:options="reaches"
+						/>
+					</template>
 					<!-- deals: the open ones, or the won or lost ones, the latest first -->
-					<section v-if="kind === 'open'" class="flex flex-col gap-2">
-						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Deals</h3>
+					<section v-if="phone && kind === 'open'" class="flex flex-col gap-2">
+						<h3 class="text-sm font-semibold text-ink-gray-8">Deals</h3>
 						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Deals">
 							<button
 								v-for="option in DEAL_VIEWS"
@@ -169,8 +177,8 @@
 						</div>
 					</section>
 					<!-- leads: the open ones, or the converted or lost ones -->
-					<section v-if="view === 'leads'" class="flex flex-col gap-2">
-						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Leads</h3>
+					<section v-if="phone && view === 'leads'" class="flex flex-col gap-2">
+						<h3 class="text-sm font-semibold text-ink-gray-8">Leads</h3>
 						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Leads">
 							<button
 								v-for="option in LEAD_VIEWS"
@@ -216,19 +224,13 @@
 					>
 						Whose
 					</h3>
-					<div v-if="reaches.length > 1" class="flex items-center gap-2">
-						<LucideUsersRound
-							v-if="!phone"
-							class="size-4 shrink-0 text-ink-gray-5"
-							aria-hidden="true"
-						/>
-						<PillTabs
-							v-model="reach"
-							:tabs="reaches"
-							:class="phone && 'flex-wrap'"
-							aria-label="Whose records"
-						/>
-					</div>
+					<PillTabs
+						v-if="phone && reaches.length > 1"
+						v-model="reach"
+						:tabs="reaches"
+						class="flex-wrap"
+						aria-label="Whose records"
+					/>
 					<!-- a phone, on a team list: everyone, or one person's records (Team's "Their deals" opens here) -->
 					<div
 						v-if="phone && reach === 'team' && (people.length || owner)"
@@ -300,6 +302,7 @@
 			:doctype="doctype"
 			:rows="board.rows"
 			:count="board.count"
+			:total="listTotal"
 			:days="board.days"
 			:stages="board.stages"
 			:show-owner="reach !== 'mine'"
@@ -422,6 +425,7 @@ import LucideChartBar from "~icons/lucide/chart-bar";
 import LucideColumns3 from "~icons/lucide/columns-3";
 import LucideList from "~icons/lucide/list";
 import BottomSheet from "@/components/BottomSheet.vue";
+import FilterPills from "@/components/FilterPills.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
@@ -432,6 +436,7 @@ import PipelineReport from "@/components/PipelineReport.vue";
 import PipelineTable from "@/components/PipelineTable.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import RecordSheet from "@/components/RecordSheet.vue";
+import SearchField from "@/components/SearchField.vue";
 import { convertLead, convertsLead } from "@/utils/convert";
 import StageBars from "@/components/StageBars.vue";
 import { toast } from "@/utils/toast";
@@ -682,9 +687,18 @@ const subtitle = computed(() => {
 	const count = board.value.count.toLocaleString("en-IN");
 	if (view.value === "leads") return `${count} ${leadView.value} leads`;
 	if (view.value === "open" || shape.value !== "board")
-		return `${money(board.value.value)} ${view.value} · ${count} deals`;
+		return `${count} ${view.value} deals · ${money(board.value.value)}`;
 	return "";
 });
+// under the list: "Open value ₹10.2Cr"
+const listTotal = computed(() =>
+	onLeads()
+		? null
+		: {
+				label: `${DEAL_VIEWS.find((option) => option.value === view.value).label} value`,
+				text: money(board.value.value),
+		  }
+);
 
 // the stages of the list shown, with how many each has
 const stageOptions = computed(() => {

@@ -4,7 +4,7 @@
 		subtitle="MTO requests and enquiries you logged from Stock"
 		back="Stock"
 		:back-to="{ name: 'Stock' }"
-		width="md"
+		width="full"
 	>
 		<div v-if="loading && !lists" class="flex flex-col gap-2" aria-busy="true">
 			<div
@@ -24,6 +24,26 @@
 			Nothing yet. On the Stock page, tap a colour, then “Log enquiry” or “MTO request”.
 		</p>
 
+		<template v-else-if="isRoomy">
+			<template v-for="table in tables" :key="table.title">
+				<section v-if="table.rows.length" class="flex flex-col gap-2">
+					<div class="flex items-baseline justify-between gap-3">
+						<h2 class="text-base font-semibold text-ink-gray-9">{{ table.title }}</h2>
+						<span v-if="table.hint" class="text-sm text-ink-gray-6">{{
+							table.hint
+						}}</span>
+					</div>
+					<DataTable
+						:columns="table.columns"
+						:rows="table.rows"
+						:count="table.rows.length"
+						:noun="table.noun"
+						:opens="table.opens"
+						@open="(row) => (closing = row)"
+					/>
+				</section>
+			</template>
+		</template>
 		<template v-else>
 			<section v-if="lists.mto.length" class="panel flex flex-col overflow-hidden">
 				<h2 class="px-4 py-3 text-base font-semibold text-ink-gray-9">MTO requests</h2>
@@ -80,10 +100,13 @@ import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
+import DataTable from "@/components/DataTable.vue";
 import PageBody from "@/components/PageBody.vue";
 import StockRequestRow from "@/components/StockRequestRow.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
-import { quantity } from "@/utils/format";
+import { quantity, shortDate } from "@/utils/format";
+import { requestBadge } from "@/utils/stockRequests";
 import { toast } from "@/utils/toast";
 
 const lists = ref(null);
@@ -95,6 +118,49 @@ const reason = ref("");
 const saving = ref("");
 // a reason picked for one enquiry must not carry over to the next
 watch(closing, () => (reason.value = ""));
+
+const column = (field, label, text, more = {}) => ({ field, label, text, sort: false, ...more });
+const columnsOf = (asked) => [
+	column("customer", "Customer", (row) => row.customer_name || "No customer", {
+		kind: "main",
+		share: "main",
+		second: (row) => row.name,
+	}),
+	column("fabric", "Fabric", (row) => row.fabric, { strong: true, share: "name" }),
+	column("colour", "Colour", (row) => row.colour, { share: "name" }),
+	column("quantity", "Quantity", (row) => quantity(row.quantity, row.uom), {
+		right: true,
+		strong: true,
+	}),
+	column("status", "Status", null, { kind: "badge", dot: true, badge: requestBadge }),
+	column("needed_by", "Needed by", (row) => shortDate(row.needed_by), { drop: 2 }),
+	column(asked, "Asked on", (row) => shortDate(row[asked]), { drop: 1 }),
+];
+const MTO_COLUMNS = [
+	...columnsOf("requested_on"),
+	column("delivery_date", "Delivery", (row) => shortDate(row.delivery_date)),
+];
+const ENQUIRY_COLUMNS = [
+	...columnsOf("enquired_on"),
+	column("lost_reason", "Lost because", (row) => row.lost_reason, { drop: 3 }),
+];
+const tables = computed(() => [
+	{
+		title: "MTO requests",
+		noun: "requests",
+		columns: MTO_COLUMNS,
+		rows: lists.value.mto,
+		opens: () => false,
+	},
+	{
+		title: "Enquiries",
+		noun: "enquiries",
+		hint: "Click an open one to close it",
+		columns: ENQUIRY_COLUMNS,
+		rows: lists.value.enquiries,
+		opens: (row) => row.status === "Open",
+	},
+]);
 
 const sheet = computed({
 	get: () => !!closing.value,

@@ -12,7 +12,6 @@ SALES_ORDER = "Sales Order"
 DEAL = "CRM Deal"
 # CRM's ERPNext integration adds crm_deal to Quotation; Pranera's sites have custom_crm_deal on Sales Order
 DEAL_FIELDS = {QUOTATION: "crm_deal", SALES_ORDER: "custom_crm_deal"}
-CLOSED_QUOTATION = ("Lost", "Expired", "Cancelled")
 LINKED_FIELDS = ["name", "status", "docstatus", "grand_total", "currency", "transaction_date"]
 
 
@@ -28,7 +27,7 @@ def document(doctype: str, name: str) -> dict:
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	is_quotation = doctype == QUOTATION
-	data = {
+	return {
 		"doctype": doctype,
 		"name": doc.name,
 		"status": doc.status,
@@ -48,9 +47,6 @@ def document(doctype: str, name: str) -> dict:
 		"links": _links(doc),
 		"print": printing(doc),
 	}
-	if is_quotation:
-		data["order_block"] = _order_block(doc, data["lines"])
-	return data
 
 
 def printing(doc) -> dict:
@@ -148,23 +144,3 @@ def _quotations_of(order) -> list[dict]:
 		QUOTATION, filters={"name": ["in", names]}, fields=LINKED_FIELDS, limit_page_length=len(names)
 	)
 	return [{**row, "doctype": QUOTATION, "title": row.name} for row in rows]
-
-
-def _order_block(doc, lines: list[dict]) -> str | None:
-	"""Why no sales order can be made from this quotation now; None when one can."""
-	if not frappe.has_permission(SALES_ORDER, "create"):
-		return _("You can't make sales orders. Ask your manager for access.")
-	if doc.docstatus != 1:
-		return _("Submit the quotation before ordering from it.")
-	if doc.status in CLOSED_QUOTATION:
-		return _("This quotation is {0}.").format(_(doc.status).lower())
-	allow_expired = frappe.db.get_single_value(
-		"Selling Settings", "allow_sales_order_creation_for_expired_quotation"
-	)
-	if doc.valid_till and getdate(doc.valid_till) < getdate(nowdate()) and not allow_expired:
-		return _("This quotation was valid till {0}. Make a new one.").format(
-			frappe.format(doc.valid_till, "Date")
-		)
-	if not any(line["left_to_order"] > 0 for line in lines):
-		return _("Everything on this quotation is already ordered.")
-	return None

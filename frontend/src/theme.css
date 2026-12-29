@@ -280,6 +280,10 @@ body {
 	background: var(--surface-gray-1);
 	color: var(--ink-gray-6);
 	box-shadow: 0 1px 0 var(--outline-gray-2);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
 }
 /* a laptop's scrollbar keeps its place, so a short page (Report) and a long one (List) line up */
 @media (min-width: 768px) and (pointer: fine) {

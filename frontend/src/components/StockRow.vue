@@ -120,7 +120,6 @@ import StockStatus from "@/components/StockStatus.vue";
 import { quantity } from "@/utils/format";
 import LucideFilePlus from "~icons/lucide/file-plus";
 import LucideMessageCircle from "~icons/lucide/message-circle";
-import LucideShoppingCart from "~icons/lucide/shopping-cart";
 
 const props = defineProps({
 	row: { type: Object, required: true },
@@ -136,7 +135,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["open", "action", "tick"]);
 
-const TRAY = 252;
+const TRAY = 168;
 // a finger that moved this far sideways is swiping, not tapping
 const SLOP = 10;
 const ACTIONS = [
@@ -152,7 +151,6 @@ const ACTIONS = [
 		icon: LucideFilePlus,
 		tone: "bg-surface-blue-2 text-ink-blue-8",
 	},
-	{ kind: "order", label: "Order", icon: LucideShoppingCart, tone: "bg-brand text-white" },
 ];
 
 const ticking = computed(() => props.ticked !== null);

@@ -438,8 +438,10 @@ class TestCreate(FrappeTestCase):
 	def test_sales_order_is_a_draft_or_submitted(self):
 		customer = make_customer("Order Create Test")
 		make_item(ITEM)
+		deal = make_deal(frappe.session.user, "Order Create Test")
+		create_api.set_record_products("CRM Deal", deal, [{"item_code": ITEM, "qty": 5, "rate": 90}])
 		values = {
-			"party": {"doctype": "Customer", "name": customer},
+			"party": {"doctype": "CRM Deal", "name": deal},
 			"delivery_date": add_days(nowdate(), 7),
 			"items": [{"item_code": ITEM, "qty": 5, "rate": 90}],
 		}
@@ -451,7 +453,7 @@ class TestCreate(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "delivery date"):
 			create_api.create_sales_order({**values, "delivery_date": None})
 
-	def test_order_against_a_quotation_links_back_to_it_and_its_deal(self):
+	def test_a_quotation_shows_its_deal(self):
 		frappe.set_user("Administrator")
 		deal = make_deal(REP, "Quote Order Mills Test")
 		make_customer("Quote Order Mills Test")
@@ -464,32 +466,10 @@ class TestCreate(FrappeTestCase):
 				"items": [{"item_code": ITEM, "qty": 10, "rate": 120}],
 			}
 		)
-		line = frappe.get_doc("Quotation", quote["name"]).items[0].name
-		order = {"quotation": quote["name"], "delivery_date": add_days(nowdate(), 7), "submit": 1}
-
-		with self.assertRaisesRegex(frappe.ValidationError, "only 10"):
-			create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 11}]})
-		first = create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 4}]})
-
-		made = frappe.get_doc("Sales Order", first["name"])
-		self.assertEqual(
-			(made.items[0].prevdoc_docname, made.items[0].qty, made.items[0].rate),
-			(quote["name"], 4, 120),
-		)
-		if documents.deal_field("Sales Order"):
-			self.assertEqual(made.custom_crm_deal, deal)
 		page = create_api.get_document("Quotation", quote["name"])
-		self.assertEqual(page["status"], "Partially Ordered")
-		self.assertEqual(page["lines"][0]["left_to_order"], 6)
-		self.assertIn(("Sales Order", first["name"]), [(l["doctype"], l["name"]) for l in page["links"]])
-		self.assertIn(("CRM Deal", deal), [(l["doctype"], l["name"]) for l in page["links"]])
-
-		create_api.create_sales_order({**order, "items": [{"quotation_item": line, "qty": 6}]})
-		page = create_api.get_document("Quotation", quote["name"])
-		self.assertEqual(page["status"], "Ordered")
-		self.assertIn("already ordered", page["order_block"])
-		order_page = create_api.get_document("Sales Order", first["name"])
-		self.assertIn(("Quotation", quote["name"]), [(l["doctype"], l["name"]) for l in order_page["links"]])
+		self.assertEqual(page["lines"][0]["left_to_order"], 10)
+		if documents.deal_field("Quotation"):
+			self.assertIn(("CRM Deal", deal), [(l["doctype"], l["name"]) for l in page["links"]])
 
 	def test_print_formats_list_the_usual_one_first_and_leave_out_disabled_ones(self):
 		def add_format(name: str, disabled: int = 0):

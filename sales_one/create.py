@@ -526,10 +526,9 @@ def quotation_doc(values: dict):
 
 
 def sales_order(values: dict) -> dict:
-	"""Make an ERPNext Sales Order for a customer (or the customer of the deal it came from), or against
-	a submitted quotation (``quotation``): saved as a draft for the office to check, or submitted at
-	once (or sent on in its workflow) when ``submit`` is set. ``fields``: the mandatory fields the form
-	asked for (selling.py)."""
+	"""Make an ERPNext Sales Order for a deal, which it has to match: saved as a draft for the office to
+	check, or submitted at once (or sent on in its workflow) when ``submit`` is set. ``fields``: the
+	mandatory fields the form asked for (selling.py)."""
 	from sales_one import selling
 
 	if not isinstance(values, dict):
@@ -538,11 +537,9 @@ def sales_order(values: dict) -> dict:
 	if not delivery:
 		frappe.throw(_("Pick the delivery date."))
 	doc = order_doc(values, delivery)
-	# an order made straight from a deal has to match it; one from a quotation may take a part of it
-	deal = None if values.get("quotation") else _deal_of(values.get("party"))
+	deal = _deal_of(values.get("party"))
 	selling.check_deal(doc, deal)
-	field = deal_field(SALES_ORDER)
-	selling.fill(doc, values.get("fields"), deal or (doc.get(field) if field else None))
+	selling.fill(doc, values.get("fields"), deal)
 	doc.insert()
 	# again: a pricing rule may add a free item on save, and the refusal takes the order back
 	selling.check_deal(doc, deal)
@@ -560,86 +557,23 @@ def order_doc(values: dict, delivery):
 	"""The Sales Order as the form has it, with ERPNext's taxes and totals, not saved."""
 	from sales_one import selling
 
-	address = selling.billed_from(SALES_ORDER, values)
-	if values.get("quotation"):
-		doc = _order_from_quotation(str(values["quotation"]), values.get("items"), delivery)
-		selling.bill_from(doc, address)
-		return doc
 	party = values.get("party")
-	customer = _customer_of(party)
+	customer = _order_customer(party)
 	lines = _lines(values.get("items"))
 	for line in lines:
 		line["delivery_date"] = delivery
 	doc = _selling_doc(
 		SALES_ORDER,
-		{"customer": customer, "order_type": "Sales", "delivery_date": delivery, **address},
+		{
+			"customer": customer,
+			"order_type": "Sales",
+			"delivery_date": delivery,
+			**selling.billed_from(SALES_ORDER, values),
+		},
 		lines,
 	)
 	_link_deal(doc, _deal_of(party))
 	return doc
-
-
-def _order_from_quotation(quotation: str, rows, delivery):
-	"""ERPNext's own Quotation → Sales Order mapping, so each order line points to its quotation line
-	and the quotation's status follows. The quoted rates stay; the rep picks how much of each line to
-	order now (up to what is left), and the order links to the quotation's deal."""
-	from erpnext.selling.doctype.quotation.quotation import make_sales_order
-
-	source = frappe.get_doc(QUOTATION, quotation)
-	source.check_permission("read")
-	if source.quotation_to != "Customer":
-		frappe.throw(
-			_("{0} is for a {1}, not a customer. Order it from ERPNext.").format(
-				quotation, source.quotation_to
-			)
-		)
-	wanted = _quotation_lines(rows)
-	doc = make_sales_order(quotation)
-	mapped = {row.quotation_item: row for row in doc.items}
-	for line, qty in wanted.items():
-		row = mapped.get(line)
-		if not row:
-			frappe.throw(
-				_("A line of {0} is already ordered in full or was removed. Reload the quotation.").format(
-					quotation
-				)
-			)
-		if flt(qty, row.precision("qty")) > flt(row.qty, row.precision("qty")):
-			frappe.throw(
-				_("{0}: only {1} {2} left to order, not {3}.").format(
-					row.item_name or row.item_code, f"{flt(row.qty):g}", row.uom, f"{flt(qty):g}"
-				)
-			)
-	doc.items = [row for row in doc.items if wanted.get(row.quotation_item)]
-	for index, row in enumerate(doc.items, start=1):
-		row.idx = index
-		row.qty = wanted[row.quotation_item]
-		row.delivery_date = delivery
-	doc.delivery_date = delivery
-	_link_deal(doc, source.get(deal_field(QUOTATION)) if deal_field(QUOTATION) else None)
-	_fill_warehouses(doc)
-	doc.run_method("calculate_taxes_and_totals")
-	return doc
-
-
-def _quotation_lines(rows) -> dict:
-	"""{quotation line: qty} from the form; lines left at 0 are not ordered now."""
-	if not isinstance(rows, list) or not rows:
-		frappe.throw(_("Add at least one item."))
-	if len(rows) > MAX_LINES:
-		frappe.throw(_("An order can have up to {0} items; this one has {1}.").format(MAX_LINES, len(rows)))
-	wanted = {}
-	for index, row in enumerate(rows, start=1):
-		if not isinstance(row, dict) or not row.get("quotation_item"):
-			frappe.throw(_("Row {0} has no quotation line.").format(index))
-		qty = flt(row.get("qty"))
-		if qty < 0:
-			frappe.throw(_("Row {0}: the quantity can't be below zero.").format(index))
-		if qty:
-			wanted[str(row["quotation_item"])] = qty
-	if not wanted:
-		frappe.throw(_("Type a quantity above 0 for at least one item."))
-	return wanted
 
 
 def _deal_of(party) -> str | None:
@@ -741,6 +675,13 @@ def _customer_of(party) -> str:
 			)
 		)
 	return customer
+
+
+def _order_customer(party) -> str:
+	"""A sales order is made only from a deal, which it is then held to (selling.check_deal)."""
+	if not _deal_of(party):
+		frappe.throw(_("A sales order is made from a deal. Open the deal and press Order."))
+	return _customer_of(party)
 
 
 def _lines(rows) -> list[dict]:

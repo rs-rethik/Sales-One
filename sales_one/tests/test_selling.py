@@ -28,23 +28,25 @@ class TestSelling(FrappeTestCase):
 		make_property_setter("Sales Order", ASKED, "reqd", 1, "Check", validate_fields_for_doctype=False)
 		frappe.clear_cache(doctype="Sales Order")
 		make_user(REP, "Sales One User", "Sales User", "Employee")
+		self.deal = make_deal(REP, "Selling Start Test")
 		frappe.set_user(REP)
+		create_api.set_record_products("CRM Deal", self.deal, [{"item_code": ITEM, "qty": 5, "rate": 90}])
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="selling_test")
 		frappe.clear_cache(doctype="Sales Order")
 
-	def start(self, doctype="Customer", name=None):
-		return create_api.get_selling_start("Sales Order", doctype, name or self.customer)
+	def start(self, doctype="CRM Deal", name=None):
+		return create_api.get_selling_start("Sales Order", doctype, name or self.deal)
 
 	def order(self, party=None, fields=None, **values):
 		start = {field["fieldname"]: field["value"] for field in self.start(**(party or {}))["fields"]}
 		return create_api.create_sales_order(
 			{
 				"party": {
-					"doctype": (party or {}).get("doctype", "Customer"),
-					"name": (party or {}).get("name", self.customer),
+					"doctype": (party or {}).get("doctype", "CRM Deal"),
+					"name": (party or {}).get("name", self.deal),
 				},
 				"delivery_date": add_days(nowdate(), 7),
 				"items": [{"item_code": ITEM, "qty": 5, "rate": 90}],
@@ -156,7 +158,7 @@ class TestSelling(FrappeTestCase):
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		values = {
-			"party": {"doctype": "Customer", "name": self.customer},
+			"party": {"doctype": "CRM Deal", "name": self.deal},
 			"items": [{"item_code": ITEM, "qty": 5, "rate": 90}],
 		}
 		orders = frappe.db.count("Sales Order")
@@ -202,6 +204,25 @@ class TestSelling(FrappeTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "same item as the Deal"):
 				order(*items)
 		self.assertTrue(order((ITEM, 95))["name"])
+
+	def test_an_order_is_made_only_from_a_deal(self):
+		party = {"doctype": "Customer", "name": self.customer}
+		orders = frappe.db.count("Sales Order")
+		for refused in (
+			lambda: self.start(**party),
+			lambda: create_api.get_selling_start("Sales Order"),
+			lambda: create_api.create_sales_order(
+				{"quotation": "Q-1", "delivery_date": add_days(nowdate(), 7), "items": []}
+			),
+			lambda: create_api.create_sales_order(
+				{"party": party, "delivery_date": add_days(nowdate(), 7), "items": []}
+			),
+			lambda: create_api.get_selling_totals("Sales Order", {"party": party, "items": []}),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "made from a deal"):
+				refused()
+		self.assertEqual(frappe.db.count("Sales Order"), orders)
+		self.assertTrue(create_api.get_selling_start("Quotation", "Customer", self.customer))
 
 	def test_the_next_step_is_the_workflows_for_the_series(self):
 		def move(action, allowed, condition, own=1):

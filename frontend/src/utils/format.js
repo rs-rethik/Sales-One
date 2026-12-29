@@ -69,6 +69,14 @@ export function dueText(value, now = dayjs()) {
 // "29 Dec 2026"; without a date, today.
 export const longDate = (value) => dayjs(value || undefined).format("D MMM YYYY");
 
+// "29 Dec", with the year when it is another one; "" without a date
+export const shortDate = (value) =>
+	!value
+		? ""
+		: dayjs(value).isSame(dayjs(), "year")
+		? dayjs(value).format("D MMM")
+		: longDate(value);
+
 const qtyFormat = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 // "1,250.5 Kgs": stock quantities with the item's unit.
