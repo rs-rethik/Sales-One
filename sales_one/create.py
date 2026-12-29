@@ -496,19 +496,33 @@ def quotation(values: dict) -> dict:
 
 	if not isinstance(values, dict):
 		frappe.throw(_("The quotation didn't arrive whole. Try again."))
+	doc = quotation_doc(values)
+	selling.fill(doc, values.get("fields"))
+	doc.insert()
+	selling.advance(doc)
+	return {"doctype": QUOTATION, "name": doc.name, "state": selling.state_of(doc)}
+
+
+def quotation_doc(values: dict):
+	"""The Quotation as the form has it, with ERPNext's taxes and totals, not saved."""
+	from sales_one import selling
+
 	party = values.get("party")
 	customer = _customer_of(party)
 	valid_till = _future_date(values.get("valid_till"), _("Valid till"))
 	doc = _selling_doc(
 		QUOTATION,
-		{"quotation_to": "Customer", "party_name": customer, "order_type": "Sales", "valid_till": valid_till},
+		{
+			"quotation_to": "Customer",
+			"party_name": customer,
+			"order_type": "Sales",
+			"valid_till": valid_till,
+			**selling.billed_from(QUOTATION, values),
+		},
 		_lines(values.get("items")),
 	)
 	_link_deal(doc, _deal_of(party))
-	selling.fill(doc, values.get("fields"))
-	doc.insert()
-	selling.advance(doc)
-	return {"doctype": QUOTATION, "name": doc.name, "state": selling.state_of(doc)}
+	return doc
 
 
 def sales_order(values: dict) -> dict:
@@ -523,24 +537,10 @@ def sales_order(values: dict) -> dict:
 	delivery = _future_date(values.get("delivery_date"), _("Delivery date"))
 	if not delivery:
 		frappe.throw(_("Pick the delivery date."))
+	doc = order_doc(values, delivery)
 	# an order made straight from a deal has to match it; one from a quotation may take a part of it
-	deal = None
-	if values.get("quotation"):
-		doc = _order_from_quotation(str(values["quotation"]), values.get("items"), delivery)
-	else:
-		party = values.get("party")
-		customer = _customer_of(party)
-		lines = _lines(values.get("items"))
-		for line in lines:
-			line["delivery_date"] = delivery
-		doc = _selling_doc(
-			SALES_ORDER,
-			{"customer": customer, "order_type": "Sales", "delivery_date": delivery},
-			lines,
-		)
-		deal = _deal_of(party)
-		_link_deal(doc, deal)
-		selling.check_deal(doc, deal)
+	deal = None if values.get("quotation") else _deal_of(values.get("party"))
+	selling.check_deal(doc, deal)
 	field = deal_field(SALES_ORDER)
 	selling.fill(doc, values.get("fields"), deal or (doc.get(field) if field else None))
 	doc.insert()
@@ -554,6 +554,29 @@ def sales_order(values: dict) -> dict:
 		"docstatus": doc.docstatus,
 		"state": selling.state_of(doc),
 	}
+
+
+def order_doc(values: dict, delivery):
+	"""The Sales Order as the form has it, with ERPNext's taxes and totals, not saved."""
+	from sales_one import selling
+
+	address = selling.billed_from(SALES_ORDER, values)
+	if values.get("quotation"):
+		doc = _order_from_quotation(str(values["quotation"]), values.get("items"), delivery)
+		selling.bill_from(doc, address)
+		return doc
+	party = values.get("party")
+	customer = _customer_of(party)
+	lines = _lines(values.get("items"))
+	for line in lines:
+		line["delivery_date"] = delivery
+	doc = _selling_doc(
+		SALES_ORDER,
+		{"customer": customer, "order_type": "Sales", "delivery_date": delivery, **address},
+		lines,
+	)
+	_link_deal(doc, _deal_of(party))
+	return doc
 
 
 def _order_from_quotation(quotation: str, rows, delivery):
