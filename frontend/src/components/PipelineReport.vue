@@ -1,5 +1,5 @@
 <template>
-	<section class="panel overflow-hidden">
+	<section class="panel overflow-clip">
 		<header class="flex flex-wrap items-center gap-2 px-4 py-3">
 			<label for="report-group" class="text-sm font-medium text-ink-gray-7">Group by</label>
 			<select
@@ -40,18 +40,20 @@
 			</div>
 		</header>
 		<table class="w-full table-fixed text-left text-sm">
-			<thead class="bg-surface-gray-1 text-ink-gray-6">
+			<thead class="pinned-head">
 				<tr>
 					<th class="w-[34%]">{{ groupLabel }}</th>
 					<th><span class="sr-only">Share</span></th>
 					<th class="w-20 text-right">{{ isDeal ? "Deals" : "Leads" }}</th>
-					<th class="w-16 text-right">%</th>
+					<th class="w-28 whitespace-nowrap text-right">
+						% of {{ measured === "value" ? "value" : isDeal ? "deals" : "leads" }}
+					</th>
 					<th v-if="isDeal" class="w-36 text-right">Value</th>
 				</tr>
 			</thead>
 			<tbody>
 				<tr
-					v-for="row in report.rows"
+					v-for="row in sorted"
 					:key="row.key"
 					class="cursor-pointer border-t border-outline-gray-1 hover:bg-surface-gray-1"
 					@click="emit('pick', row)"
@@ -112,8 +114,9 @@
 <script setup>
 // The Pipeline added up by stage, owner, territory and so on. A row opens its records in the list.
 import dayjs from "dayjs";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { rupees } from "@/utils/format";
+import { listOf } from "@/utils/pipelineView";
 
 const props = defineProps({
 	doctype: { type: String, required: true },
@@ -148,8 +151,18 @@ const byMonth = computed(() =>
 const groupLabel = computed(
 	() => GROUPS[props.doctype].find(([field]) => field === props.report.group_by)?.[1]
 );
-const measure = ref("count");
+// kept with the grouping: this is made anew each time the report loads
+const measure = computed({
+	get: () => listOf(props.doctype).measure,
+	set: (value) => (listOf(props.doctype).measure = value),
+});
 const measured = computed(() => (isDeal.value ? measure.value : "count"));
+// the biggest first, by what the bars show; months stay in their order
+const sorted = computed(() =>
+	byMonth.value
+		? props.report.rows
+		: [...props.report.rows].sort((a, b) => b[measured.value] - a[measured.value])
+);
 const top = computed(() => Math.max(1, ...props.report.rows.map((row) => row[measured.value])));
 
 const name = (row) =>

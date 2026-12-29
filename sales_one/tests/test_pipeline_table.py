@@ -6,7 +6,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
-from sales_one import pipeline, pipeline_filters
+from sales_one import pipeline, team
 from sales_one.activity import DEAL, LEAD
 from sales_one.api import pipeline as api
 from sales_one.tests.utils import make_user
@@ -33,7 +33,7 @@ class TestPipelineTable(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def deal(self, title, value, status, closing, owner=OWNER):
+	def deal(self, title, value, status, closing, owner=OWNER, **more):
 		"""A row as Frappe CRM leaves it, without its save hooks."""
 		doc = frappe.get_doc(
 			{
@@ -44,6 +44,7 @@ class TestPipelineTable(FrappeTestCase):
 				"deal_value": value,
 				"deal_owner": owner,
 				"expected_closure_date": closing,
+				**more,
 			}
 		)
 		doc.creation = doc.modified = frappe.utils.now()
@@ -76,6 +77,8 @@ class TestPipelineTable(FrappeTestCase):
 		cases = [
 			(["status", "is", self.second], {self.big}),
 			(["status", "is not", self.second], {self.small, self.bare}),
+			(["status", "is", [self.open, self.second]], mine),
+			(["status", "is not", [self.open, self.second]], set()),
 			(["organization", "contains", "table b"], {self.big, self.bare}),
 			(["deal_value", ">=", "1000"], {self.small, self.big}),
 			(["deal_value", "<=", "1000"], {self.small, self.bare}),
@@ -99,6 +102,9 @@ class TestPipelineTable(FrappeTestCase):
 			["lost_notes", "contains", "x"],
 			["status", ">=", "a"],
 			["status", "is", ""],
+			["status", "is", []],
+			["status", "is", [["a"]]],
+			["status", "is", ["a"] * 101],
 			["creation", ">=", "not a date"],
 			["creation", "within", "forever"],
 			["status"],
@@ -130,6 +136,17 @@ class TestPipelineTable(FrappeTestCase):
 		months = [r.key for r in api.get_report(DEAL, group_by="expected_closure_date")["rows"]]
 		self.assertEqual((months[0], months[-1]), (nowdate()[:7], ""))
 		self.assertRaises(frappe.ValidationError, api.get_report, DEAL, group_by="name")
+
+	def test_another_currency_counts_at_its_rate(self):
+		dollars = self.deal("SO Table Dollars", 100, self.open, None, currency="USD", exchange_rate=90)
+		answer = api.get_table(DEAL, sort="deal_value")
+		self.assertEqual([r.name for r in answer["rows"]][:3], [self.big, dollars, self.small])
+		self.assertEqual(answer["value"], 100000)
+		self.assertEqual(api.get_report(DEAL)["rows"][0].value, 10000)
+		board = api.get_deals()
+		self.assertEqual((board["value"], board["columns"][0]["value"]), (100000, 10000))
+		self.assertEqual(set(self.names(["deal_value", ">=", "5000"])), {self.big, dollars})
+		self.assertEqual(team._deals_by_owner([OWNER], pipeline.OPEN_TYPES), {OWNER: (4, 100000)})
 
 	def test_choices_come_from_the_users_own_records(self):
 		fields = {f["field"]: f for f in api.get_filter_fields(DEAL)}

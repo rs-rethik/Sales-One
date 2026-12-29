@@ -1,7 +1,7 @@
 <template>
-	<!-- folded: a rail with the unread count -->
+	<!-- folded, or no chats to show: a rail with the unread count -->
 	<aside
-		v-if="!dock.open"
+		v-if="!dock.open || (empty && !dock.wanted)"
 		class="flex w-[3.25rem] shrink-0 flex-col items-center gap-1 border-l border-outline-gray-1 bg-surface-base pt-2.5"
 		aria-label="Chat"
 	>
@@ -11,7 +11,7 @@
 			:aria-label="
 				chats.counts.unread ? `Open chat, ${chats.counts.unread} unread` : 'Open chat'
 			"
-			@click="dock.open = true"
+			@click="unfold"
 		>
 			<LucideMessageCircle class="size-[18px]" />
 			<span
@@ -56,7 +56,7 @@
 					class="dock-button"
 					aria-label="Hide chat"
 					title="Hide chat"
-					@click="dock.open = false"
+					@click="fold"
 				>
 					<LucidePanelRightClose class="size-4" />
 				</button>
@@ -129,6 +129,27 @@ const isLinked = (chat) =>
 	Boolean(record.value && chat && chat[record.value.field] === record.value.name);
 
 const related = ref([]);
+
+// An inbox with no chats has nothing to put in a panel, so it stays a rail until it is opened by hand
+// or a chat comes. What it was last time is remembered, so the page doesn't move while chats load.
+const EMPTY_KEY = "sales_one_chat_empty";
+const wasEmpty = localStorage.getItem(EMPTY_KEY) === "1";
+const filtered = computed(() => Object.values(chats.filter).some(Boolean));
+const none = computed(() => !chats.rows.length && !chats.error && !filtered.value);
+watch([() => chats.loaded, none], ([loaded, value]) => {
+	if (loaded && !filtered.value) localStorage.setItem(EMPTY_KEY, value ? "1" : "0");
+});
+const empty = computed(
+	() => none.value && (chats.loaded || wasEmpty) && !dock.chat && !related.value.length
+);
+function unfold() {
+	dock.open = true;
+	dock.wanted = true;
+}
+function fold() {
+	dock.open = false;
+	dock.wanted = false;
+}
 let asked = 0;
 watch(
 	() => record.value?.name,

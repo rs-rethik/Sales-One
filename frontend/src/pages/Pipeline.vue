@@ -3,7 +3,7 @@
 	<PageBody
 		title="Pipeline"
 		:subtitle="subtitle"
-		width="lg"
+		width="full"
 		hero
 		:create="
 			!phone && boot.can_create?.[LEAD] !== false
@@ -116,7 +116,7 @@
 			</div>
 			<PipelineFilters v-if="!phone" v-model="filtering" :doctype="doctype" />
 			<!-- deals or leads: the user's own choice, always in sight; won and lost are in Filter -->
-			<PillTabs v-if="phone" v-model="kind" :tabs="tabs.slice(0, 2)" aria-label="Show" />
+			<PillTabs v-if="phone" v-model="kind" :tabs="tabs" aria-label="Show" />
 			<p v-if="phone" class="flex items-center gap-2 text-sm text-ink-gray-6">
 				<span class="min-w-0 flex-1 truncate">{{ filterSummary }}</span>
 				<button
@@ -149,10 +149,10 @@
 							: 'md:flex-row md:flex-wrap md:items-center md:gap-x-5'
 					"
 				>
-					<PillTabs v-if="!phone" v-model="view" :tabs="tabs" aria-label="Show" />
-					<!-- a phone's closed deals: won or lost, the latest first -->
-					<section v-if="phone && kind === 'open'" class="flex flex-col gap-2">
-						<h3 class="text-sm font-semibold text-ink-gray-8">Deals</h3>
+					<PillTabs v-if="!phone" v-model="kind" :tabs="tabs" aria-label="Show" />
+					<!-- deals: the open ones, or the won or lost ones, the latest first -->
+					<section v-if="kind === 'open'" class="flex flex-col gap-2">
+						<h3 v-if="phone" class="text-sm font-semibold text-ink-gray-8">Deals</h3>
 						<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Deals">
 							<button
 								v-for="option in DEAL_VIEWS"
@@ -314,6 +314,7 @@
 		</PipelineTable>
 		<PipelineReport
 			v-else-if="shape === 'report' && board"
+			class="w-full max-w-6xl"
 			:doctype="doctype"
 			:report="board"
 			@group="(field) => (list.groupBy = field)"
@@ -515,7 +516,7 @@ const emptyText = computed(() => {
 });
 // a person picked on Team is a filter here, and a chip like any other
 if (!phone.value && owner.value) {
-	list.value.filters = [["deal_owner", "is", owner.value]];
+	list.value.filters = [["deal_owner", "is", [owner.value]]];
 	owner.value = "";
 }
 const needFields = () =>
@@ -539,7 +540,7 @@ function showGroup(row) {
 	else if (month) {
 		const first = dayjs(`${row.key}-01`);
 		others.push([field, ">=", day(first)], [field, "<=", day(first.endOf("month"))]);
-	} else others.push([field, "is", row.key]);
+	} else others.push([field, "is", [row.key]]);
 	list.value.filters = others;
 	layout.value = "list";
 }
@@ -631,11 +632,9 @@ const tabs = computed(() => [
 		label: "Leads",
 		count: reach.value === "mine" ? ui.counts.leads : undefined,
 	},
-	{ value: "won", label: "Won" },
-	{ value: "lost", label: "Lost" },
 ]);
 
-// a phone's row: deals (open, won or lost, picked in Filter) or leads
+// deals (open, won or lost, picked beside it, or in a phone's Filter) or leads
 const kind = computed({
 	get: () => (view.value === "leads" ? "leads" : "open"),
 	set: (value) => (view.value = value),
@@ -789,7 +788,7 @@ function shift(row, from, to) {
 	to.count += 1;
 	for (const column of [from, to]) {
 		if ("value" in column)
-			column.value = column.rows.reduce((sum, r) => sum + (r.deal_value || 0), 0);
+			column.value = column.rows.reduce((sum, r) => sum + (r.base_value || 0), 0);
 	}
 }
 
