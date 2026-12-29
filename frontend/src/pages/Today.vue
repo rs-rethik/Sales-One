@@ -180,7 +180,7 @@
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import HomeFigures from "@/components/HomeFigures.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import RecordList from "@/components/RecordList.vue";
@@ -190,11 +190,13 @@ import StockSheet from "@/components/StockSheet.vue";
 import TaskList from "@/components/TaskList.vue";
 import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
+import { isRoomy } from "@/desktop";
 import { openCompose, refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { useKept } from "@/utils/kept";
 import { toast } from "@/utils/toast";
 
+const router = useRouter();
 const now = ref(dayjs());
 const {
 	data,
@@ -332,11 +334,17 @@ function recordOf(task) {
 }
 
 function openTask(task) {
-	if (recordOf(task)) shown.value = recordOf(task);
+	if (recordOf(task)) openRecord(recordOf(task));
 }
 
+// a phone opens a quick look first, a larger screen the record itself
 function openRecord(record) {
-	shown.value = record;
+	if (isRoomy.value)
+		router.push({
+			name: record.doctype === "CRM Lead" ? "Lead" : "Deal",
+			params: { name: record.name },
+		});
+	else shown.value = record;
 }
 
 function message(task) {
