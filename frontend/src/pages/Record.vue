@@ -168,11 +168,13 @@
 					v-if="canEditDetails && !record.converted"
 					class="mb-3 flex items-center gap-2"
 				>
-					<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">Lead details</h2>
+					<h2 class="flex-1 text-sm font-semibold text-ink-gray-8">
+						{{ kind }} details
+					</h2>
 					<button
 						type="button"
 						class="tap flex items-center gap-1 rounded-control bg-brand-soft px-3 py-1.5 text-sm font-medium text-brand-ink active:opacity-80"
-						aria-label="Edit the lead's details"
+						:aria-label="`Edit the ${kind.toLowerCase()}'s details`"
 						@click="editDetails"
 					>
 						<LucidePencil class="size-4" /> Edit
@@ -340,7 +342,7 @@ const {
 	() => get("sales_one.api.pipeline.get_record", { doctype, name: props.name }),
 	`This ${kind.toLowerCase()} couldn't be opened. It may have been removed, or you may not have access.`
 );
-// Back from Edit lead opens the tab it was opened from (editDetails)
+// Back from the edit form opens the tab it was opened from (editDetails)
 const tab = ref(window.history.state?.tab || "activity");
 const moving = ref(false);
 const assigning = ref(false);
@@ -448,10 +450,13 @@ const details = computed(() => {
 	].filter((item) => item.value);
 });
 
-const canEditDetails = computed(() => doctype === "CRM Lead" && record.value?.can_edit);
+const canEditDetails = computed(() => record.value?.can_edit);
 function editDetails() {
 	window.history.replaceState({ ...window.history.state, tab: tab.value }, "");
-	router.push({ name: "EditLead", params: { name: props.name } });
+	router.push({
+		name: doctype === "CRM Lead" ? "EditLead" : "EditDeal",
+		params: { name: props.name },
+	});
 }
 
 async function load() {

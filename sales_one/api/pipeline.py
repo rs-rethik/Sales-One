@@ -6,6 +6,7 @@ import frappe
 from sales_one import (
 	access,
 	assignment,
+	deal_edit,
 	lead_edit,
 	pipeline,
 	pipeline_filters,
@@ -172,6 +173,20 @@ def update_lead(name: str, values: dict) -> dict:
 	"""Change a lead's details (lead_edit.save checks write access)."""
 	access.require_user()
 	return lead_edit.save(name, values)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_deal_details(name: str) -> dict:
+	"""A deal's details for its edit form (deal_edit.details checks write access)."""
+	access.require_user()
+	return deal_edit.details(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_deal(name: str, values: dict) -> dict:
+	"""Change a deal's details (deal_edit.save checks write access)."""
+	access.require_user()
+	return deal_edit.save(name, values)
 
 
 @frappe.whitelist(methods=["POST"])
