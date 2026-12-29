@@ -1,184 +1,213 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody title="New lead" subtitle="Someone you will follow up" back="Back" width="form">
-			<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
-			<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
-				<PhotoUpload
-					:key="cardKey"
-					v-model="cardPhoto"
-					compact
-					file-name="visiting-card.jpg"
-					prompt="Scan a visiting card"
-					action="Scan card"
-					replace-label="Retake"
-					alt="Visiting card"
-					:icon="LucideContact"
-					@uploaded="readCard"
-					@removed="removeCard"
-				/>
-				<!-- the back often has what the front lacks (a GSTIN, an address): it fills only empty fields -->
-				<PhotoUpload
-					v-if="cardPhoto && (cardBack || cardRead !== null)"
-					:key="`back-${cardKey}`"
-					v-model="cardBack"
-					compact
-					file-name="visiting-card-back.jpg"
-					prompt="Back of the card · optional"
-					action="Scan the other side"
-					replace-label="Retake"
-					alt="Back of the visiting card"
-					:icon="LucideContact"
-					@uploaded="readCard"
-				/>
-				<!-- reading is a step of its own: an upload that worked can still be unreadable -->
-				<p
-					v-if="cardStatus"
-					class="flex items-center gap-1.5 px-1 text-sm"
-					:class="cardRead === false ? 'text-ink-amber-8' : 'text-ink-gray-7'"
-					aria-live="polite"
-				>
-					<LucideLoaderCircle
-						v-if="cardRead === null"
-						class="size-4 shrink-0 animate-spin"
+		<PageBody
+			title="New lead"
+			subtitle="Someone you will follow up"
+			back="Back"
+			:width="isRoomy ? 'lg' : 'sm'"
+		>
+			<div class="form-page flex flex-col gap-4">
+				<!-- a visiting card: read where the site has Sales One's AI key; its details fill empty fields -->
+				<div v-if="formOptions.can_read_cards" class="flex flex-col gap-1.5">
+					<PhotoUpload
+						:key="cardKey"
+						v-model="cardPhoto"
+						compact
+						file-name="visiting-card.jpg"
+						prompt="Scan a visiting card"
+						action="Scan card"
+						replace-label="Retake"
+						alt="Visiting card"
+						:icon="LucideContact"
+						@uploaded="readCard"
+						@removed="removeCard"
 					/>
-					<LucideSparkles v-else-if="cardRead" class="size-4 shrink-0" />
-					<LucideCircleAlert v-else class="size-4 shrink-0" />
-					{{ cardStatus }}
-				</p>
-			</div>
-			<FormField v-slot="{ id }" label="Mobile" :hint="mobileHint">
-				<MobileInput :id="id" v-model="form.mobile_no" />
-			</FormField>
-			<ExistingRecord
-				v-if="found"
-				:found="found"
-				:new-lead-allowed="!blocked"
-				@deal="
-					router.push({
-						name: 'NewDeal',
-						query: { organization: found.organization, mobile: form.mobile_no },
-					})
-				"
-			/>
-			<!-- the number is on one or more ERPNext customers: their details fill the form -->
-			<section v-if="customers.length && !found" class="panel flex flex-col">
-				<p class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6">
-					{{
-						customers.length === 1
-							? "Found in customers"
-							: `On ${customers.length} customers — pick one`
-					}}
-				</p>
-				<button
-					v-for="row in customers"
-					:key="row.customer"
-					type="button"
-					class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-					:aria-pressed="chosen === row.customer"
-					@click="fill(row)"
-				>
-					<InitialsAvatar :name="row.organization" size="sm" />
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-base text-ink-gray-9">{{
-							row.organization
-						}}</span>
-						<span class="truncate text-sm text-ink-gray-6">{{
-							[row.first_name, row.city, row.email].filter(Boolean).join(" · ") ||
-							"No other details saved"
-						}}</span>
-					</span>
-					<LucideCheck
-						v-if="chosen === row.customer"
-						class="size-5 shrink-0 text-brand-ink"
+					<!-- the back often has what the front lacks (a GSTIN, an address): it fills only empty fields -->
+					<PhotoUpload
+						v-if="cardPhoto && (cardBack || cardRead !== null)"
+						:key="`back-${cardKey}`"
+						v-model="cardBack"
+						compact
+						file-name="visiting-card-back.jpg"
+						prompt="Back of the card · optional"
+						action="Scan the other side"
+						replace-label="Retake"
+						alt="Back of the visiting card"
+						:icon="LucideContact"
+						@uploaded="readCard"
 					/>
-				</button>
-			</section>
-			<!-- one column on a phone, two with more room -->
-			<div class="grid gap-4 md:grid-cols-2">
-				<FormField v-slot="{ id }" label="Name">
-					<input
-						:id="id"
-						v-model="form.first_name"
-						type="text"
-						class="field"
-						placeholder="Senthil Kumar"
-					/>
-				</FormField>
-				<FormField v-slot="{ id }" label="Job title · optional">
-					<input
-						:id="id"
-						v-model="form.job_title"
-						type="text"
-						class="field"
-						placeholder="Purchase Manager"
-					/>
-				</FormField>
-				<!-- the GST name replaces what was typed: the lead carries the registered name -->
-				<GstinField v-model="form.gstin" @found="onGstFound" />
-				<FormField v-slot="{ id }" label="Company">
-					<CompanyInput
-						:id="id"
-						v-model="form.organization"
-						:locked="companyFromGst"
-						placeholder="Velan Fabrics"
-					/>
-				</FormField>
-				<!-- as the visitor app's gate asks: the state, then a city from its list or typed -->
-				<div class="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
-					<FormField v-slot="{ id }" label="State">
-						<SelectField
-							:id="id"
-							:model-value="form.state"
-							:options="formOptions.places.states"
-							@update:model-value="pickState"
-							label="State"
-							placeholder="Pick the state"
+					<!-- reading is a step of its own: an upload that worked can still be unreadable -->
+					<p
+						v-if="cardStatus"
+						class="flex items-center gap-1.5 px-1 text-sm"
+						:class="cardRead === false ? 'text-ink-amber-8' : 'text-ink-gray-7'"
+						aria-live="polite"
+					>
+						<LucideLoaderCircle
+							v-if="cardRead === null"
+							class="size-4 shrink-0 animate-spin"
 						/>
-					</FormField>
-					<FormField v-slot="{ id }" label="City">
-						<SelectField
-							:id="id"
-							v-model="form.city"
-							:options="cityOptions"
-							label="City"
-							placeholder="Pick the city"
-							allow-custom
-						/>
-					</FormField>
+						<LucideSparkles v-else-if="cardRead" class="size-4 shrink-0" />
+						<LucideCircleAlert v-else class="size-4 shrink-0" />
+						{{ cardStatus }}
+					</p>
 				</div>
-				<FormField v-slot="{ id }" label="Email">
-					<EmailInput :id="id" v-model="form.email" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Source">
-					<SelectField
-						:id="id"
-						v-model="form.source"
-						:options="formOptions.sources"
-						label="Source"
-						placeholder="Not known"
-						allow-empty
-					/>
-				</FormField>
-				<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
-				<FormField
-					v-if="atEvent"
-					v-slot="{ id }"
-					label="Exhibition / Event name"
-					hint="Set by the office for the current event."
-				>
-					<LockedText :id="id" :text="formOptions.event.name || 'Not set yet'" />
-				</FormField>
+				<div class="form-columns">
+					<div>
+						<FormCard ref="person" title="Contact">
+							<FormField v-slot="{ id }" label="Mobile" :hint="mobileHint">
+								<MobileInput :id="id" v-model="form.mobile_no" />
+							</FormField>
+							<ExistingRecord
+								v-if="found"
+								:found="found"
+								:new-lead-allowed="!blocked"
+								@deal="
+									router.push({
+										name: 'NewDeal',
+										query: {
+											organization: found.organization,
+											mobile: form.mobile_no,
+										},
+									})
+								"
+							/>
+							<!-- the number is on one or more ERPNext customers: their details fill the form -->
+							<section v-if="customers.length && !found" class="panel flex flex-col">
+								<p class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6">
+									{{
+										customers.length === 1
+											? "Found in customers"
+											: `On ${customers.length} customers — pick one`
+									}}
+								</p>
+								<button
+									v-for="row in customers"
+									:key="row.customer"
+									type="button"
+									class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+									:aria-pressed="chosen === row.customer"
+									@click="fill(row)"
+								>
+									<InitialsAvatar :name="row.organization" size="sm" />
+									<span class="flex min-w-0 flex-1 flex-col">
+										<span class="truncate text-base text-ink-gray-9">{{
+											row.organization
+										}}</span>
+										<span class="truncate text-sm text-ink-gray-6">{{
+											[row.first_name, row.city, row.email]
+												.filter(Boolean)
+												.join(" · ") || "No other details saved"
+										}}</span>
+									</span>
+									<LucideCheck
+										v-if="chosen === row.customer"
+										class="size-5 shrink-0 text-brand-ink"
+									/>
+								</button>
+							</section>
+							<div class="grid gap-4 md:grid-cols-2">
+								<FormField v-slot="{ id }" label="Name">
+									<input
+										:id="id"
+										v-model="form.first_name"
+										type="text"
+										class="field"
+										placeholder="Senthil Kumar"
+									/>
+								</FormField>
+								<FormField v-slot="{ id }" label="Job title · optional">
+									<input
+										:id="id"
+										v-model="form.job_title"
+										type="text"
+										class="field"
+										placeholder="Purchase Manager"
+									/>
+								</FormField>
+								<FormField v-slot="{ id }" label="Email" class="md:col-span-2">
+									<EmailInput :id="id" v-model="form.email" />
+								</FormField>
+							</div>
+						</FormCard>
+						<FormCard title="Company">
+							<div class="grid gap-4 md:grid-cols-2">
+								<!-- the GST name replaces what was typed: the lead carries the registered name -->
+								<GstinField v-model="form.gstin" @found="onGstFound" />
+								<FormField v-slot="{ id }" label="Company">
+									<CompanyInput
+										:id="id"
+										v-model="form.organization"
+										:locked="companyFromGst"
+										placeholder="Velan Fabrics"
+									/>
+								</FormField>
+								<!-- as the visitor app's gate asks: the state, then a city from its list or typed -->
+								<div class="grid grid-cols-2 gap-3 md:col-span-2 md:gap-4">
+									<FormField v-slot="{ id }" label="State">
+										<SelectField
+											:id="id"
+											:model-value="form.state"
+											:options="formOptions.places.states"
+											@update:model-value="pickState"
+											label="State"
+											placeholder="Pick the state"
+										/>
+									</FormField>
+									<FormField v-slot="{ id }" label="City">
+										<SelectField
+											:id="id"
+											v-model="form.city"
+											:options="cityOptions"
+											label="City"
+											placeholder="Pick the city"
+											allow-custom
+										/>
+									</FormField>
+								</div>
+							</div>
+						</FormCard>
+					</div>
+					<div>
+						<FormCard title="Lead">
+							<!-- CRM Lead's own Lead Temperature, required on every lead -->
+							<FormField v-slot="{ id }" label="Lead temperature">
+								<ChoicePills
+									:id="id"
+									v-model="form.lead_temperature"
+									:options="['Hot', 'Warm', 'Cold']"
+									aria-label="Lead temperature"
+								/>
+							</FormField>
+							<FormField v-slot="{ id }" label="Source">
+								<SelectField
+									:id="id"
+									v-model="form.source"
+									:options="formOptions.sources"
+									label="Source"
+									placeholder="Not known"
+									allow-empty
+								/>
+							</FormField>
+							<!-- met at an exhibition: the current event from Sales One Settings, locked for now -->
+							<FormField
+								v-if="atEvent"
+								v-slot="{ id }"
+								label="Exhibition / Event name"
+								hint="Set by the office for the current event."
+							>
+								<LockedText
+									:id="id"
+									:text="formOptions.event.name || 'Not set yet'"
+								/>
+							</FormField>
+						</FormCard>
+						<FormCard>
+							<CaptureProducts v-model="items" simple />
+						</FormCard>
+					</div>
+				</div>
 			</div>
-			<!-- CRM Lead's own Lead Temperature, required on every lead -->
-			<FormField v-slot="{ id }" label="Lead temperature">
-				<ChoicePills
-					:id="id"
-					v-model="form.lead_temperature"
-					:options="['Hot', 'Warm', 'Cold']"
-					aria-label="Lead temperature"
-				/>
-			</FormField>
-			<CaptureProducts v-model="items" simple />
 		</PageBody>
 		<FormFooter
 			label="Save lead"
@@ -201,13 +230,14 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CaptureProducts from "@/components/CaptureProducts.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CompanyInput from "@/components/CompanyInput.vue";
 import ExistingRecord from "@/components/ExistingRecord.vue";
 import EmailInput from "@/components/EmailInput.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import GstinField from "@/components/GstinField.vue";
@@ -219,6 +249,7 @@ import PhotoUpload from "@/components/PhotoUpload.vue";
 import LucideContact from "~icons/lucide/contact";
 import SelectField from "@/components/SelectField.vue";
 import { boot } from "@/boot";
+import { isDesktop, isRoomy } from "@/desktop";
 import { refreshCounts } from "@/ui";
 import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
@@ -457,6 +488,10 @@ async function save() {
 		saving.value = false;
 	}
 }
+
+// a laptop has a keyboard: typing starts in the first box. On a phone it would cover the form.
+const person = ref(null);
+onMounted(() => isDesktop.value && person.value.$el.querySelector("input")?.focus());
 
 // the home state first (Visitor Settings), as most leads are local
 loadFormOptions()

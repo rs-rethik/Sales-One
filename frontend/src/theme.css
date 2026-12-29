@@ -263,8 +263,8 @@ body {
 }
 
 /* Every page sits in one frame, so its left edge is the same on every screen. Inside it a list page
-   takes the full width, and a record (page-col-md) or a form (page-col-sm) a narrower column:
-   centred on phones and tablets, at the frame's left edge beside the sidebar. */
+   takes the full width, and a record (page-col-md) or a form (page-col-sm) a narrower one in the
+   middle. */
 .page-frame {
 	width: 100%;
 	max-width: 72rem;
@@ -301,21 +301,9 @@ body {
 .page-col-md {
 	max-width: 48rem;
 }
-/* a two-column form: one narrow column on a phone */
-.page-col-form {
-	max-width: 36rem;
-}
-@media (min-width: 768px) {
-	.page-col-form {
-		max-width: 48rem;
-	}
-}
 @media (min-width: 1024px) {
 	.page-frame {
 		padding-inline: 1.5rem;
-	}
-	.page-col {
-		margin-inline: 0;
 	}
 	/* the docked chat (ChatDock.vue) already narrows the page: a list or record takes all of it */
 	.page-col-md {
@@ -585,6 +573,28 @@ select.field {
 	.desk-card > .panel:not(.border-dashed) {
 		border: 0;
 		padding: 0;
+	}
+}
+
+/* A form in cards (New lead, Edit lead, Edit deal): two columns where there is room, which the docked
+   chat takes away on a small laptop, so the page's own width decides. */
+.form-page {
+	container-type: inline-size;
+}
+.form-columns {
+	display: grid;
+	gap: 1rem;
+	align-items: start;
+}
+.form-columns > * {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	min-width: 0;
+}
+@container (min-width: 52rem) {
+	.form-columns {
+		grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
 	}
 }
 

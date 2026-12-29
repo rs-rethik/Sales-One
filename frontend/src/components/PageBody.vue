@@ -88,7 +88,7 @@ const props = defineProps({
 	// a main page: its title (and its #hero slot, e.g. figures) at the head of the page (HeroBand)
 	hero: { type: Boolean, default: false },
 });
-const widths = { sm: "page-col-sm", md: "page-col-md", form: "page-col-form", lg: "", full: "" };
+const widths = { sm: "page-col-sm", md: "page-col-md", lg: "", full: "" };
 const router = useRouter();
 const route = useRoute();
 

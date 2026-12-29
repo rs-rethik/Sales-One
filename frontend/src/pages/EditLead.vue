@@ -5,7 +5,7 @@
 			:subtitle="lead?.title"
 			back="Back"
 			:back-to="leadPage"
-			width="sm"
+			:width="isRoomy ? 'lg' : 'sm'"
 		>
 			<div v-if="loading" class="flex flex-col gap-4" aria-busy="true">
 				<div
@@ -19,89 +19,112 @@
 				<Button @click="load">Try again</Button>
 			</div>
 			<template v-else>
-				<FormField v-slot="{ id }" label="Mobile" :hint="looking ? LOOKING : ''">
-					<MobileInput :id="id" v-model="form.mobile_no" />
-				</FormField>
-				<section
-					v-if="found"
-					role="status"
-					class="flex flex-col items-start gap-3 rounded-card bg-surface-amber-1 p-4"
-				>
-					<p class="text-base text-ink-gray-9">{{ foundText }}</p>
-					<Button v-if="foundPage" @click="router.push(foundPage)">
-						Open the {{ found.kind }}
-					</Button>
-				</section>
-				<FormField v-slot="{ id }" label="Name">
-					<input
-						:id="id"
-						v-model="form.first_name"
-						type="text"
-						class="field"
-						placeholder="Senthil Kumar"
-					/>
-				</FormField>
-				<FormField v-slot="{ id }" label="Job title · optional">
-					<input
-						:id="id"
-						v-model="form.job_title"
-						type="text"
-						class="field"
-						placeholder="Purchase Manager"
-					/>
-				</FormField>
-				<GstinField v-model="form.gstin" @found="onGstFound" />
-				<FormField v-slot="{ id }" label="Company">
-					<CompanyInput
-						:id="id"
-						v-model="form.organization"
-						:locked="companyLocked"
-						placeholder="Velan Fabrics"
-					/>
-				</FormField>
-				<!-- the territory decides who sees the lead: shown, not changed here -->
-				<FormField
-					v-if="lead.territory"
-					v-slot="{ id }"
-					label="Territory"
-					hint="Set when the lead was made. It can't be changed here."
-				>
-					<LockedText :id="id" :text="lead.territory" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Email">
-					<EmailInput :id="id" v-model="form.email" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Source">
-					<SelectField
-						:id="id"
-						v-model="form.source"
-						:options="sources"
-						label="Source"
-						placeholder="Not known"
-						allow-empty
-					/>
-				</FormField>
-				<FormField
-					v-if="atEvent"
-					v-slot="{ id }"
-					label="Exhibition / Event name"
-					hint="Set by the office."
-				>
-					<LockedText :id="id" :text="eventName || 'Not set yet'" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Lead temperature">
-					<ChoicePills
-						:id="id"
-						v-model="form.lead_temperature"
-						:options="['Hot', 'Warm', 'Cold']"
-						aria-label="Lead temperature"
-					/>
-				</FormField>
+				<div class="form-page">
+					<div class="form-columns">
+						<div>
+							<FormCard title="Contact">
+								<FormField
+									v-slot="{ id }"
+									label="Mobile"
+									:hint="looking ? LOOKING : ''"
+								>
+									<MobileInput :id="id" v-model="form.mobile_no" />
+								</FormField>
+								<section
+									v-if="found"
+									role="status"
+									class="flex flex-col items-start gap-3 rounded-card bg-surface-amber-1 p-4"
+								>
+									<p class="text-base text-ink-gray-9">{{ foundText }}</p>
+									<Button v-if="foundPage" @click="router.push(foundPage)">
+										Open the {{ found.kind }}
+									</Button>
+								</section>
+								<div class="grid gap-4 md:grid-cols-2">
+									<FormField v-slot="{ id }" label="Name">
+										<input
+											:id="id"
+											v-model="form.first_name"
+											type="text"
+											class="field"
+											placeholder="Senthil Kumar"
+										/>
+									</FormField>
+									<FormField v-slot="{ id }" label="Job title · optional">
+										<input
+											:id="id"
+											v-model="form.job_title"
+											type="text"
+											class="field"
+											placeholder="Purchase Manager"
+										/>
+									</FormField>
+									<FormField v-slot="{ id }" label="Email" class="md:col-span-2">
+										<EmailInput :id="id" v-model="form.email" />
+									</FormField>
+								</div>
+							</FormCard>
+							<FormCard title="Company">
+								<div class="grid gap-4 md:grid-cols-2">
+									<GstinField v-model="form.gstin" @found="onGstFound" />
+									<FormField v-slot="{ id }" label="Company">
+										<CompanyInput
+											:id="id"
+											v-model="form.organization"
+											:locked="companyLocked"
+											placeholder="Velan Fabrics"
+										/>
+									</FormField>
+									<!-- the territory decides who sees the lead: shown, not changed here -->
+									<FormField
+										v-if="lead.territory"
+										v-slot="{ id }"
+										label="Territory"
+										hint="Set when the lead was made. It can't be changed here."
+									>
+										<LockedText :id="id" :text="lead.territory" />
+									</FormField>
+								</div>
+							</FormCard>
+						</div>
+						<div>
+							<FormCard title="Lead">
+								<FormField v-slot="{ id }" label="Lead temperature">
+									<ChoicePills
+										:id="id"
+										v-model="form.lead_temperature"
+										:options="['Hot', 'Warm', 'Cold']"
+										aria-label="Lead temperature"
+									/>
+								</FormField>
+								<FormField v-slot="{ id }" label="Source">
+									<SelectField
+										:id="id"
+										v-model="form.source"
+										:options="sources"
+										label="Source"
+										placeholder="Not known"
+										allow-empty
+									/>
+								</FormField>
+								<FormField
+									v-if="atEvent"
+									v-slot="{ id }"
+									label="Exhibition / Event name"
+									hint="Set by the office."
+								>
+									<LockedText :id="id" :text="eventName || 'Not set yet'" />
+								</FormField>
+							</FormCard>
+						</div>
+					</div>
+				</div>
 			</template>
 		</PageBody>
 		<FormFooter
 			v-if="lead"
 			label="Save changes"
+			wide
 			:note="note"
 			:error="error"
 			:loading="saving"
@@ -120,6 +143,7 @@ import { useRouter } from "vue-router";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CompanyInput from "@/components/CompanyInput.vue";
 import EmailInput from "@/components/EmailInput.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import GstinField from "@/components/GstinField.vue";
@@ -127,6 +151,7 @@ import LockedText from "@/components/LockedText.vue";
 import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
 import SelectField from "@/components/SelectField.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import { goBack } from "@/utils/back";
 import { emailProblem } from "@/utils/email";

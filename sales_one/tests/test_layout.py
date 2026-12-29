@@ -6,7 +6,7 @@ from sales_one.api import customers as customers_api
 from sales_one.api import me as me_api
 from sales_one.api import pipeline as pipeline_api
 from sales_one.api import search as search_api
-from sales_one.record import _files as record_files
+from sales_one.record_files import _own as record_files
 from sales_one.tests.test_today import make_deal, make_lead, make_task
 from sales_one.tests.utils import make_user
 
@@ -116,8 +116,8 @@ class TestLayoutScreens(FrappeTestCase):
 		deal = make_deal(REP, "Files Knits Test")
 		other = make_deal(REP, "Other Files Knits Test")
 		frappe.set_user(REP)
-		# no file: no reading of the user's shares for every doctype, only the look for a file
-		with self.assertQueryCount(1):
+		# no file: no reading of the user's shares for every doctype, only the deal's lead and the look for a file
+		with self.assertQueryCount(2):
 			self.assertEqual(record_files("CRM Deal", deal), [])
 
 		frappe.set_user("Administrator")
@@ -142,7 +142,7 @@ class TestLayoutScreens(FrappeTestCase):
 				"File", filters={"attached_to_doctype": "CRM Deal", "attached_to_name": deal}, pluck="name"
 			)
 		)
-		shown = {row.name for row in pipeline_api.get_record("CRM Deal", deal)["files"]}
+		shown = {row["name"] for row in pipeline_api.get_record("CRM Deal", deal)["files"]}
 		self.assertEqual(shown, allowed)
 		self.assertTrue(shown and shown <= names)
 		self.assertEqual(pipeline_api.get_record("CRM Deal", other)["files"], [])
