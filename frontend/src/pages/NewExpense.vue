@@ -68,12 +68,11 @@
 										/>
 									</FormField>
 									<FormField v-slot="{ id }" label="Bill date">
-										<input
+										<DateField
 											:id="id"
 											v-model="bill.expense_date"
-											type="date"
 											:max="today"
-											class="field"
+											label="Bill date"
 										/>
 									</FormField>
 								</div>
@@ -156,6 +155,7 @@
 import dayjs from "dayjs";
 import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";

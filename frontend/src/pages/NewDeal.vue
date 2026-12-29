@@ -186,12 +186,11 @@
 						v-slot="{ id }"
 						label="Expected closing date *"
 					>
-						<input
+						<DateField
 							:id="id"
 							v-model="form.expected_closure_date"
-							type="date"
 							:min="today"
-							class="field"
+							label="Expected closing date"
 						/>
 					</FormField>
 				</div>
@@ -252,13 +251,11 @@
 								</button>
 							</div>
 						</FormField>
-						<input
+						<DateField
 							v-if="pickingDate"
 							v-model="form.due_date"
-							type="date"
 							:min="today"
-							class="field"
-							aria-label="Due date"
+							label="Due date"
 						/>
 						<p v-if="form.due_date" class="px-1 text-sm text-ink-gray-6">
 							Creates a task for you: “{{ taskTitle }}” · due
@@ -370,6 +367,7 @@ import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import DealContactSheet from "@/components/DealContactSheet.vue";
 import DealCustomerSheet from "@/components/DealCustomerSheet.vue";

@@ -63,12 +63,12 @@
 									label="Needed by"
 									hint="Leave empty when not known."
 								>
-									<input
+									<DateField
 										:id="id"
 										v-model="neededBy"
-										type="date"
 										:min="today"
-										class="field"
+										label="Needed by"
+										clearable
 									/>
 								</FormField>
 							</div>
@@ -130,6 +130,7 @@ import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import DateField from "@/components/DateField.vue";
 import ColourDot from "@/components/ColourDot.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormCard from "@/components/FormCard.vue";
