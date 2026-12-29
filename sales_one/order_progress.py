@@ -7,6 +7,7 @@ fabric doesn't make up for another that is missing."""
 import frappe
 from frappe.utils import flt
 
+from sales_one import stock
 from sales_one.documents import SALES_ORDER, deal_field
 
 TOLERANCE = 5  # percent, either way
@@ -36,6 +37,9 @@ def of(deal: str) -> list[dict]:
 		fields=["name", "parent", "item_code", "item_name", "stock_qty", "stock_uom"],
 		order_by="idx asc",
 	)
+	texts = stock.texts_of([line.item_code for line in lines])
+	for line in lines:
+		line.update({**(texts.get(line.item_code) or {}), "item_name": line.item_name})
 	invoiced = _invoiced(names)
 	found = [
 		{**order, **progress([line for line in lines if line.parent == order.name], invoiced, order)}
@@ -80,6 +84,8 @@ def progress(lines: list[dict], invoiced: list[dict], order: dict) -> dict:
 			{
 				"item_code": line["item_code"],
 				"item_name": line["item_name"],
+				"commercial_name": line.get("commercial_name"),
+				"description": line.get("description"),
 				"uom": line["stock_uom"],
 				"ordered": ordered,
 				"delivered": got,

@@ -44,7 +44,7 @@
 					<table v-else class="w-full text-left text-sm">
 						<thead class="bg-surface-gray-1 text-ink-gray-6">
 							<tr>
-								<th class="w-full">Fabric</th>
+								<th class="w-full">Item</th>
 								<th class="text-right">Qty</th>
 								<th class="text-right">Rate</th>
 								<th class="text-right">Amount</th>
@@ -56,12 +56,7 @@
 								:key="index"
 								class="border-t border-outline-gray-1"
 							>
-								<td class="!whitespace-normal [overflow-wrap:anywhere]">
-									<span class="block text-base font-medium text-ink-gray-9">{{
-										row.commercial_name || row.product_name
-									}}</span>
-									<span class="text-ink-gray-6">{{ row.item_code }}</span>
-								</td>
+								<td class="!whitespace-normal"><ItemText :item="row" /></td>
 								<td class="text-right">
 									{{ row.qty ? quantity(row.qty, row.uom) : "–" }}
 								</td>
@@ -186,6 +181,7 @@
 import dayjs from "dayjs";
 import { computed } from "vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import ItemText from "@/components/ItemText.vue";
 import OrderProgress from "@/components/OrderProgress.vue";
 import RecordFiles from "@/components/RecordFiles.vue";
 import RecordQuotes from "@/components/RecordQuotes.vue";

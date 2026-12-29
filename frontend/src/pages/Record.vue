@@ -196,17 +196,14 @@
 					<p v-if="!record.products.length" class="px-4 py-4 text-base text-ink-gray-6">
 						No products yet.
 					</p>
-					<!-- each product: its commercial name and amount, its item code, then quantity and rate -->
+					<!-- each product: the item and its amount, then quantity and rate -->
 					<div
 						v-for="(product, index) in record.products"
 						:key="index"
 						class="flex flex-col gap-1 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 					>
 						<div class="flex items-start gap-3">
-							<span
-								class="min-w-0 flex-1 text-base font-medium leading-snug text-ink-gray-9"
-								>{{ product.commercial_name || product.product_name }}</span
-							>
+							<ItemText :item="product" class="flex-1" />
 							<span
 								class="shrink-0 text-base font-semibold tabular-nums text-ink-gray-9"
 								>{{
@@ -216,9 +213,6 @@
 								}}</span
 							>
 						</div>
-						<span v-if="product.item_code" class="truncate text-sm text-ink-gray-6">{{
-							product.item_code
-						}}</span>
 						<span class="text-sm tabular-nums text-ink-gray-7">
 							Qty
 							{{ product.qty ? quantity(product.qty, product.uom) : "not known" }}
@@ -308,6 +302,7 @@ import { useRoute, useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import FollowUpSheet from "@/components/FollowUpSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import ItemText from "@/components/ItemText.vue";
 import OrderProgress from "@/components/OrderProgress.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";

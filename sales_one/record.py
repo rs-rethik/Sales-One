@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import assignment, order_progress, record_email, record_files, scope
+from sales_one import assignment, order_progress, record_email, record_files, scope, stock
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.crm_lines import item_codes
@@ -206,31 +206,31 @@ def _item(kind: str, title: str, text, row, files: dict | None = None) -> dict:
 
 
 def _products(doc) -> list[dict]:
-	"""The record's products with their ERPNext item: its code, its commercial name (Pranera's own Item
-	field, where the site has it) and its unit, then the quantity, rate and amount saved on the record."""
+	"""The record's products with their ERPNext item: its code, names and
+	description, and its unit, then the quantity, rate and amount saved on the record."""
 	codes = item_codes(doc.products)
-	fields = ["name", "stock_uom"]
-	if frappe.get_meta("Item").has_field("commercial_name"):
-		fields.append("commercial_name")
-	items = (
-		{
-			row.name: row
-			for row in frappe.get_all(
-				"Item", filters={"name": ["in", list({code for code in codes if code})]}, fields=fields
+	known = list({code for code in codes if code})
+	units = (
+		dict(
+			frappe.get_all(
+				"Item", filters={"name": ["in", known]}, fields=["name", "stock_uom"], as_list=True
 			)
-		}
-		if any(codes)
+		)
+		if known
 		else {}
 	)
+	texts = stock.texts_of(known)
 	rows = []
 	for code, row in zip(codes, doc.products, strict=True):
-		item = items.get(code) or frappe._dict()
+		item = texts.get(code) or {}
 		rows.append(
 			{
 				"item_code": code,
 				"commercial_name": item.get("commercial_name"),
+				"item_name": item.get("item_name"),
+				"description": item.get("description"),
 				"product_name": row.product_name,
-				"uom": item.get("stock_uom"),
+				"uom": units.get(code),
 				"qty": row.qty,
 				"rate": row.rate,
 				"amount": row.net_amount or row.amount,

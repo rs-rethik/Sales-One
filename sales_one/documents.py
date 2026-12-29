@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
-from sales_one import scope
+from sales_one import scope, stock
 
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
@@ -44,7 +44,7 @@ def document(doctype: str, name: str) -> dict:
 		"per_delivered": doc.get("per_delivered"),
 		"per_billed": doc.get("per_billed"),
 		"desk_url": doc.get_url(),
-		"lines": [_line(row, is_quotation) for row in doc.items],
+		"lines": _lines(doc.items, is_quotation),
 		"links": _links(doc),
 		"print": printing(doc),
 	}
@@ -80,11 +80,18 @@ def printing(doc) -> dict:
 	}
 
 
-def _line(row, is_quotation: bool) -> dict:
+def _lines(rows, is_quotation: bool) -> list[dict]:
+	texts = stock.texts_of([row.item_code for row in rows])
+	return [_line(row, is_quotation, texts.get(row.item_code) or {}) for row in rows]
+
+
+def _line(row, is_quotation: bool, item: dict) -> dict:
 	line = {
 		"name": row.name,
 		"item_code": row.item_code,
 		"item_name": row.item_name,
+		"commercial_name": item.get("commercial_name"),
+		"description": item.get("description"),
 		"qty": row.qty,
 		"uom": row.uom,
 		"rate": row.rate,

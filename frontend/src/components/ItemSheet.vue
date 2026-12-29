@@ -92,15 +92,11 @@ const error = ref("");
 const broken = ref(false);
 
 const title = computed(() => props.row?.commercial_name || props.row?.item_name || "");
-const subtitle = computed(() =>
-	props.row?.commercial_name && props.row.item_name !== props.row.commercial_name
-		? props.row.item_name
-		: ""
-);
+const subtitle = computed(() => (props.row?.name !== title.value && props.row?.name) || "");
 const facts = computed(() => {
 	const row = props.row || {};
 	return [
-		{ label: "Item code", value: row.name },
+		{ label: "Item name", value: row.item_name !== title.value && row.item_name },
 		{ label: "Category", value: item.value?.item_group },
 		{ label: "HSN", value: item.value?.gst_hsn_code },
 	].filter((fact) => fact.value);

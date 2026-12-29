@@ -24,6 +24,7 @@ import { computed, ref } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import RecordPaper from "@/components/RecordPaper.vue";
 import { longDate, quantity } from "@/utils/format";
+import { itemTexts } from "@/utils/itemText";
 
 const open = defineModel({ type: Boolean, default: false });
 const props = defineProps({ record: { type: Object, required: true } });
@@ -59,8 +60,7 @@ const page = computed(() => {
 			},
 		],
 		lines: r.products.map((row) => ({
-			name: row.commercial_name || row.product_name || row.item_code,
-			note: row.item_code,
+			...itemTexts(row),
 			qty: row.qty,
 			uom: row.uom,
 			rate: row.rate,

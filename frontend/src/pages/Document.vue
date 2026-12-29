@@ -27,13 +27,10 @@
 						<div
 							v-for="line in doc.lines"
 							:key="line.name"
-							class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
+							class="flex items-start gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 						>
-							<span class="flex min-w-0 flex-1 flex-col">
-								<span class="truncate text-base text-ink-gray-9">{{
-									line.item_name
-								}}</span>
-								<span class="text-sm text-ink-gray-6">
+							<ItemText :item="line" class="flex-1">
+								<span class="mt-0.5 text-sm text-ink-gray-7">
 									{{ quantity(line.qty, line.uom) }} ×
 									{{ exactMoney(line.rate, doc.currency) }}
 									<template v-if="!isOrder && line.left_to_order < line.qty">
@@ -46,7 +43,7 @@
 										delivered</template
 									>
 								</span>
-							</span>
+							</ItemText>
 							<span class="shrink-0 tabular-nums text-ink-gray-9">{{
 								exactMoney(line.amount, doc.currency)
 							}}</span>
@@ -169,6 +166,7 @@ import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import ItemText from "@/components/ItemText.vue";
 import PageBody from "@/components/PageBody.vue";
 import PrintPreview from "@/components/PrintPreview.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";

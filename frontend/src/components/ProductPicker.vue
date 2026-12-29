@@ -639,6 +639,7 @@ function add(row, dia, typed) {
 		{
 			item_code: dia.name,
 			item_name: dia.item_name,
+			description: dia.description || "",
 			fabric: row.fabric,
 			colour: row.colour || "",
 			hex: row.hex || null,

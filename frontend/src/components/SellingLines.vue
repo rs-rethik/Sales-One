@@ -18,21 +18,14 @@
 			>
 				<div class="item flex min-w-0 items-start gap-3">
 					<ColourDot :hex="line.hex" class="mt-0.5" />
-					<span class="flex min-w-0 flex-1 flex-col items-start">
-						<span
-							class="break-words text-base font-semibold leading-snug text-ink-gray-9"
-							>{{ lineName(line) }}</span
-						>
-						<span class="break-words text-sm text-ink-gray-6">{{
-							lineDetail(line) || line.item_code
-						}}</span>
+					<ItemText :item="line" class="flex-1">
 						<span
 							v-if="line.available != null"
 							class="mt-1 rounded-full px-2 py-px text-xs font-semibold tabular-nums"
 							:class="stockBadge(line).tone"
 							>{{ stockBadge(line).text }}</span
 						>
-					</span>
+					</ItemText>
 				</div>
 				<div class="qty flex min-w-0 flex-col gap-1">
 					<NumberBox
@@ -108,6 +101,7 @@
 // The items of a new quotation or order, each with its quantity and rate typed in place: rows under one
 // heading where there is room, stacked on a phone or beside an open chat.
 import ColourDot from "@/components/ColourDot.vue";
+import ItemText from "@/components/ItemText.vue";
 import NumberBox from "@/components/NumberBox.vue";
 import { lineDetail, lineName } from "@/utils/cart";
 import { exactMoney, quantity } from "@/utils/format";

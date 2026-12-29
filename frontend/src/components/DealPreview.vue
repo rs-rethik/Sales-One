@@ -51,6 +51,7 @@ import RecordPaper from "@/components/RecordPaper.vue";
 import { boot } from "@/boot";
 import { longDate } from "@/utils/format";
 import { lineAmount, supply, unitLabel } from "@/utils/quickDeal";
+import { itemTexts } from "@/utils/itemText";
 
 const open = defineModel({ type: Boolean, default: false });
 const props = defineProps({
@@ -69,14 +70,8 @@ const page = computed(() => {
 			{ label: "Contact", name: deal.contact, line: deal.contactLine },
 		],
 		lines: deal.lines.map((line) => ({
-			name: line.fabric,
-			note: [
-				line.colour,
-				line.width && `Dia ${line.width}`,
-				supply(line).kind === "mto" && "Made to order",
-			]
-				.filter(Boolean)
-				.join(" · "),
+			...itemTexts(line),
+			note: supply(line).kind === "mto" ? "Made to order" : "",
 			qty: line.qty,
 			uom: unitLabel(line.uom),
 			rate: line.rate,

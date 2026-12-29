@@ -427,6 +427,8 @@ function takeQuotation(doc, begin) {
 		.filter((line) => line.left_to_order > 0)
 		.map((line) => ({
 			item_name: line.item_name,
+			commercial_name: line.commercial_name,
+			description: line.description,
 			...begin.items[line.item_code],
 			quotation_item: line.name,
 			item_code: line.item_code,
@@ -447,6 +449,7 @@ async function addItem(code, qty) {
 			item_code: item.name,
 			item_name: item.item_name || item.name,
 			fabric: item.commercial_name || "",
+			description: item.description || "",
 			colour: item.color || "",
 			width: item.width || "",
 			uom: item.stock_uom,
