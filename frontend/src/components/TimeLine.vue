@@ -18,7 +18,23 @@
 				<span v-if="index < items.length - 1" class="w-px flex-1 bg-outline-gray-2" />
 			</div>
 			<div class="flex min-w-0 flex-1 flex-col gap-0.5 pb-4">
-				<p class="text-base text-ink-gray-9">
+				<!-- an email: its subject and how it went; View opens it beside the page -->
+				<div v-if="item.email" class="flex items-start gap-3">
+					<p class="min-w-0 flex-1 text-base text-ink-gray-9 [overflow-wrap:anywhere]">
+						<span class="font-medium">{{ item.sent ? "Emailed:" : "Email:" }}</span>
+						{{ item.title }}
+						<StatusBadge :badge="item.status" class="ml-1 inline-block align-middle" />
+					</p>
+					<button
+						type="button"
+						class="tap flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1 text-sm font-medium text-brand-ink hover:bg-surface-gray-2"
+						:aria-label="`View email: ${item.title}`"
+						@click="view(item)"
+					>
+						<LucideEye class="size-4" /> View
+					</button>
+				</div>
+				<p v-else class="text-base text-ink-gray-9">
 					<span class="font-medium">{{ label(item) }}</span> {{ item.title }}
 				</p>
 				<p
@@ -28,32 +44,37 @@
 					{{ item.text }}
 				</p>
 				<!-- what came with an email or comment -->
-				<div v-if="item.files?.length" class="flex flex-wrap gap-1.5 py-1">
-					<a
-						v-for="file in item.files"
-						:key="file.name"
-						:href="file.url"
-						target="_blank"
-						rel="noopener"
-						class="flex max-w-full items-center gap-1.5 rounded-control border border-outline-gray-2 px-2.5 py-1.5 text-sm text-ink-gray-8 hover:bg-surface-gray-1"
-					>
-						<LucidePaperclip class="size-4 shrink-0 text-ink-gray-5" />
-						<span class="truncate">{{ file.file_name }}</span>
-					</a>
-				</div>
+				<FileChips v-if="item.files?.length" :files="item.files" class="py-1" />
 				<p class="text-sm text-ink-gray-5">
 					{{ dayjs(item.time).format("D MMM, h:mm A")
-					}}<template v-if="item.by"> · {{ item.by }}</template>
+					}}<template v-if="who(item)"> · {{ who(item) }}</template>
 				</p>
 			</div>
 		</li>
 	</ol>
+	<EmailPanel v-model="reading" :record="record" :item="email" />
 </template>
 
 <script setup>
+// What happened on a deal or lead, newest first (Record.vue, RecordDesk.vue).
 import dayjs from "dayjs";
+import { computed, ref } from "vue";
+import EmailPanel from "@/components/EmailPanel.vue";
+import FileChips from "@/components/FileChips.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 
-defineProps({ items: { type: Array, required: true } });
+const props = defineProps({ record: { type: Object, required: true } });
+const items = computed(() => props.record.timeline);
+
+const reading = ref(false);
+const email = ref(null);
+function view(item) {
+	email.value = item;
+	reading.value = true;
+}
+// a received email has no user behind it: who wrote it
+const who = (item) =>
+	item.email ? item.with && `${item.sent ? "to" : "from"} ${item.with}` : item.by;
 
 const LABELS = {
 	stage: "Stage",

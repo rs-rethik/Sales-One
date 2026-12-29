@@ -5,7 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from PIL import Image
 
-from sales_one import record, record_files, scope
+from sales_one import record, record_email, record_files, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.api import pipeline as api
 from sales_one.tests.test_today import make_deal
@@ -89,6 +89,46 @@ class TestRecordFiles(FrappeTestCase):
 		# opened by the rep, though a sales user has no right on Communication itself
 		api.open_file(DEAL, self.deal, files["so-spec.txt"]["name"])
 		self.assertEqual(frappe.local.response.filecontent, b"text")
+
+	def test_an_email_in_activity_and_opened(self):
+		mail = mail_on(self.deal)
+		logo = attach("Communication", mail, "so-logo.jpg", picture(40))
+		attach("Communication", mail, "so-spec.txt")
+		url = frappe.db.get_value("File", logo, "file_url")
+		seen = "/api/method/frappe.core.doctype.communication.email.mark_email_as_seen?name=x"
+		frappe.db.set_value(
+			"Communication", mail, "content", f'<p>Hello</p><img src="{url}"><img src="{seen}" width="1">'
+		)
+		frappe.set_user(REP)
+		line = next(i for i in record.get(DEAL, self.deal)["timeline"] if i["kind"] == "email")
+		self.assertEqual((line["title"], line["text"], line["email"]), ("Spec", "", mail))
+		self.assertEqual(line["status"]["text"], "Received")
+		opened = api.get_email(DEAL, self.deal, mail)
+		self.assertEqual([f["file_name"] for f in opened["files"]], ["so-spec.txt"])
+		self.assertIn("api.pipeline.open_file", opened["content"])
+		self.assertNotIn(url, opened["content"])
+		self.assertNotIn("mark_email_as_seen", opened["content"])
+		# neither someone without the deal, nor through another deal
+		frappe.set_user(OTHER)
+		self.assertRaises(frappe.PermissionError, api.get_email, DEAL, self.deal, mail)
+		frappe.set_user("Administrator")
+		other = make_deal(OTHER, "Files Elsewhere Test")
+		self.assertRaises(frappe.PermissionError, api.get_email, DEAL, other, mail)
+
+	def test_the_status_of_a_sent_email(self):
+		mail = mail_on(self.deal)
+		frappe.db.set_value("Communication", mail, "sent_or_received", "Sent")
+
+		def badge(status, queued=None):
+			frappe.db.set_value("Communication", mail, "delivery_status", status)
+			with patch("sales_one.record_email._queued", return_value={mail: queued} if queued else {}):
+				return record_email.lines([mail])[mail]["status"]["text"]
+
+		self.assertEqual(badge("Read"), "Opened")
+		self.assertEqual(badge("Error"), "Failed")
+		self.assertEqual(badge("", "Not Sent"), "Waiting to send")
+		self.assertEqual(badge("", "Sent"), "Sent")
+		self.assertEqual(badge(""), "Status not known")
 
 	def test_a_signature_logo_is_not_a_file(self):
 		mail = mail_on(self.deal)

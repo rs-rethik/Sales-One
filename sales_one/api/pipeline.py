@@ -11,6 +11,7 @@ from sales_one import (
 	pipeline_filters,
 	pipeline_table,
 	record,
+	record_email,
 	record_files,
 	scope,
 	stage,
@@ -125,6 +126,13 @@ def get_record(doctype: str, name: str) -> dict:
 	"""A deal or lead with its next step, timeline, quotes and files (record.get checks read access)."""
 	access.require_user()
 	return record.get(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_email(doctype: str, name: str, email: str) -> dict:
+	"""An email of the deal or lead, to read beside it (record_email checks access)."""
+	access.require_user()
+	return record_email.get(doctype, name, email)
 
 
 @frappe.whitelist(methods=["GET"])

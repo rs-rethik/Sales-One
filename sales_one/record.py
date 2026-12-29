@@ -8,12 +8,12 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import assignment, record_files, scope
+from sales_one import assignment, order_progress, record_email, record_files, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
 from sales_one.pipeline import OPEN_TASK
-from sales_one.plain_text import email_lines, without_unseen
+from sales_one.plain_text import without_unseen
 from sales_one.stage import deal_of, lost_reasons, stage_names
 
 FIELDS = {
@@ -96,6 +96,7 @@ def get(doctype: str, name: str) -> dict:
 			# a customer the wizard made stays disabled until the office checks and enables it
 			"customer_disabled": bool(customer and frappe.db.get_value("Customer", customer, "disabled")),
 			"quotes": _quotes(customer),
+			"orders": order_progress.of(name) if doctype == DEAL else [],
 			"chat": linked_chat(doctype, name),
 			"can_edit": scope.can(doctype, name, "write"),
 			# converting and the customer set-up run in CRM's own code: for the owner or an assignee
@@ -122,6 +123,7 @@ def timeline(doctype: str, name: str, files: dict | None = None) -> list[dict]:
 	from crm.api.activities import get_activities
 
 	activities, calls, notes, tasks, _attachments = get_activities(name)
+	mails = record_email.lines([a["name"] for a in activities if a.get("activity_type") == "communication"])
 	items = []
 	for a in activities:
 		kind = a.get("activity_type")
@@ -133,7 +135,9 @@ def timeline(doctype: str, name: str, files: dict | None = None) -> list[dict]:
 		elif kind == "comment":
 			items.append(_item("comment", "Comment", a.get("content"), a, files))
 		elif kind == "communication":
-			items.append(_item("email", data.get("subject") or "Email", data.get("content"), a, files))
+			# the subject only: View opens the email itself
+			title = data.get("subject") or "(no subject)"
+			items.append({**_item("email", title, None, a, files), **mails.get(a["name"], {})})
 	for c in calls:
 		title = f"{c.get('type') or 'Call'} call · {c.get('status') or ''}".strip(" ·")
 		minutes = round((c.get("duration") or 0) / 60)
@@ -185,13 +189,10 @@ def _reached_timeline(doctype: str, name: str, files: dict) -> list[dict]:
 
 
 def _item(kind: str, title: str, text, row, files: dict | None = None) -> dict:
-	if kind == "email":
-		text = email_lines(text)
-	else:
-		# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
-		text = re.sub(r"<br\s*/?>|</p>", "\n", without_unseen(text), flags=re.I)
-		# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
-		text = html.unescape(strip_html(text)).strip()
+	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
+	text = re.sub(r"<br\s*/?>|</p>", "\n", without_unseen(text), flags=re.I)
+	# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
+	text = html.unescape(strip_html(text)).strip()
 	by = row.get("owner") or row.get("caller")
 	return {
 		"kind": kind,

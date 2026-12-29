@@ -1,24 +1,6 @@
 <template>
 	<div class="desk flex flex-col gap-4">
-		<!-- how far along it is: a step for each stage up to the won ones -->
-		<section v-if="step >= 0" class="panel flex flex-col gap-2 px-4 py-3">
-			<p class="flex flex-wrap items-baseline gap-x-2 text-sm text-ink-gray-6">
-				<span class="text-base font-semibold text-ink-gray-9">{{ record.status }}</span>
-				Step {{ step + 1 }} of {{ steps.length }}
-				<span v-if="steps[step + 1]" class="ml-auto truncate"
-					>Next: {{ steps[step + 1].name }}</span
-				>
-			</p>
-			<ol class="flex gap-1" aria-hidden="true">
-				<li
-					v-for="(stage, index) in steps"
-					:key="stage.name"
-					class="h-1.5 flex-1 rounded-pill"
-					:class="index <= step ? 'bg-brand' : 'bg-surface-gray-3'"
-					:title="stage.name"
-				/>
-			</ol>
-		</section>
+		<OrderProgress v-if="record.orders?.length" :orders="record.orders" />
 
 		<dl class="panel figures">
 			<div v-for="figure in figures" :key="figure.label" class="min-w-0 px-4 py-3">
@@ -115,7 +97,7 @@
 				</SectionCard>
 
 				<SectionCard title="Activity">
-					<div class="px-4 pb-2 pt-1"><TimeLine :items="record.timeline" /></div>
+					<div class="px-4 pb-2 pt-1"><TimeLine :record="record" /></div>
 				</SectionCard>
 			</div>
 
@@ -204,6 +186,7 @@
 import dayjs from "dayjs";
 import { computed } from "vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import OrderProgress from "@/components/OrderProgress.vue";
 import RecordFiles from "@/components/RecordFiles.vue";
 import RecordQuotes from "@/components/RecordQuotes.vue";
 import SectionCard from "@/components/SectionCard.vue";
@@ -219,12 +202,6 @@ const props = defineProps({
 const emit = defineEmits(["products", "edit", "people", "added"]);
 const LINKS = { Mobile: "tel:", Email: "mailto:" };
 const isDeal = computed(() => props.record.doctype === "CRM Deal");
-
-// a lost or held record is on no step
-const steps = computed(() =>
-	props.record.stages.filter((stage) => ["Open", "Ongoing", "Won"].includes(stage.type))
-);
-const step = computed(() => steps.value.findIndex((s) => s.name === props.record.status));
 
 // one figure only when every line is in the same unit
 const totalQty = computed(() => {
