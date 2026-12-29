@@ -150,6 +150,7 @@
 			<PillTabs v-if="!isRoomy" v-model="tab" :tabs="tabs" />
 			<template v-if="isRoomy" />
 			<template v-else-if="tab === 'activity'">
+				<OrderProgress v-if="record.orders?.length" :orders="record.orders" />
 				<RecordNext
 					:record="record"
 					:can-convert="canConvert"
@@ -158,7 +159,7 @@
 					@convert="convertLead()"
 				/>
 				<section class="panel p-4">
-					<TimeLine :items="record.timeline" />
+					<TimeLine :record="record" />
 				</section>
 			</template>
 
@@ -302,6 +303,7 @@ import { useRoute, useRouter } from "vue-router";
 import BottomSheet from "@/components/BottomSheet.vue";
 import FollowUpSheet from "@/components/FollowUpSheet.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import OrderProgress from "@/components/OrderProgress.vue";
 import PeopleSheet from "@/components/PeopleSheet.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";

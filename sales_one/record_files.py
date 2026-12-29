@@ -129,11 +129,15 @@ def _in_chat(doctype: str, name: str) -> tuple[list[dict], int]:
 	return files, total - len(files)
 
 
-def _row(doctype: str, name: str, file, source: str | None) -> dict:
-	url = (
+def url_of(doctype: str, name: str, file: str) -> str:
+	return (
 		f"/api/method/sales_one.api.pipeline.open_file?doctype={quote(doctype)}"
-		f"&name={quote(name)}&file={quote(file.name)}"
+		f"&name={quote(name)}&file={quote(file)}"
 	)
+
+
+def _row(doctype: str, name: str, file, source: str | None) -> dict:
+	url = url_of(doctype, name, file.name)
 	return {
 		"name": file.name,
 		"file_name": file.file_name or _("File"),
@@ -162,14 +166,18 @@ def _belongs(doctype: str, name: str, file: str) -> bool:
 	if not row or not all(row):
 		return False
 	on, on_name = row
-	records = _records(doctype, name)
-	if (on, on_name) in records:
+	if (on, on_name) in _records(doctype, name):
 		return bool(frappe.has_permission("File", "read", file))
-	if on not in (COMMENT, COMMUNICATION):
-		return False
+	return on in (COMMENT, COMMUNICATION) and may_read(doctype, name, on, on_name)
+
+
+def may_read(doctype: str, name: str, on: str, on_name: str) -> bool:
+	"""Whether a comment or email (``on``) is the record's and the user may read it there."""
 	fields = ["reference_doctype", "reference_name"] + (["comment_type"] if on == COMMENT else [])
 	parent = frappe.db.get_value(on, on_name, fields, as_dict=True)
-	if not parent or (parent.reference_doctype, parent.reference_name) not in records:
+	if not parent or (parent.reference_doctype, parent.reference_name) not in _records(
+		doctype, name
+	):
 		return False
 	if on == COMMENT:
 		return parent.comment_type == "Comment"
