@@ -13,7 +13,7 @@
 		<ul class="flex flex-col">
 			<li
 				v-for="(line, index) in lines"
-				:key="line.quotation_item || `${index}/${line.item_code}`"
+				:key="`${index}/${line.item_code}`"
 				class="line border-t border-outline-gray-1 py-3 first:border-t-0"
 			>
 				<div class="item flex min-w-0 items-start gap-3">
@@ -44,37 +44,29 @@
 					>
 				</div>
 				<div class="rate flex min-w-0 flex-col gap-1">
-					<p
-						v-if="line.quotation_item"
-						class="flex h-10 items-center text-base tabular-nums text-ink-gray-9"
+					<NumberBox
+						:model-value="line.rate"
+						:label="`Rate of ${lineName(line)} ${lineDetail(line)}`"
+						placeholder="Rate"
+						prefix="₹"
+						:unit="`/${unitLabel(line.uom)}`"
+						:missing="line.rate == null"
+						@update:model-value="emit('change', index, { rate: $event })"
+					/>
+					<span v-if="line.rate === 0" class="text-xs text-ink-amber-8"
+						>Free of charge</span
 					>
-						{{ exactMoney(line.rate) }}/{{ unitLabel(line.uom) }}
-					</p>
-					<template v-else>
-						<NumberBox
-							:model-value="line.rate"
-							:label="`Rate of ${lineName(line)} ${lineDetail(line)}`"
-							placeholder="Rate"
-							prefix="₹"
-							:unit="`/${unitLabel(line.uom)}`"
-							:missing="line.rate == null"
-							@update:model-value="emit('change', index, { rate: $event })"
-						/>
-						<span v-if="line.rate === 0" class="text-xs text-ink-amber-8"
-							>Free of charge</span
-						>
-						<button
-							v-if="line.last_billed && line.last_billed.rate !== line.rate"
-							type="button"
-							class="tap self-start text-left text-xs text-brand-ink hover:underline"
-							@click="emit('change', index, { rate: line.last_billed.rate })"
-						>
-							Last billed {{ exactMoney(line.last_billed.rate) }}
-						</button>
-						<span v-else-if="line.last_billed" class="text-xs text-ink-gray-6">
-							As billed {{ shortDate(line.last_billed.date) }}
-						</span>
-					</template>
+					<button
+						v-if="line.last_billed && line.last_billed.rate !== line.rate"
+						type="button"
+						class="tap self-start text-left text-xs text-brand-ink hover:underline"
+						@click="emit('change', index, { rate: line.last_billed.rate })"
+					>
+						Last billed {{ exactMoney(line.last_billed.rate) }}
+					</button>
+					<span v-else-if="line.last_billed" class="text-xs text-ink-gray-6">
+						As billed {{ shortDate(line.last_billed.date) }}
+					</span>
 				</div>
 				<div class="amount flex items-center justify-between gap-3">
 					<span class="amount-label text-sm text-ink-gray-6">Amount</span>
@@ -108,23 +100,20 @@ import { exactMoney, quantity } from "@/utils/format";
 import { lineAmount, shortDate, stockBadge, unitLabel } from "@/utils/quickDeal";
 
 const props = defineProps({
-	// a quoted line has quotation_item and max: its rate is fixed, and 0 leaves it out
 	lines: { type: Array, required: true },
 	// what each line may be, from the deal (utils/dealMatch.js)
 	limits: { type: Array, default: () => [] },
-	// the lines come from a deal or quotation: none is removed
+	// the lines come from a deal: none is removed
 	fixed: { type: Boolean, default: false },
 });
 const emit = defineEmits(["change", "remove"]);
 
 function qtyWrong(line, index) {
-	if (line.quotation_item) return line.qty > line.max;
 	return !(line.qty > 0) || Boolean(props.limits[index]?.off);
 }
 
 function limitText(line, index) {
 	const unit = unitLabel(line.uom);
-	if (line.quotation_item) return `${quantity(line.max, unit)} left to order`;
 	const limit = props.limits[index];
 	if (!limit) return "";
 	return limit.off

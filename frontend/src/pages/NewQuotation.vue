@@ -2,17 +2,25 @@
 	<div class="flex min-h-0 flex-1 flex-col">
 		<PageBody
 			:title="isOrder ? 'New sales order' : 'New quotation'"
-			:subtitle="fromQuotation && `From quotation ${fromQuotation}`"
 			back="Back"
 			:width="isRoomy ? 'lg' : 'sm'"
 		>
-			<div class="form-page">
+			<!-- an old link, or the address typed: an order needs its deal -->
+			<div v-if="isOrder && !dealOf" class="panel flex flex-col items-start gap-3 p-5">
+				<p class="text-base text-ink-gray-8">
+					A sales order is made from a deal. Open the deal and press Order.
+				</p>
+				<Button variant="solid" @click="router.replace({ name: 'Pipeline' })"
+					>See the deals</Button
+				>
+			</div>
+			<div v-else class="form-page">
 				<div class="form-columns">
 					<div>
 						<FormCard title="Customer">
 							<LockedText
-								v-if="fromQuotation"
-								:text="party?.title || 'Loading…'"
+								v-if="isOrder"
+								:text="start?.customer_name || party.title"
 								aria-label="Customer"
 							/>
 							<div v-else class="flex flex-col gap-1.5">
@@ -29,7 +37,9 @@
 								<router-link :to="recordPage" class="text-brand-ink underline">{{
 									party.name
 								}}</router-link
-								>, for the customer {{ start.customer_name }}.
+								><template v-if="!isOrder"
+									>, for the customer {{ start.customer_name }}</template
+								>.
 							</p>
 							<p
 								v-if="start?.long_overdue"
@@ -67,11 +77,7 @@
 									Add items
 								</Button>
 							</div>
-							<p v-if="fromQuotation" class="-mt-3 text-sm text-ink-gray-6">
-								At the quoted rates. Order all that is left, or less now; 0 leaves
-								a line out.
-							</p>
-							<p v-else-if="rule" class="-mt-3 text-sm text-ink-gray-6">
+							<p v-if="rule" class="-mt-3 text-sm text-ink-gray-6">
 								As on the deal: each quantity can differ by {{ rule.tolerance }}%,
 								and the rate can change.
 							</p>
@@ -257,8 +263,7 @@
 								</FormField>
 							</div>
 							<p v-if="!party" class="text-sm text-ink-gray-6">
-								Pick the customer to fill the rest from their last
-								{{ isOrder ? "order" : "quotation" }}.
+								Pick the customer to fill the rest from their last quotation.
 							</p>
 							<p v-else-if="filledFrom" class="text-sm text-ink-gray-6">
 								Filled from {{ filledFrom }}, this customer's last one. Change what
@@ -270,7 +275,10 @@
 			</div>
 		</PageBody>
 
-		<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
+		<footer
+			v-if="!isOrder || dealOf"
+			class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
+		>
 			<div class="page-frame">
 				<div
 					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-end md:gap-4"
@@ -328,8 +336,8 @@
 
 <script setup>
 // A new quotation or sales order on one page: the customer, the items, and what the site needs to know.
-// It opens empty, for a customer, deal or lead, with one item (Stock), or from a submitted quotation,
-// whose customer, items and rates are fixed.
+// A quotation opens empty, for a customer, deal or lead, or with one item (Stock). An order opens only from
+// its deal, whose customer and items are fixed.
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
@@ -354,10 +362,10 @@ const route = useRoute();
 const router = useRouter();
 const isOrder = Boolean(route.meta.order);
 const doctype = isOrder ? "Sales Order" : "Quotation";
-const fromQuotation = isOrder ? String(route.query.quotation || "") : "";
 const today = dayjs().format("YYYY-MM-DD");
 
 const party = ref(contextFrom(route));
+const dealOf = party.value?.doctype === "CRM Deal" ? party.value : null;
 const lines = ref([]);
 const date = ref(
 	dayjs()
@@ -369,7 +377,6 @@ const start = ref(null);
 const answers = reactive({});
 const loading = ref(false);
 const startError = ref("");
-const blocked = ref("");
 const picking = ref(false);
 const saving = ref("");
 const error = ref("");
@@ -380,7 +387,7 @@ const recordPage = computed(() => ({
 	params: { name: party.value?.name },
 }));
 const rule = computed(() => start.value?.deal || null);
-const fixed = computed(() => Boolean(fromQuotation || rule.value));
+const fixed = computed(() => isOrder && Boolean(!start.value || rule.value));
 
 // --- loading --------------------------------------------------------------------------------------
 
@@ -390,25 +397,16 @@ async function load() {
 	start.value = null;
 	startError.value = "";
 	for (const key of Object.keys(answers)) delete answers[key];
-	if (!party.value && !fromQuotation) return (loading.value = false);
+	if (!party.value || (isOrder && !dealOf)) return (loading.value = false);
 	loading.value = true;
 	try {
-		const [begin, quoted] = await Promise.all([
-			get("sales_one.api.create.get_selling_start", {
-				doctype,
-				...(fromQuotation
-					? { quotation: fromQuotation }
-					: { party_doctype: party.value.doctype, party: party.value.name }),
-			}),
-			fromQuotation &&
-				get("sales_one.api.create.get_document", {
-					doctype: "Quotation",
-					name: fromQuotation,
-				}),
-		]);
+		const begin = await get("sales_one.api.create.get_selling_start", {
+			doctype,
+			party_doctype: party.value.doctype,
+			party: party.value.name,
+		});
 		if (ask !== asked) return;
-		if (quoted) takeQuotation(quoted, begin);
-		else if (fromRecord.value) lines.value = begin.lines;
+		if (fromRecord.value) lines.value = begin.lines;
 		for (const field of begin.fields) answers[field.fieldname] = field.value;
 		start.value = begin;
 	} catch (e) {
@@ -417,26 +415,6 @@ async function load() {
 	} finally {
 		if (ask === asked) loading.value = false;
 	}
-}
-
-// what is left to order on each line, at the quoted rate
-function takeQuotation(doc, begin) {
-	party.value = { doctype: "Customer", name: begin.customer, title: begin.customer_name };
-	blocked.value = doc.order_block || "";
-	lines.value = doc.lines
-		.filter((line) => line.left_to_order > 0)
-		.map((line) => ({
-			item_name: line.item_name,
-			commercial_name: line.commercial_name,
-			description: line.description,
-			...begin.items[line.item_code],
-			quotation_item: line.name,
-			item_code: line.item_code,
-			uom: line.uom,
-			rate: line.rate,
-			max: line.left_to_order,
-			qty: line.left_to_order,
-		}));
 }
 
 // from Stock or Ask AI: the item asked about starts the list, with the asked quantity
@@ -462,9 +440,9 @@ async function addItem(code, qty) {
 	}
 }
 
-if (!fromQuotation) watch(party, load);
+watch(party, load);
 load();
-if (!fromQuotation && route.query.item) addItem(String(route.query.item), route.query.qty);
+if (!isOrder && route.query.item) addItem(String(route.query.item), route.query.qty);
 
 // --- the form -------------------------------------------------------------------------------------
 
@@ -480,6 +458,7 @@ const dealGap = computed(() => {
 		return `The deal has a line with no stock item: ${rule.value.unknown.join(
 			", "
 		)}. Correct it there first.`;
+	if (!rule.value.lines.length) return "The deal has no products yet. Add them there first.";
 	const missing = notOrdered(rule.value, lines.value);
 	return missing.length
 		? `${missing.join(", ")} is on the deal but can't be ordered here. Correct the deal first.`
@@ -504,22 +483,14 @@ const totals = ref(null);
 const totalsError = ref("");
 const counting = ref(false);
 const items = computed(() =>
-	lines.value.map((line) =>
-		fromQuotation
-			? { quotation_item: line.quotation_item, qty: line.qty || 0 }
-			: { item_code: line.item_code, qty: line.qty, rate: line.rate }
-	)
+	lines.value.map(({ item_code, qty, rate }) => ({ item_code, qty, rate }))
 );
 const countable = computed(
 	() =>
 		Boolean(start.value) &&
-		(fromQuotation
-			? lines.value.some((line) => line.qty > 0) &&
-			  lines.value.every((line) => !(line.qty > line.max))
-			: lines.value.length > 0 &&
-			  lines.value.every((line) => line.qty > 0 && line.rate != null))
+		lines.value.length > 0 &&
+		lines.value.every((line) => line.qty > 0 && line.rate != null)
 );
-const source = () => (fromQuotation ? { quotation: fromQuotation } : { party: party.value });
 let counted = 0;
 let countTimer = null;
 async function count() {
@@ -530,7 +501,7 @@ async function count() {
 		const result = await post("sales_one.api.create.get_selling_totals", {
 			doctype,
 			values: {
-				...source(),
+				party: party.value,
 				items: items.value,
 				fields: { company_address: answers.company_address },
 			},
@@ -572,8 +543,6 @@ watch([start, () => answers.naming_series], ([begin, series], [before]) => {
 	if (!begin) return;
 	if (begin !== before) {
 		followed = usualAddress = answers.company_address;
-		// an order from a quotation starts at the quotation's address
-		if (fromQuotation) return;
 	}
 	if (!usualAddress || answers.company_address !== followed) return;
 	followed = answers.company_address = begin.billed_from[series] || usualAddress;
@@ -581,22 +550,15 @@ watch([start, () => answers.naming_series], ([begin, series], [before]) => {
 
 // the first thing still missing, said in the footer
 const problem = computed(() => {
-	if (blocked.value) return blocked.value;
-	if (!party.value && !fromQuotation) return "Pick the customer.";
+	if (!party.value) return "Pick the customer.";
 	if (startError.value) return "The customer's details are missing. See above.";
 	if (!start.value) return "Loading…";
 	if (dealGap.value) return "The deal needs a correction first. See above.";
 	if (!lines.value.length) return "Add at least one item.";
-	if (fromQuotation) {
-		if (lines.value.some((line) => line.qty > line.max))
-			return "A quantity is more than what is left to order.";
-		if (!lines.value.some((line) => line.qty > 0)) return "Type a quantity to order.";
-	} else {
-		if (lines.value.some((line) => !(line.qty > 0))) return "Type the quantity of every item.";
-		if (limits.value.some((limit) => limit?.off))
-			return `A quantity is more than ${rule.value.tolerance}% away from the deal.`;
-		if (lines.value.some((line) => line.rate == null)) return "Type the rate of every item.";
-	}
+	if (lines.value.some((line) => !(line.qty > 0))) return "Type the quantity of every item.";
+	if (limits.value.some((limit) => limit?.off))
+		return `A quantity is more than ${rule.value.tolerance}% away from the deal.`;
+	if (lines.value.some((line) => line.rate == null)) return "Type the rate of every item.";
 	if (!date.value) return isOrder ? "Pick the delivery date." : "Pick the valid till date.";
 	const empty = start.value.fields.find((field) => !answers[field.fieldname]?.trim());
 	return empty ? `Fill in ${empty.label}.` : "";
@@ -625,7 +587,7 @@ async function submit(final) {
 	saving.value = final ? "submit" : "draft";
 	error.value = "";
 	const values = {
-		...source(),
+		party: party.value,
 		[isOrder ? "delivery_date" : "valid_till"]: date.value,
 		fields: { ...answers },
 		items: items.value,

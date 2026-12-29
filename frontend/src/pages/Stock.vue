@@ -524,10 +524,10 @@ async function act(kind, card, row) {
 		const group = { fabric: card.fabric, uom: card.uom, rows: [row] };
 		return openCompose("whatsapp", { text: shareText([group]) });
 	}
-	const page = kind === "order" ? "NewOrder" : "NewQuotation";
+	const page = "NewQuotation";
 	// one item behind the row goes straight to the form; several dias ask which one first
 	if (row.item) return router.push({ name: page, query: { item: row.item } });
-	const pick = kind === "order" ? "add it to the order" : "add it to the quotation";
+	const pick = "add it to the quotation";
 	colour.value = { ...row, fabric: card.fabric, uom: card.uom, pick, page };
 }
 

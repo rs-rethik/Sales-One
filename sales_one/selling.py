@@ -36,24 +36,17 @@ DEAL_SERIES = "custom_sales_order_naming_series"
 MAX_CHOICES = 100
 
 
-def start(doctype: str, party: dict | None = None, quotation: str | None = None) -> dict:
+def start(doctype: str, party: dict) -> dict:
 	"""Everything the form needs once it knows who the document is for."""
-	from sales_one.create import _customer_of
+	from sales_one.create import _customer_of, _order_customer
 
 	if doctype not in (QUOTATION, SALES_ORDER):
 		frappe.throw(_("Only a quotation or a sales order starts here, not a {0}.").format(doctype))
-	if quotation:
-		source = frappe.get_doc(QUOTATION, quotation)
-		source.check_permission("read")
-		if source.quotation_to != "Customer":
-			frappe.throw(_("{0} isn't for a customer. Order it from ERPNext.").format(quotation))
-		customer, deal = source.party_name, _deal(source.get(deal_field(QUOTATION) or ""))
-	else:
-		customer = _customer_of(party)
-		deal = scope.doc(DEAL, party["name"]) if party["doctype"] == DEAL else None
+	customer = _order_customer(party) if doctype == SALES_ORDER else _customer_of(party)
+	deal = scope.doc(DEAL, party["name"]) if party["doctype"] == DEAL else None
 	doc = _empty(doctype, customer)
 	fields = asked(doc, deal)
-	address = _asked_address(doc, source if quotation else None)
+	address = _asked_address(doc)
 	for field in fields:
 		if field["fieldname"] != TEAM:
 			doc.set(field["fieldname"], field["value"])
@@ -65,10 +58,8 @@ def start(doctype: str, party: dict | None = None, quotation: str | None = None)
 		"fields": _with_address(fields, address),
 		# a series the office bills from another address ("SURATSO" from Surat): the form follows it
 		"billed_from": _series_addresses(doc, series, address),
-		"lines": _lines_of(party, customer) if not quotation else [],
-		# from a quotation, whose lines the form has: how each item is shown, and its stock
-		"items": products.shown([row.item_code for row in source.items]) if quotation else {},
-		"deal": _deal_rule(deal) if deal and doctype == SALES_ORDER and not quotation else None,
+		"lines": _lines_of(party, customer),
+		"deal": _deal_rule(deal) if deal and doctype == SALES_ORDER else None,
 		"step": _step(doc),
 		# the step can depend on the series: the form shows the right one as it changes
 		"steps": {option: _step(doc, option) for option in series},
@@ -226,15 +217,15 @@ def _addresses(company: str) -> dict:
 	return {row.name: row.state for row in rows}
 
 
-def _asked_address(doc, quotation=None) -> dict | None:
+def _asked_address(doc) -> dict | None:
 	"""Which of the company's addresses bills it, asked when there is a choice: with the customer's state it
-	decides between CGST with SGST and IGST. Starts from ERPNext's own, or the quotation's."""
+	decides between CGST with SGST and IGST. Starts from ERPNext's own."""
 	if not doc.meta.has_field(BILLED_FROM):
 		return None
 	addresses = _addresses(doc.company)
 	if len(addresses) < 2:
 		return None
-	value = (quotation.get(BILLED_FROM) if quotation else None) or doc.get(BILLED_FROM)
+	value = doc.get(BILLED_FROM)
 	return {
 		"fieldname": BILLED_FROM,
 		"label": _("Billed from"),
@@ -290,24 +281,6 @@ def billed_from(doctype: str, values: dict) -> dict:
 	if name not in _addresses(default_company()):
 		frappe.throw(_("{0} isn't an address the company bills from. Pick another.").format(name))
 	return {BILLED_FROM: name}
-
-
-def bill_from(doc, address: dict):
-	"""Bill an order mapped from a quotation from another address than the quotation's: ERPNext then works
-	its taxes out again."""
-	if not address or doc.get(BILLED_FROM) == address[BILLED_FROM]:
-		return
-	doc.update(
-		{
-			field: None
-			for field in ("company_address_display", "company_gstin", "taxes_and_charges", "tax_category")
-			if doc.meta.has_field(field)
-		}
-	)
-	doc.set("taxes", [])
-	doc.update(address)
-	doc.run_method("set_missing_values")
-	doc.run_method("calculate_taxes_and_totals")
 
 
 # --- the sales team ---------------------------------------------------------------------------------

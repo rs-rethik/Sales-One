@@ -21,13 +21,6 @@ def lines(doctype: str, name: str) -> list[dict]:
 	return [{**looks[item.name], "qty": row.qty, "rate": row.rate} for row, item in pairs]
 
 
-def shown(codes: list[str]) -> dict:
-	"""{item: how a form's line shows it}, for the items the user may pick."""
-	from sales_one.stock import lines_for
-
-	return _looks(lines_for(codes)) if codes else {}
-
-
 def _looks(items: list) -> dict:
 	from sales_one.stock_board import _swatches
 
