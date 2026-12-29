@@ -1,5 +1,5 @@
 <template>
-	<section class="desk-card md:!gap-4 md:!p-5">
+	<section class="desk-card md:!gap-4 md:!p-5" :aria-label="title || undefined">
 		<h2 v-if="title" class="text-base font-semibold text-ink-gray-9 max-md:hidden">
 			{{ title }}
 		</h2>

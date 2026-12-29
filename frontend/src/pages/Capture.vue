@@ -47,201 +47,240 @@
 				title="Capture"
 				subtitle="A walk-in, a visit, an event stall or a meeting."
 				back="Back"
-				width="sm"
+				:width="isRoomy ? 'lg' : 'sm'"
 			>
-				<!-- 1. where -->
-				<section class="flex flex-col gap-2.5" aria-labelledby="capture-where">
-					<h2 id="capture-where" class="text-base font-semibold text-ink-gray-9">
-						Where are you?
-					</h2>
-					<ChoicePills v-model="form.place_type" :options="places.place_types" />
-					<ChoicePills
-						v-if="form.place_type === 'Walk-in'"
-						v-model="form.place"
-						:options="places.locations"
-					/>
-					<template v-if="form.place_type === 'Event'">
-						<ChoicePills
-							v-if="places.events.length"
-							v-model="form.sales_event"
-							:options="places.events.map((e) => e.name)"
-						/>
-						<p v-else class="text-sm text-ink-amber-8">
-							No event is set up. Ask your manager to add it in Sales Events.
-						</p>
-					</template>
-				</section>
-
-				<!-- 2. who -->
-				<section class="flex flex-col gap-3" aria-labelledby="capture-who">
-					<h2 id="capture-who" class="text-base font-semibold text-ink-gray-9">
-						Who are they?
-					</h2>
-					<FormField v-slot="{ id }" label="Mobile number">
-						<MobileInput :id="id" v-model="form.mobile_no" />
-					</FormField>
-					<p v-if="looking" class="text-sm text-ink-gray-6" aria-live="polite">
-						Checking the number…
-					</p>
-					<div
-						v-else-if="known"
-						class="flex items-start gap-3 rounded-card bg-surface-blue-1 p-3.5"
-						aria-live="polite"
-					>
-						<InitialsAvatar :name="known.title || known.owner_name" />
-						<div class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base font-medium text-ink-gray-9">{{
-								known.title || "Known number"
-							}}</span>
-							<span class="text-sm text-ink-gray-7">{{ knownText }}</span>
-						</div>
-					</div>
-					<!-- only where the site makes it mandatory on a deal -->
-					<FormField v-if="asksClosing" v-slot="{ id }" label="Expected closing date">
-						<input
-							:id="id"
-							v-model="form.expected_closure_date"
-							type="date"
-							:min="today"
-							class="field"
-						/>
-					</FormField>
-
-					<template v-if="isNew">
-						<div class="flex flex-col gap-1.5">
-							<PhotoUpload
-								:key="cardKey"
-								v-model="form.card_photo"
-								compact
-								file-name="business-card.jpg"
-								prompt="Scan the business card"
-								action="Scan card"
-								replace-label="Retake"
-								alt="Business card"
-								:icon="LucideContact"
-								@uploaded="readCard"
-								@removed="cardStatus = ''"
-							/>
-							<!-- reading the card is a step of its own: an upload that worked can still be unreadable -->
-							<p
-								v-if="cardStatus"
-								class="flex items-center gap-1.5 px-1 text-sm"
-								:class="
-									cardRead === false ? 'text-ink-amber-8' : 'text-ink-gray-7'
-								"
-								aria-live="polite"
+				<div class="form-page">
+					<div class="form-columns form-even">
+						<div>
+							<!-- 1. where -->
+							<section
+								class="desk-card !gap-2.5 md:!p-5"
+								aria-labelledby="capture-where"
 							>
-								<LucideLoaderCircle
-									v-if="cardRead === null"
-									class="size-4 shrink-0 animate-spin"
+								<h2
+									id="capture-where"
+									class="text-base font-semibold text-ink-gray-9"
+								>
+									Where are you?
+								</h2>
+								<ChoicePills
+									v-model="form.place_type"
+									:options="places.place_types"
 								/>
-								<LucideSparkles v-else-if="cardRead" class="size-4 shrink-0" />
-								<LucideCircleAlert v-else class="size-4 shrink-0" />
-								{{ cardStatus }}
-							</p>
-						</div>
-						<div class="grid grid-cols-2 gap-3">
-							<FormField v-slot="{ id }" label="Name">
-								<input
-									:id="id"
-									v-model="form.contact_name"
-									type="text"
-									class="field"
-									autocomplete="off"
+								<ChoicePills
+									v-if="form.place_type === 'Walk-in'"
+									v-model="form.place"
+									:options="places.locations"
 								/>
-							</FormField>
-							<FormField v-slot="{ id }" label="City">
-								<input
-									:id="id"
-									v-model="form.city"
-									type="text"
-									class="field"
-									autocomplete="off"
-								/>
-							</FormField>
-							<FormField v-slot="{ id }" label="Company">
-								<CompanyInput
-									:id="id"
-									v-model="form.company_name"
-									:locked="companyFromGst"
-								/>
-							</FormField>
-							<FormField v-slot="{ id }" label="Designation">
-								<input
-									:id="id"
-									v-model="form.designation"
-									type="text"
-									class="field"
-									autocomplete="off"
-								/>
-							</FormField>
-							<FormField v-slot="{ id }" label="Email">
-								<EmailInput :id="id" v-model="form.email" />
-							</FormField>
-							<!-- typed or read from the card: the GST name replaces the company -->
-							<GstinField
-								v-model="form.gstin"
-								class="col-span-2"
-								@found="onGstFound"
-							/>
-						</div>
-					</template>
-				</section>
+								<template v-if="form.place_type === 'Event'">
+									<ChoicePills
+										v-if="places.events.length"
+										v-model="form.sales_event"
+										:options="places.events.map((e) => e.name)"
+									/>
+									<p v-else class="text-sm text-ink-amber-8">
+										No event is set up. Ask your manager to add it in Sales
+										Events.
+									</p>
+								</template>
+							</section>
 
-				<!-- 3. products -->
-				<CaptureProducts v-model="form.items" />
+							<!-- 2. who -->
+							<section
+								class="desk-card !gap-3 md:!p-5"
+								aria-labelledby="capture-who"
+							>
+								<h2
+									id="capture-who"
+									class="text-base font-semibold text-ink-gray-9"
+								>
+									Who are they?
+								</h2>
+								<FormField v-slot="{ id }" label="Mobile number">
+									<MobileInput :id="id" v-model="form.mobile_no" />
+								</FormField>
+								<p
+									v-if="looking"
+									class="text-sm text-ink-gray-6"
+									aria-live="polite"
+								>
+									Checking the number…
+								</p>
+								<div
+									v-else-if="known"
+									class="flex items-start gap-3 rounded-card bg-surface-blue-1 p-3.5"
+									aria-live="polite"
+								>
+									<InitialsAvatar :name="known.title || known.owner_name" />
+									<div class="flex min-w-0 flex-1 flex-col">
+										<span
+											class="truncate text-base font-medium text-ink-gray-9"
+											>{{ known.title || "Known number" }}</span
+										>
+										<span class="text-sm text-ink-gray-7">{{
+											knownText
+										}}</span>
+									</div>
+								</div>
+								<!-- only where the site makes it mandatory on a deal -->
+								<FormField
+									v-if="asksClosing"
+									v-slot="{ id }"
+									label="Expected closing date"
+								>
+									<input
+										:id="id"
+										v-model="form.expected_closure_date"
+										type="date"
+										:min="today"
+										class="field"
+									/>
+								</FormField>
 
-				<!-- 4. close -->
-				<section class="flex flex-col gap-3" aria-labelledby="capture-close">
-					<h2 id="capture-close" class="text-base font-semibold text-ink-gray-9">
-						How did it go?
-					</h2>
-					<ChoicePills v-model="form.temperature" :options="['Hot', 'Warm', 'Cold']" />
-					<FormField v-slot="{ id }" label="Notes">
-						<textarea
-							:id="id"
-							v-model="form.notes"
-							rows="3"
-							class="field"
-							placeholder="Requirement, samples given, competitor seen"
-						/>
-					</FormField>
-					<FormField label="Next action">
-						<div class="flex flex-wrap items-center gap-2">
-							<ChoicePills
-								v-model="form.next_action"
-								:options="['Call', 'Mail', 'Visit']"
-							/>
-							<input
-								v-model="form.next_action_date"
-								type="date"
-								:min="today"
-								class="field !w-auto"
-								aria-label="Next action date"
-							/>
+								<template v-if="isNew">
+									<div class="flex flex-col gap-1.5">
+										<PhotoUpload
+											:key="cardKey"
+											v-model="form.card_photo"
+											compact
+											file-name="business-card.jpg"
+											prompt="Scan the business card"
+											action="Scan card"
+											replace-label="Retake"
+											alt="Business card"
+											:icon="LucideContact"
+											@uploaded="readCard"
+											@removed="cardStatus = ''"
+										/>
+										<!-- reading the card is a step of its own: an upload that worked can still be unreadable -->
+										<p
+											v-if="cardStatus"
+											class="flex items-center gap-1.5 px-1 text-sm"
+											:class="
+												cardRead === false
+													? 'text-ink-amber-8'
+													: 'text-ink-gray-7'
+											"
+											aria-live="polite"
+										>
+											<LucideLoaderCircle
+												v-if="cardRead === null"
+												class="size-4 shrink-0 animate-spin"
+											/>
+											<LucideSparkles
+												v-else-if="cardRead"
+												class="size-4 shrink-0"
+											/>
+											<LucideCircleAlert v-else class="size-4 shrink-0" />
+											{{ cardStatus }}
+										</p>
+									</div>
+									<div class="grid grid-cols-2 gap-3">
+										<FormField v-slot="{ id }" label="Name">
+											<input
+												:id="id"
+												v-model="form.contact_name"
+												type="text"
+												class="field"
+												autocomplete="off"
+											/>
+										</FormField>
+										<FormField v-slot="{ id }" label="City">
+											<input
+												:id="id"
+												v-model="form.city"
+												type="text"
+												class="field"
+												autocomplete="off"
+											/>
+										</FormField>
+										<FormField v-slot="{ id }" label="Company">
+											<CompanyInput
+												:id="id"
+												v-model="form.company_name"
+												:locked="companyFromGst"
+											/>
+										</FormField>
+										<FormField v-slot="{ id }" label="Designation">
+											<input
+												:id="id"
+												v-model="form.designation"
+												type="text"
+												class="field"
+												autocomplete="off"
+											/>
+										</FormField>
+										<FormField v-slot="{ id }" label="Email">
+											<EmailInput :id="id" v-model="form.email" />
+										</FormField>
+										<!-- typed or read from the card: the GST name replaces the company -->
+										<GstinField
+											v-model="form.gstin"
+											class="col-span-2"
+											@found="onGstFound"
+										/>
+									</div>
+								</template>
+							</section>
 						</div>
-					</FormField>
-				</section>
-			</PageBody>
+						<div>
+							<!-- 3. products -->
+							<FormCard><CaptureProducts v-model="form.items" /></FormCard>
 
-			<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
-				<div class="page-frame">
-					<div class="page-col page-col-sm flex flex-col gap-2 py-3">
-						<p v-if="error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
-						<p v-else-if="missing" class="text-sm text-ink-gray-6">{{ missing }}</p>
-						<Button
-							variant="solid"
-							size="lg"
-							class="w-full btn-lg"
-							:disabled="!!missing"
-							:loading="saving"
-							@click="save"
-						>
-							Save capture
-						</Button>
+							<!-- 4. close -->
+							<section
+								class="desk-card !gap-3 md:!p-5"
+								aria-labelledby="capture-close"
+							>
+								<h2
+									id="capture-close"
+									class="text-base font-semibold text-ink-gray-9"
+								>
+									How did it go?
+								</h2>
+								<ChoicePills
+									v-model="form.temperature"
+									:options="['Hot', 'Warm', 'Cold']"
+								/>
+								<FormField v-slot="{ id }" label="Notes">
+									<textarea
+										:id="id"
+										v-model="form.notes"
+										rows="3"
+										class="field"
+										placeholder="Requirement, samples given, competitor seen"
+									/>
+								</FormField>
+								<FormField label="Next action">
+									<div class="flex flex-wrap items-center gap-2">
+										<ChoicePills
+											v-model="form.next_action"
+											:options="['Call', 'Mail', 'Visit']"
+										/>
+										<input
+											v-model="form.next_action_date"
+											type="date"
+											:min="today"
+											class="field !w-auto"
+											aria-label="Next action date"
+										/>
+									</div>
+								</FormField>
+							</section>
+						</div>
 					</div>
 				</div>
-			</footer>
+			</PageBody>
+
+			<FormFooter
+				label="Save capture"
+				wide
+				:note="missing"
+				:error="error"
+				:disabled="!!missing"
+				:loading="saving"
+				@submit="save"
+			/>
 		</template>
 	</div>
 </template>
@@ -254,7 +293,9 @@ import { useRouter } from "vue-router";
 import CaptureProducts from "@/components/CaptureProducts.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import EmailInput from "@/components/EmailInput.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
+import FormFooter from "@/components/FormFooter.vue";
 import CompanyInput from "@/components/CompanyInput.vue";
 import GstinField from "@/components/GstinField.vue";
 import MobileInput from "@/components/MobileInput.vue";
@@ -265,6 +306,7 @@ import LucideContact from "~icons/lucide/contact";
 import SectionCard from "@/components/SectionCard.vue";
 import { emailProblem } from "@/utils/email";
 import { mobileComplete, mobileFromText } from "@/utils/phone";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import { dueText } from "@/utils/format";
 import { locate, newClientId } from "@/utils/location";

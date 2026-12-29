@@ -1,6 +1,6 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody :title="title" :subtitle="subtitle" back="Back" width="sm">
+		<PageBody :title="title" :subtitle="subtitle" back="Back" :width="isRoomy ? 'lg' : 'sm'">
 			<div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
 				<div class="h-24 animate-pulse rounded-card bg-surface-gray-2" />
 				<div class="h-40 animate-pulse rounded-card bg-surface-gray-2" />
@@ -11,7 +11,7 @@
 			</div>
 
 			<!-- the customer was made or found, but something needs a word from the salesperson -->
-			<section v-else-if="followUp" class="panel flex flex-col gap-3 p-4">
+			<section v-else-if="followUp" class="panel flex max-w-xl flex-col gap-3 p-4">
 				<template v-if="followUp.type === 'duplicate'">
 					<p class="text-base text-ink-gray-9">
 						A customer named <b>{{ followUp.existing }}</b> already exists. Use it for
@@ -81,356 +81,454 @@
 					</li>
 				</ol>
 
-				<!-- 1. is it a registered business? -->
-				<template v-if="step === 'business'">
-					<div
-						class="flex flex-col gap-2"
-						role="radiogroup"
-						aria-label="What kind of customer"
-					>
-						<button
-							v-for="option in kinds"
-							:key="option.value"
-							type="button"
-							role="radio"
-							:aria-checked="kind === option.value"
-							class="flex items-start gap-3 rounded-card border px-4 py-3 text-left"
-							:class="
-								kind === option.value
-									? 'border-brand bg-brand-soft'
-									: 'border-outline-gray-2 bg-surface-base hover:bg-surface-gray-1 active:bg-surface-gray-2'
-							"
-							@click="setKind(option.value)"
-						>
-							<span
-								class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2"
-								:class="
-									kind === option.value
-										? 'border-brand'
-										: 'border-outline-gray-3'
-								"
-							>
-								<span
-									v-if="kind === option.value"
-									class="size-2.5 rounded-full bg-brand"
-								/>
-							</span>
-							<span class="flex flex-col">
-								<span class="text-base font-medium text-ink-gray-9">{{
-									option.label
-								}}</span>
-								<span class="text-sm text-ink-gray-6">{{
-									option.description
-								}}</span>
-							</span>
-						</button>
+				<div class="form-page">
+					<div class="form-columns">
+						<div>
+							<FormCard :title="stepTitle">
+								<!-- 1. is it a registered business? -->
+								<template v-if="step === 'business'">
+									<div
+										class="grid gap-2 md:grid-cols-3"
+										role="radiogroup"
+										aria-label="What kind of customer"
+									>
+										<button
+											v-for="option in kinds"
+											:key="option.value"
+											type="button"
+											role="radio"
+											:aria-checked="kind === option.value"
+											class="flex items-start gap-3 rounded-card border px-4 py-3 text-left"
+											:class="
+												kind === option.value
+													? 'border-brand bg-brand-soft'
+													: 'border-outline-gray-2 bg-surface-base hover:bg-surface-gray-1 active:bg-surface-gray-2'
+											"
+											@click="setKind(option.value)"
+										>
+											<span
+												class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2"
+												:class="
+													kind === option.value
+														? 'border-brand'
+														: 'border-outline-gray-3'
+												"
+											>
+												<span
+													v-if="kind === option.value"
+													class="size-2.5 rounded-full bg-brand"
+												/>
+											</span>
+											<span class="flex flex-col">
+												<span
+													class="text-base font-medium text-ink-gray-9"
+													>{{ option.label }}</span
+												>
+												<span class="text-sm text-ink-gray-6">{{
+													option.description
+												}}</span>
+											</span>
+										</button>
+									</div>
+
+									<template v-if="kind === 'gstin'">
+										<FormField v-slot="{ id }" label="GSTIN">
+											<div class="flex gap-2">
+												<input
+													:id="id"
+													v-model="gstin.value"
+													type="text"
+													autocapitalize="characters"
+													autocomplete="off"
+													maxlength="15"
+													class="field flex-1 uppercase tabular-nums"
+													placeholder="33ABCDE1234F1Z5"
+												/>
+												<Button
+													size="lg"
+													class="btn-lg shrink-0"
+													:disabled="!canCheck"
+													:loading="checking"
+													@click="checkGstin"
+												>
+													Check
+												</Button>
+											</div>
+										</FormField>
+										<p
+											v-if="checkError"
+											role="alert"
+											class="text-sm text-ink-red-7"
+										>
+											{{ checkError }}
+										</p>
+									</template>
+									<p v-if="loadingMatches" class="text-sm text-ink-gray-6">
+										Looking for customers this may already be…
+									</p>
+
+									<!-- customers that already have the GSTIN (or the lead's number or name) -->
+									<section
+										v-if="gstin.existing.length"
+										class="panel flex flex-col"
+									>
+										<p
+											class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6"
+										>
+											{{
+												gstin.checked
+													? "Already a customer"
+													: "This may already be"
+											}}
+										</p>
+										<button
+											v-for="row in gstin.existing"
+											:key="row.customer"
+											type="button"
+											class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+											:aria-pressed="gstin.customer === row.customer"
+											@click="chooseCustomer(row.customer)"
+										>
+											<InitialsAvatar :name="row.customer_name" size="sm" />
+											<span class="flex min-w-0 flex-1 flex-col">
+												<span class="truncate text-base text-ink-gray-9">{{
+													row.customer_name
+												}}</span>
+												<span class="truncate text-sm text-ink-gray-6">{{
+													summary(row)
+												}}</span>
+											</span>
+											<LucideCheck
+												v-if="gstin.customer === row.customer"
+												class="size-5 shrink-0 text-brand-ink"
+											/>
+										</button>
+										<button
+											v-if="!gstin.checked"
+											type="button"
+											class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
+											:aria-pressed="gstin.newCustomer"
+											@click="chooseCustomer('')"
+										>
+											<span
+												class="grid size-8 place-items-center rounded-full bg-surface-gray-2"
+											>
+												<LucidePlus class="size-4 text-ink-gray-6" />
+											</span>
+											<span class="flex-1 text-base text-ink-gray-9"
+												>A new customer</span
+											>
+											<LucideCheck
+												v-if="gstin.newCustomer"
+												class="size-5 shrink-0 text-brand-ink"
+											/>
+										</button>
+									</section>
+
+									<!-- a GSTIN no customer has: the GST portal's name and address -->
+									<section
+										v-if="gstin.registered"
+										class="panel flex flex-col gap-1 p-4"
+									>
+										<p class="text-sm font-medium text-ink-gray-6">
+											From the GST portal
+										</p>
+										<p class="text-base font-medium text-ink-gray-9">
+											{{ gstin.registered.business_name }}
+										</p>
+										<p class="text-sm text-ink-gray-6">
+											{{ addressLine(gstin.registered.address) }}
+										</p>
+										<p
+											v-if="inactive"
+											class="mt-1 rounded-control bg-surface-amber-1 px-2 py-1 text-sm text-ink-amber-8"
+										>
+											The portal says this GSTIN is
+											{{ gstin.registered.status }}.
+										</p>
+									</section>
+								</template>
+
+								<!-- 2. the new customer's details -->
+								<template v-else-if="step === 'details'">
+									<FormField
+										v-if="kind !== 'individual'"
+										v-slot="{ id }"
+										label="Company name"
+									>
+										<input
+											:id="id"
+											v-model="org.values.organization"
+											type="text"
+											class="field"
+											:readonly="fromPortal"
+											placeholder="Velan Fabrics"
+										/>
+									</FormField>
+									<p
+										v-if="org.mode === 'existing' && org.existing"
+										class="text-sm text-ink-gray-6"
+									>
+										Joins the CRM organisation {{ org.existing }}.
+									</p>
+									<div
+										v-if="orgQuestions.length"
+										class="grid items-start gap-4 md:grid-cols-2"
+									>
+										<QuestionPicker
+											v-for="question in orgQuestions"
+											:key="question.question_key"
+											v-model="answers"
+											:question="question"
+										/>
+									</div>
+
+									<!-- the customer's address: from the GST portal, or typed from the pincode -->
+									<section
+										v-if="fromPortal"
+										class="panel flex flex-col gap-1 p-4"
+									>
+										<p class="text-sm font-medium text-ink-gray-6">
+											Address (GST portal)
+										</p>
+										<p class="text-base text-ink-gray-9">
+											{{ addressLine(address) }}
+										</p>
+									</section>
+									<template v-else-if="needsAddress">
+										<h2 class="pt-1 text-base font-semibold text-ink-gray-9">
+											Address
+										</h2>
+										<div class="grid items-start gap-4 md:grid-cols-2">
+											<FormField
+												v-slot="{ id }"
+												label="Pincode *"
+												:hint="pincodeNote"
+											>
+												<input
+													:id="id"
+													v-model="address.pincode"
+													type="text"
+													inputmode="numeric"
+													maxlength="6"
+													class="field tabular-nums"
+													placeholder="641604"
+												/>
+											</FormField>
+											<FormField v-slot="{ id }" label="City *">
+												<input
+													:id="id"
+													v-model="address.city"
+													type="text"
+													class="field"
+													:list="
+														cities.length ? `${id}-cities` : undefined
+													"
+													placeholder="Tiruppur"
+												/>
+												<datalist
+													v-if="cities.length"
+													:id="`${id}-cities`"
+												>
+													<option
+														v-for="city in cities"
+														:key="city"
+														:value="city"
+													/>
+												</datalist>
+											</FormField>
+											<FormField v-slot="{ id }" label="State *">
+												<SelectField
+													:id="id"
+													v-model="address.state"
+													:options="states"
+													label="State"
+													placeholder="Pick the state"
+												/>
+											</FormField>
+											<FormField v-slot="{ id }" label="Street *">
+												<input
+													:id="id"
+													v-model="address.address_line1"
+													type="text"
+													class="field"
+													placeholder="12 Avinashi Road"
+												/>
+											</FormField>
+											<FormField v-slot="{ id }" label="Area">
+												<input
+													:id="id"
+													v-model="address.address_line2"
+													type="text"
+													class="field"
+													placeholder="Near the bus stand"
+												/>
+											</FormField>
+										</div>
+									</template>
+								</template>
+
+								<!-- 3. the contact: questions, and the email code -->
+								<template v-else-if="step === 'contact'">
+									<section class="panel flex items-center gap-3 p-4">
+										<InitialsAvatar :name="contactName" size="sm" />
+										<span class="flex min-w-0 flex-col">
+											<span class="truncate text-base text-ink-gray-9">{{
+												contactName
+											}}</span>
+											<span class="truncate text-sm text-ink-gray-6">{{
+												[contactValues.mobile_no, contactValues.email]
+													.filter(Boolean)
+													.join(" · ")
+											}}</span>
+										</span>
+									</section>
+									<div
+										v-if="contactQuestions.length"
+										class="grid items-start gap-4 md:grid-cols-2"
+									>
+										<QuestionPicker
+											v-for="question in contactQuestions"
+											:key="question.question_key"
+											v-model="contactAnswers"
+											:question="question"
+										/>
+									</div>
+									<section
+										v-if="needsEmailCode"
+										class="panel flex flex-col gap-3 p-4"
+									>
+										<p class="text-base text-ink-gray-9">
+											Check the email {{ contactValues.email }} with a code
+											before converting.
+										</p>
+										<div v-if="codeSent" class="flex gap-2">
+											<input
+												v-model="code"
+												type="text"
+												inputmode="numeric"
+												maxlength="6"
+												autocomplete="one-time-code"
+												aria-label="Code from the email"
+												class="field flex-1 tabular-nums"
+												placeholder="6-digit code"
+											/>
+											<Button
+												variant="solid"
+												size="lg"
+												class="btn-lg shrink-0"
+												:disabled="code.trim().length < 6"
+												:loading="verifying"
+												@click="verifyCode"
+											>
+												Verify
+											</Button>
+										</div>
+										<div class="flex flex-wrap gap-2">
+											<Button :loading="sending" @click="sendCode">
+												{{ codeSent ? "Send again" : "Send the code" }}
+											</Button>
+											<Button
+												variant="ghost"
+												@click="contactValues.email = ''"
+											>
+												Leave the email out
+											</Button>
+										</div>
+										<p
+											v-if="codeError"
+											role="alert"
+											class="text-sm text-ink-red-7"
+										>
+											{{ codeError }}
+										</p>
+									</section>
+									<p v-else-if="emailVerified" class="text-sm text-ink-green-7">
+										Email checked.
+									</p>
+								</template>
+
+								<!-- 4. review: what the deal still needs first, then one aligned summary per part -->
+								<template v-else>
+									<section v-if="dealFields.length" class="flex flex-col gap-2">
+										<h2
+											class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5"
+										>
+											Deal
+										</h2>
+										<FormField
+											v-for="field in dealFields"
+											:key="field.fieldname"
+											v-slot="{ id }"
+											:label="`${field.label || field.fieldname} *`"
+										>
+											<SelectField
+												v-if="field.options === 'CRM Deal Status'"
+												:id="id"
+												v-model="dealValues[field.fieldname]"
+												:options="ctx.deal_statuses.map((s) => s.name)"
+												:label="field.label || 'Status'"
+											/>
+											<input
+												v-else-if="field.fieldtype === 'Date'"
+												:id="id"
+												v-model="dealValues[field.fieldname]"
+												type="date"
+												:min="today"
+												class="field"
+											/>
+											<input
+												v-else
+												:id="id"
+												v-model="dealValues[field.fieldname]"
+												class="field"
+											/>
+										</FormField>
+									</section>
+									<section
+										v-for="part in reviewSections"
+										:key="part.title"
+										class="flex flex-col gap-2"
+									>
+										<h2
+											class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5"
+										>
+											{{ part.title }}
+										</h2>
+										<dl class="panel flex flex-col">
+											<div
+												v-for="row in part.rows"
+												:key="row.label"
+												class="grid grid-cols-[8.5rem_1fr] items-baseline gap-3 border-t border-outline-gray-1 px-4 py-2.5 first:border-t-0"
+											>
+												<dt class="text-sm text-ink-gray-6">
+													{{ row.label }}
+												</dt>
+												<dd
+													class="min-w-0 break-words text-base text-ink-gray-9"
+												>
+													{{ row.value }}
+												</dd>
+											</div>
+										</dl>
+									</section>
+								</template>
+							</FormCard>
+						</div>
+						<div v-if="isRoomy && known.length">
+							<FormCard :title="forLead ? 'From the lead' : 'From the deal'">
+								<dl class="flex flex-col gap-3">
+									<div v-for="row in known" :key="row.label" class="min-w-0">
+										<dt class="text-sm text-ink-gray-6">{{ row.label }}</dt>
+										<dd class="break-words text-base text-ink-gray-9">
+											{{ row.value }}
+										</dd>
+									</div>
+								</dl>
+							</FormCard>
+						</div>
 					</div>
-
-					<template v-if="kind === 'gstin'">
-						<FormField v-slot="{ id }" label="GSTIN">
-							<div class="flex gap-2">
-								<input
-									:id="id"
-									v-model="gstin.value"
-									type="text"
-									autocapitalize="characters"
-									autocomplete="off"
-									maxlength="15"
-									class="field flex-1 uppercase tabular-nums"
-									placeholder="33ABCDE1234F1Z5"
-								/>
-								<Button
-									size="lg"
-									class="btn-lg shrink-0"
-									:disabled="!canCheck"
-									:loading="checking"
-									@click="checkGstin"
-								>
-									Check
-								</Button>
-							</div>
-						</FormField>
-						<p v-if="checkError" role="alert" class="text-sm text-ink-red-7">
-							{{ checkError }}
-						</p>
-					</template>
-					<p v-if="loadingMatches" class="text-sm text-ink-gray-6">
-						Looking for customers this may already be…
-					</p>
-
-					<!-- customers that already have the GSTIN (or the lead's number or name) -->
-					<section v-if="gstin.existing.length" class="panel flex flex-col">
-						<p class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6">
-							{{ gstin.checked ? "Already a customer" : "This may already be" }}
-						</p>
-						<button
-							v-for="row in gstin.existing"
-							:key="row.customer"
-							type="button"
-							class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-							:aria-pressed="gstin.customer === row.customer"
-							@click="chooseCustomer(row.customer)"
-						>
-							<InitialsAvatar :name="row.customer_name" size="sm" />
-							<span class="flex min-w-0 flex-1 flex-col">
-								<span class="truncate text-base text-ink-gray-9">{{
-									row.customer_name
-								}}</span>
-								<span class="truncate text-sm text-ink-gray-6">{{
-									summary(row)
-								}}</span>
-							</span>
-							<LucideCheck
-								v-if="gstin.customer === row.customer"
-								class="size-5 shrink-0 text-brand-ink"
-							/>
-						</button>
-						<button
-							v-if="!gstin.checked"
-							type="button"
-							class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
-							:aria-pressed="gstin.newCustomer"
-							@click="chooseCustomer('')"
-						>
-							<span
-								class="grid size-8 place-items-center rounded-full bg-surface-gray-2"
-							>
-								<LucidePlus class="size-4 text-ink-gray-6" />
-							</span>
-							<span class="flex-1 text-base text-ink-gray-9">A new customer</span>
-							<LucideCheck
-								v-if="gstin.newCustomer"
-								class="size-5 shrink-0 text-brand-ink"
-							/>
-						</button>
-					</section>
-
-					<!-- a GSTIN no customer has: the GST portal's name and address -->
-					<section v-if="gstin.registered" class="panel flex flex-col gap-1 p-4">
-						<p class="text-sm font-medium text-ink-gray-6">From the GST portal</p>
-						<p class="text-base font-medium text-ink-gray-9">
-							{{ gstin.registered.business_name }}
-						</p>
-						<p class="text-sm text-ink-gray-6">
-							{{ addressLine(gstin.registered.address) }}
-						</p>
-						<p
-							v-if="inactive"
-							class="mt-1 rounded-control bg-surface-amber-1 px-2 py-1 text-sm text-ink-amber-8"
-						>
-							The portal says this GSTIN is {{ gstin.registered.status }}.
-						</p>
-					</section>
-				</template>
-
-				<!-- 2. the new customer's details -->
-				<template v-else-if="step === 'details'">
-					<FormField v-if="kind !== 'individual'" v-slot="{ id }" label="Company name">
-						<input
-							:id="id"
-							v-model="org.values.organization"
-							type="text"
-							class="field"
-							:readonly="fromPortal"
-							placeholder="Velan Fabrics"
-						/>
-					</FormField>
-					<p
-						v-if="org.mode === 'existing' && org.existing"
-						class="text-sm text-ink-gray-6"
-					>
-						Joins the CRM organisation {{ org.existing }}.
-					</p>
-					<QuestionPicker
-						v-for="question in orgQuestions"
-						:key="question.question_key"
-						v-model="answers"
-						:question="question"
-					/>
-
-					<!-- the customer's address: from the GST portal, or typed from the pincode -->
-					<section v-if="fromPortal" class="panel flex flex-col gap-1 p-4">
-						<p class="text-sm font-medium text-ink-gray-6">Address (GST portal)</p>
-						<p class="text-base text-ink-gray-9">{{ addressLine(address) }}</p>
-					</section>
-					<template v-else-if="needsAddress">
-						<h2 class="pt-1 text-base font-semibold text-ink-gray-9">Address</h2>
-						<FormField v-slot="{ id }" label="Pincode *" :hint="pincodeNote">
-							<input
-								:id="id"
-								v-model="address.pincode"
-								type="text"
-								inputmode="numeric"
-								maxlength="6"
-								class="field tabular-nums"
-								placeholder="641604"
-							/>
-						</FormField>
-						<FormField v-slot="{ id }" label="City *">
-							<input
-								:id="id"
-								v-model="address.city"
-								type="text"
-								class="field"
-								:list="cities.length ? `${id}-cities` : undefined"
-								placeholder="Tiruppur"
-							/>
-							<datalist v-if="cities.length" :id="`${id}-cities`">
-								<option v-for="city in cities" :key="city" :value="city" />
-							</datalist>
-						</FormField>
-						<FormField v-slot="{ id }" label="State *">
-							<SelectField
-								:id="id"
-								v-model="address.state"
-								:options="states"
-								label="State"
-								placeholder="Pick the state"
-							/>
-						</FormField>
-						<FormField v-slot="{ id }" label="Street *">
-							<input
-								:id="id"
-								v-model="address.address_line1"
-								type="text"
-								class="field"
-								placeholder="12 Avinashi Road"
-							/>
-						</FormField>
-						<FormField v-slot="{ id }" label="Area">
-							<input
-								:id="id"
-								v-model="address.address_line2"
-								type="text"
-								class="field"
-								placeholder="Near the bus stand"
-							/>
-						</FormField>
-					</template>
-				</template>
-
-				<!-- 3. the contact: questions, and the email code -->
-				<template v-else-if="step === 'contact'">
-					<section class="panel flex items-center gap-3 p-4">
-						<InitialsAvatar :name="contactName" size="sm" />
-						<span class="flex min-w-0 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								contactName
-							}}</span>
-							<span class="truncate text-sm text-ink-gray-6">{{
-								[contactValues.mobile_no, contactValues.email]
-									.filter(Boolean)
-									.join(" · ")
-							}}</span>
-						</span>
-					</section>
-					<QuestionPicker
-						v-for="question in contactQuestions"
-						:key="question.question_key"
-						v-model="contactAnswers"
-						:question="question"
-					/>
-					<section v-if="needsEmailCode" class="panel flex flex-col gap-3 p-4">
-						<p class="text-base text-ink-gray-9">
-							Check the email {{ contactValues.email }} with a code before
-							converting.
-						</p>
-						<div v-if="codeSent" class="flex gap-2">
-							<input
-								v-model="code"
-								type="text"
-								inputmode="numeric"
-								maxlength="6"
-								autocomplete="one-time-code"
-								aria-label="Code from the email"
-								class="field flex-1 tabular-nums"
-								placeholder="6-digit code"
-							/>
-							<Button
-								variant="solid"
-								size="lg"
-								class="btn-lg shrink-0"
-								:disabled="code.trim().length < 6"
-								:loading="verifying"
-								@click="verifyCode"
-							>
-								Verify
-							</Button>
-						</div>
-						<div class="flex flex-wrap gap-2">
-							<Button :loading="sending" @click="sendCode">
-								{{ codeSent ? "Send again" : "Send the code" }}
-							</Button>
-							<Button variant="ghost" @click="contactValues.email = ''">
-								Leave the email out
-							</Button>
-						</div>
-						<p v-if="codeError" role="alert" class="text-sm text-ink-red-7">
-							{{ codeError }}
-						</p>
-					</section>
-					<p v-else-if="emailVerified" class="text-sm text-ink-green-7">
-						Email checked.
-					</p>
-				</template>
-
-				<!-- 4. review: what the deal still needs first, then one aligned summary per part -->
-				<template v-else>
-					<section v-if="dealFields.length" class="flex flex-col gap-2">
-						<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">
-							Deal
-						</h2>
-						<FormField
-							v-for="field in dealFields"
-							:key="field.fieldname"
-							v-slot="{ id }"
-							:label="`${field.label || field.fieldname} *`"
-						>
-							<SelectField
-								v-if="field.options === 'CRM Deal Status'"
-								:id="id"
-								v-model="dealValues[field.fieldname]"
-								:options="ctx.deal_statuses.map((s) => s.name)"
-								:label="field.label || 'Status'"
-							/>
-							<input
-								v-else-if="field.fieldtype === 'Date'"
-								:id="id"
-								v-model="dealValues[field.fieldname]"
-								type="date"
-								:min="today"
-								class="field"
-							/>
-							<input
-								v-else
-								:id="id"
-								v-model="dealValues[field.fieldname]"
-								class="field"
-							/>
-						</FormField>
-					</section>
-					<section
-						v-for="part in reviewSections"
-						:key="part.title"
-						class="flex flex-col gap-2"
-					>
-						<h2 class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5">
-							{{ part.title }}
-						</h2>
-						<dl class="panel flex flex-col">
-							<div
-								v-for="row in part.rows"
-								:key="row.label"
-								class="grid grid-cols-[8.5rem_1fr] items-baseline gap-3 border-t border-outline-gray-1 px-4 py-2.5 first:border-t-0"
-							>
-								<dt class="text-sm text-ink-gray-6">{{ row.label }}</dt>
-								<dd class="min-w-0 break-words text-base text-ink-gray-9">
-									{{ row.value }}
-								</dd>
-							</div>
-						</dl>
-					</section>
-				</template>
+				</div>
 			</template>
 		</PageBody>
 
@@ -439,17 +537,29 @@
 			class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
 		>
 			<div class="page-frame">
-				<div class="page-col page-col-sm flex flex-col gap-2 py-3">
-					<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
+				<div
+					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
+				>
+					<p
+						v-if="error"
+						role="alert"
+						class="text-center text-sm text-ink-red-7 md:text-left"
+					>
 						{{ error }}
 					</p>
-					<p v-else-if="problems.length" class="text-center text-sm text-ink-gray-5">
+					<p
+						v-else-if="problems.length"
+						class="text-center text-sm text-ink-gray-5 md:text-left"
+					>
 						{{ problems[0] }}
 					</p>
-					<p v-else-if="step === 'review'" class="text-center text-sm text-ink-gray-5">
+					<p
+						v-else-if="step === 'review'"
+						class="text-center text-sm text-ink-gray-5 md:text-left"
+					>
 						{{ finishNote }}
 					</p>
-					<div class="flex gap-2">
+					<div class="flex gap-2 md:ml-auto md:shrink-0">
 						<Button
 							v-if="stepIndex > 0"
 							size="lg"
@@ -461,7 +571,7 @@
 						<Button
 							variant="solid"
 							size="lg"
-							class="btn-lg flex-1"
+							class="btn-lg flex-1 md:min-w-44"
 							:disabled="problems.length > 0"
 							:loading="saving"
 							@click="step === 'review' ? finish() : (stepIndex += 1)"
@@ -482,11 +592,13 @@ import { markConverted } from "@/utils/convert";
 import { toast } from "@/utils/toast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
 import QuestionPicker from "@/components/QuestionPicker.vue";
 import SelectField from "@/components/SelectField.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import {
 	CUSTOMER_TYPE,
@@ -619,6 +731,26 @@ const steps = computed(() => {
 	return list;
 });
 const step = computed(() => steps.value[Math.min(stepIndex.value, steps.value.length - 1)].key);
+
+// the step's card on a tablet or laptop
+const STEP_TITLES = {
+	business: "What kind of customer is it?",
+	details: "Customer details",
+	contact: "Contact",
+	review: "Check and finish",
+};
+const stepTitle = computed(() => STEP_TITLES[step.value]);
+// what the lead or deal already says, to read beside the questions
+const known = computed(() => {
+	const from = (forLead ? ctx.value?.lead : ctx.value?.deal) || {};
+	return [
+		{ label: "Name", value: from.lead_name },
+		{ label: "Company", value: from.organization },
+		{ label: "Mobile", value: from.mobile_no },
+		{ label: "Email", value: from.email },
+		{ label: "GSTIN", value: from.custom_gstin || from.gstin },
+	].filter((row) => row.value);
+});
 
 const canCheck = computed(() => GSTIN_FORMAT.test(normGstin(gstin.value)));
 const inactive = computed(() => {
