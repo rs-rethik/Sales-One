@@ -22,6 +22,9 @@ from frappe.query_builder.functions import Count, Max, Sum
 from frappe.utils import strip_html
 from frappe.utils.caching import redis_cache
 
+from sales_one import record_files
+from sales_one.plain_text import without_unseen
+
 COMM = "Communication"
 THREAD = "sales_one_thread"
 PAGE = 50
@@ -217,7 +220,9 @@ def clean_subject(subject: str | None) -> str:
 
 def preview(mail) -> str:
 	# a space where a paragraph or line ends, so "Dear Sir,</p><p>Please" reads as two words
-	text = mail.get("text_content") or strip_html(BLOCK_END.sub(r" \g<0>", mail.get("content") or ""))
+	text = mail.get("text_content") or strip_html(
+		BLOCK_END.sub(r" \g<0>", without_unseen(mail.get("content")))
+	)
 	return " ".join(text.split())[:PREVIEW]
 
 
@@ -317,11 +322,7 @@ def attachment(file: str):
 	account = frappe.db.get_value(COMM, row.attached_to_name, "email_account")
 	if not account or account not in accounts_of():
 		frappe.throw(_("This file isn't in a mailbox you can open."), frappe.PermissionError)
-	doc = frappe.get_doc("File", file)
-	frappe.local.response.filename = doc.file_name
-	frappe.local.response.filecontent = doc.get_content()
-	frappe.local.response.type = "download"
-	frappe.local.response.display_content_as = "inline"
+	record_files.send(frappe.get_doc("File", file))
 
 
 def mark_seen(name: str):

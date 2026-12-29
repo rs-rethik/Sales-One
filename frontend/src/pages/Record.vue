@@ -134,6 +134,7 @@
 				@products="productsDrawer.open()"
 				@edit="editDetails"
 				@people="assigning = true"
+				@added="load"
 			>
 				<template #next>
 					<RecordNext
@@ -270,8 +271,11 @@
 				<RecordQuotes :record="record" />
 			</section>
 
-			<section v-else class="panel flex flex-col">
-				<RecordFiles :files="record.files" />
+			<section
+				v-else
+				class="panel flex flex-col overflow-clip [&>a:first-of-type]:border-t-0 [&>p]:pt-4"
+			>
+				<RecordFiles :record="record" @added="load" />
 			</section>
 			<!-- the catalogue over this page, to change the products -->
 			<RecordProducts
@@ -398,6 +402,9 @@ const headline = computed(() => {
 	);
 });
 
+const fileCount = computed(
+	() => (record.value?.files.length || 0) + (record.value?.more_in_chat || 0)
+);
 const tabs = computed(() => [
 	{ value: "activity", label: "Activity" },
 	{ value: "details", label: "Details" },
@@ -407,7 +414,7 @@ const tabs = computed(() => [
 		label: doctype === "CRM Deal" ? "Quotes & orders" : "Quotes",
 		count: record.value?.quotes.length || undefined,
 	},
-	{ value: "files", label: "Files", count: record.value?.files.length || undefined },
+	{ value: "files", label: "Files", count: fileCount.value || undefined },
 ]);
 
 const details = computed(() => {
