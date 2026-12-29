@@ -11,7 +11,14 @@ const saved = localStorage.getItem(KEY);
 export const layout = ref(LAYOUTS.includes(saved) ? saved : "list");
 watch(layout, (value) => localStorage.setItem(KEY, value));
 
-const fresh = () => ({ filters: [], sort: "modified", descending: true, groupBy: "status" });
+// measure: what the report's bars and shares show, "count" or "value"
+const fresh = () => ({
+	filters: [],
+	sort: "modified",
+	descending: true,
+	groupBy: "status",
+	measure: "count",
+});
 const kept = reactive({ "CRM Deal": fresh(), "CRM Lead": fresh() });
 export const listOf = (doctype) => kept[doctype];
 
@@ -63,8 +70,13 @@ export function filterText(doctype, [name, operator, value]) {
 }
 
 function valueText(field, operator, value) {
-	if (field.kind === "pick")
-		return field.options.find((option) => option.value === value)?.label || value;
+	if (field.kind === "pick") {
+		const names = value.map((one) => field.options.find((o) => o.value === one)?.label || one);
+		// "A", "A or B", "A, B or 3 more"
+		if (names.length > 3) names.splice(2, names.length, `${names.length - 2} more`);
+		const last = names.pop();
+		return names.length ? `${names.join(", ")} or ${last}` : last;
+	}
 	if (field.kind === "number") return `₹${Number(value).toLocaleString("en-IN")}`;
 	if (field.kind === "date" && operator !== "within") return dayjs(value).format("D MMM YYYY");
 	return value;

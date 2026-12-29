@@ -22,6 +22,8 @@ wide.addEventListener("change", (event) => (isWide.value = event.matches));
 export const dock = reactive({
 	open: wide.matches ? localStorage.getItem(KEY) !== "0" : localStorage.getItem(KEY) === "1",
 	chat: "",
+	// opened by hand although there are no chats (ChatDock.vue folds it then)
+	wanted: false,
 });
 watch(
 	() => dock.open,

@@ -271,6 +271,26 @@ body {
 	margin-inline: auto;
 	padding-inline: var(--space-gutter);
 }
+/* a long table's headings stay at the top of the page while its rows scroll under them. Its box must
+   not scroll or hide what runs over (overflow: clip is fine), or they stay in the box instead. */
+.pinned-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--surface-gray-1);
+	color: var(--ink-gray-6);
+	box-shadow: 0 1px 0 var(--outline-gray-2);
+}
+/* a laptop's scrollbar keeps its place, so a short page (Report) and a long one (List) line up */
+@media (min-width: 768px) and (pointer: fine) {
+	main:has(> .page-frame-full) {
+		scrollbar-gutter: stable;
+	}
+}
+/* a table: all the width there is (Pipeline) */
+.page-frame-full {
+	max-width: none;
+}
 .page-col {
 	width: 100%;
 	margin-inline: auto;

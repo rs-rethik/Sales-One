@@ -29,7 +29,10 @@
 		</HeroBand>
 		<div
 			class="page-frame"
-			:class="hero && $slots.hero ? 'pt-4' : (hero || isDesktop) && 'pt-3'"
+			:class="[
+				hero && $slots.hero ? 'pt-4' : (hero || isDesktop) && 'pt-3',
+				width === 'full' && 'page-frame-full',
+			]"
 		>
 			<div
 				ref="content"
@@ -85,7 +88,7 @@ const props = defineProps({
 	// a main page: its title (and its #hero slot, e.g. figures) at the head of the page (HeroBand)
 	hero: { type: Boolean, default: false },
 });
-const widths = { sm: "page-col-sm", md: "page-col-md", form: "page-col-form", lg: "" };
+const widths = { sm: "page-col-sm", md: "page-col-md", form: "page-col-form", lg: "", full: "" };
 const router = useRouter();
 const route = useRoute();
 

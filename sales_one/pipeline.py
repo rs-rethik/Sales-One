@@ -15,6 +15,7 @@ from pypika.terms import Field
 from sales_one import pipeline_filters, scope
 from sales_one.activity import DEAL, LEAD, last_activity
 from sales_one.attention import SPEC, no_action_days
+from sales_one.deal_value import base_value
 
 OPEN_TYPES = ("Open", "Ongoing", "On Hold")
 OPEN_TASK = ("Backlog", "Todo", "In Progress")
@@ -30,6 +31,7 @@ DEAL_FIELDS = [
 	"lead_name",
 	"deal_value",
 	"currency",
+	"exchange_rate",
 	"modified",
 	"deal_owner",
 	"territory",
@@ -71,6 +73,8 @@ def deals(
 	extra = {"deal_owner": owner} if owner else None
 	rows = _records(DEAL, user, [s.name for s in wanted], DEAL_FIELDS, text, view == "open", reach, extra, filters)
 	_add_follow_up(DEAL, rows)
+	for row in rows:
+		row.base_value = base_value(row)
 	columns = [
 		{
 			"stage": stage.name,
@@ -81,11 +85,11 @@ def deals(
 	]
 	for column in columns:
 		column["count"] = len(column["rows"])
-		column["value"] = sum(r.deal_value or 0 for r in column["rows"])
+		column["value"] = sum(r.base_value for r in column["rows"])
 	return {
 		"columns": columns,
 		"count": len(rows),
-		"value": sum(r.deal_value or 0 for r in rows),
+		"value": sum(r.base_value for r in rows),
 		"days": no_action_days()[1],
 	}
 

@@ -1,7 +1,7 @@
 <template>
 	<span
 		v-if="badge"
-		class="shrink-0 rounded-full"
+		class="shrink-0 whitespace-nowrap rounded-full"
 		:class="[
 			TONE_CLASSES[badge.tone],
 			large

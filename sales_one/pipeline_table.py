@@ -9,6 +9,7 @@ from pypika import CustomFunction
 
 from sales_one import pipeline, pipeline_filters, scope
 from sales_one.activity import DEAL, LEAD
+from sales_one.deal_value import base_value, in_base
 
 PAGE = 50
 DATE_FORMAT = CustomFunction("DATE_FORMAT", ["date", "format"])
@@ -54,9 +55,10 @@ class PipelineTable:
 		order = frappe.qb.desc if descending else frappe.qb.asc
 		# an empty value goes last, whichever way the list is sorted
 		empty = table[sort].isnull()
+		by = in_base(table) if sort == "deal_value" else table[sort]
 		rows = (
 			found.orderby(empty)
-			.orderby(table[sort], order=order)
+			.orderby(by, order=order)
 			.orderby(table.name)
 			.limit(PAGE)
 			.offset(max(cint(start), 0))
@@ -67,6 +69,8 @@ class PipelineTable:
 		pipeline._add_follow_up(self.doctype, rows)
 		for row in rows:
 			row.modified = updated[row.name]
+			if self.doctype == DEAL:
+				row.base_value = base_value(row)
 		days = pipeline.no_action_days()[1 if self.doctype == DEAL else 0]
 		types = {stage.name: stage.type for stage in pipeline.stages(self.doctype)}
 		return {"rows": rows, "days": days, "stages": types, **self._totals()}
@@ -104,7 +108,7 @@ class PipelineTable:
 	def _sums(self, table) -> list:
 		sums = [Count(table.name).as_("count")]
 		if self.doctype == DEAL:
-			sums.append(Coalesce(Sum(table.deal_value), 0).as_("value"))
+			sums.append(Coalesce(Sum(in_base(table)), 0).as_("value"))
 		return sums
 
 	def _found(self, fields: list[str]):

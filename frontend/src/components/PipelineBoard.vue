@@ -1,8 +1,9 @@
 <template>
-	<!-- one column per status; swipe sideways on a phone -->
+	<!-- one column per status: on a laptop they share the width, and scroll sideways only when there
+	     are too many for it; swipe sideways on a phone -->
 	<div
 		ref="board"
-		class="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2"
+		class="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 lg:-mx-6 lg:px-6"
 		:class="!drag.lifted && 'snap-x snap-mandatory'"
 		@touchmove="holdStill"
 	>
@@ -11,7 +12,7 @@
 			:key="column.stage"
 			:ref="(el) => (columnEls[index] = el)"
 			:data-stage="column.stage"
-			class="flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col gap-2 rounded-card p-2.5 transition-[background-color,box-shadow] sm:w-72"
+			class="flex w-[82%] max-w-[300px] shrink-0 snap-start flex-col gap-2 rounded-card p-2.5 transition-[background-color,box-shadow] sm:w-72 md:w-auto md:min-w-48 md:max-w-none md:flex-1"
 			:class="
 				over === column.stage && over !== drag.row?.status
 					? 'bg-brand-soft ring-2 ring-[color:var(--brand)]'
@@ -20,7 +21,9 @@
 			:aria-label="`${column.stage}, ${column.count}`"
 		>
 			<header class="flex items-baseline gap-2 px-1.5 pt-0.5">
-				<h2 class="text-base font-semibold text-ink-gray-9">{{ column.stage }}</h2>
+				<h2 class="truncate text-base font-semibold text-ink-gray-9" :title="column.stage">
+					{{ column.stage }}
+				</h2>
 				<span class="text-sm tabular-nums text-ink-gray-5">{{ column.count }}</span>
 				<span v-if="column.value" class="ml-auto text-sm tabular-nums text-ink-gray-6">{{
 					money(column.value)

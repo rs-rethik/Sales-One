@@ -1,6 +1,6 @@
 """The Pipeline's own filters: which fields can be filtered, how, and the choices each one offers.
 
-A filter is ``[field, operator, value]``. The fields are the ones named here and nothing else, so a
+A filter is ``[field, operator, value]``; a pick field takes several values, any of which will do. The fields are the ones named here and nothing else, so a
 caller can't ask about a field Sales One doesn't show. The query they are added to is already held to
 the user's scope (sales_one/scope.py)."""
 
@@ -12,8 +12,10 @@ from frappe.utils.data import get_timespan_date_range
 
 from sales_one import scope
 from sales_one.activity import DEAL, LEAD
+from sales_one.deal_value import in_base
 
 MAX_FILTERS = 10
+MAX_VALUES = 100
 # field: (label, kind)
 FIELDS = {
 	DEAL: {
@@ -117,6 +119,8 @@ def _checked(doctype: str, row) -> tuple:
 	label, kind = known
 	if operator in ("set", "not set"):
 		return field, operator, None
+	if kind == "pick":
+		return field, operator, _picked(value, label)
 	value = str(value if value is not None else "").strip()
 	if not value or (operator == "within" and value not in TIMESPANS):
 		frappe.throw(_("Pick a value for the {0} filter.").format(_(label)))
@@ -125,6 +129,13 @@ def _checked(doctype: str, row) -> tuple:
 	elif kind == "date" and operator != "within":
 		value = _day(value, label)
 	return field, operator, value
+
+
+def _picked(value, label: str) -> list[str]:
+	values = value if isinstance(value, list) else [value]
+	if not all(isinstance(one, str) and one.strip() for one in values) or not 0 < len(values) <= MAX_VALUES:
+		frappe.throw(_("Pick a value for the {0} filter.").format(_(label)))
+	return values
 
 
 def _day(value: str, label: str):
@@ -137,7 +148,9 @@ def _day(value: str, label: str):
 def apply(found, table, doctype: str, filters: str | list | None):
 	"""The query with every filter added (a record must pass them all)."""
 	for field, operator, value in parse(doctype, filters):
-		found = found.where(_condition(table[field], FIELDS[doctype][field][1], operator, value))
+		# a value is asked for in rupees, whatever currency the deal is in
+		column = in_base(table) if field == "deal_value" else table[field]
+		found = found.where(_condition(column, FIELDS[doctype][field][1], operator, value))
 	return found
 
 
@@ -149,9 +162,9 @@ def _condition(column, kind: str, operator: str, value):
 		filled = Coalesce(column, empty)
 		return filled != empty if operator == "set" else filled == empty
 	if operator == "is":
-		return column == value
+		return column.isin(value)
 	if operator == "is not":
-		return Coalesce(column, "") != value
+		return Coalesce(column, "").notin(value)
 	if operator == "contains":
 		return column.like(f"%{value}%")
 	if kind == "number":

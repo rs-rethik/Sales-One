@@ -14,11 +14,11 @@ export function initials(name) {
 	return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 }
 
-// "₹42.6L", "₹4.3Cr": how Indian sales people say amounts. Other currencies use the browser's short form.
+// "₹42.6L", "₹4.3Cr": how Indian sales people say amounts. Other currencies: "$1.2M".
 export function money(value, currency = "INR") {
 	const amount = Number(value) || 0;
 	if (currency !== "INR") {
-		return new Intl.NumberFormat(undefined, {
+		return new Intl.NumberFormat("en-US", {
 			style: "currency",
 			currency,
 			notation: "compact",
@@ -32,9 +32,12 @@ export function money(value, currency = "INR") {
 	return `₹${Math.round(amount)}`;
 }
 
+// lakhs and crores are for rupees: "₹2,34,00,000", but "$23,400,000"
+const grouping = (currency) => ((currency || "INR") === "INR" ? "en-IN" : "en-US");
+
 // "₹1,24,500.50": the exact amount, for the lines and totals of a quotation or order.
 export function exactMoney(value, currency = "INR") {
-	return new Intl.NumberFormat("en-IN", {
+	return new Intl.NumberFormat(grouping(currency), {
 		style: "currency",
 		currency: currency || "INR",
 		maximumFractionDigits: 2,
@@ -46,7 +49,7 @@ export const rupees = (value) => wholeMoney(value);
 
 // the same in the record's own currency
 export function wholeMoney(value, currency = "INR") {
-	return new Intl.NumberFormat("en-IN", {
+	return new Intl.NumberFormat(grouping(currency), {
 		style: "currency",
 		currency: currency || "INR",
 		maximumFractionDigits: 0,

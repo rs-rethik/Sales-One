@@ -13,6 +13,7 @@ from frappe.query_builder.functions import Coalesce, Count, Sum
 from frappe.utils import get_first_day, get_quarter_start, getdate, nowdate
 
 from sales_one import scope
+from sales_one.deal_value import in_base
 from sales_one.pipeline import OPEN_TASK, OPEN_TYPES
 
 PERIODS = ("today", "month", "quarter")
@@ -137,14 +138,14 @@ def _count_by(doctype: str, field: str, users: list[str], condition) -> dict:
 
 
 def _deals_by_owner(users: list[str], types: tuple, start=None) -> dict:
-	"""{owner: (count, value)} of their deals in a status of these types; closed since ``start``."""
+	"""{owner: (count, value in rupees)} of their deals in a status of these types; closed since ``start``."""
 	if not users:
 		return {}
 	statuses = frappe.get_all("CRM Deal Status", filters={"type": ["in", types]}, pluck="name") or [""]
 	deal = frappe.qb.DocType("CRM Deal")
 	found = (
 		frappe.qb.from_(deal)
-		.select(deal.deal_owner, Count(deal.name), Sum(deal.deal_value))
+		.select(deal.deal_owner, Count(deal.name), Sum(in_base(deal)))
 		.where(deal.deal_owner.isin(users) & deal.status.isin(statuses))
 		.groupby(deal.deal_owner)
 	)

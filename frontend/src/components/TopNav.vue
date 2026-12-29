@@ -12,7 +12,7 @@
 			<span class="text-[15px] font-extrabold tracking-tight text-brand-ink">SALES ONE</span>
 		</router-link>
 
-		<nav class="flex min-w-0 flex-1 items-stretch" aria-label="Sales One">
+		<nav ref="nav" class="flex min-w-0 flex-1 items-stretch" aria-label="Sales One">
 			<router-link
 				v-for="link in shown"
 				:key="link.label"
@@ -107,7 +107,7 @@
 // The laptop's top bar: the sections of the sales work, and everything else under More. A section
 // that has no room moves into More, so none is ever cut off (the docked chat takes width from it).
 import { Avatar, Dropdown } from "frappe-ui";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { boot } from "@/boot";
@@ -130,24 +130,36 @@ const createMenu = createActions()
 		onClick: () => router.push({ name: action.route }),
 	}));
 
+// as many sections as there is room for, beside the brand and the buttons: all of them, then one
+// fewer until the row, More included, no longer runs over
 const bar = ref(null);
-const width = ref(1280);
-let observer = null;
-onMounted(() => {
-	observer = new ResizeObserver(([entry]) => (width.value = entry.contentRect.width));
-	observer.observe(bar.value);
-});
-onBeforeUnmount(() => observer?.disconnect());
-
-// room for the sections, beside the brand and the buttons
-const LINK_ROOM = [
-	[970, 7],
-	[850, 6],
-	[760, 5],
-	[650, 4],
-];
-const fits = computed(() => LINK_ROOM.find(([from]) => width.value >= from)?.[1] ?? 3);
+const nav = ref(null);
+const fits = ref(topLinks.value.length);
 const shown = computed(() => topLinks.value.slice(0, fits.value));
+let latest = 0;
+async function fit() {
+	const ticket = ++latest;
+	fits.value = topLinks.value.length;
+	await nextTick();
+	while (
+		ticket === latest &&
+		nav.value &&
+		fits.value > 0 &&
+		nav.value.scrollWidth > nav.value.clientWidth
+	) {
+		fits.value--;
+		await nextTick();
+	}
+}
+const observer = new ResizeObserver(fit);
+onMounted(() => {
+	observer.observe(bar.value);
+	// the app's own font is a little wider or narrower than the one shown until it loads
+	document.fonts?.ready.then(fit);
+});
+onBeforeUnmount(() => observer.disconnect());
+// a count or the bold of the page one is on changes a section's width
+watch(topLinks, fit);
 
 const IN_TOP_BAR = ["Today", "Pipeline", "Quotes and orders", "Catalogue and stock"];
 const others = computed(() => [
