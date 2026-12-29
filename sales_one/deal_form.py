@@ -8,11 +8,21 @@ from frappe.utils import flt
 from sales_one import customer_setup, scope
 from sales_one.activity import DEAL
 from sales_one.capture import add_products, item_names
+from sales_one.crm_lines import ITEM_FIELD, ITEM_NAME_FIELD
 
 # Pranera CRM's fields on CRM Deal: its Sales Person and its ERPNext customer
 SALES_PERSON_FIELD = "custom_sales_person"
 CUSTOMER_FIELD = "custom_customer"
-PRODUCT_KEYS = ("product_code", "product_name", "qty", "rate", "amount", "net_amount")
+PRODUCT_KEYS = (
+	"product_code",
+	"product_name",
+	"qty",
+	"rate",
+	"amount",
+	"net_amount",
+	ITEM_FIELD,
+	ITEM_NAME_FIELD,
+)
 
 
 def can_pick_customer() -> bool:
@@ -32,7 +42,9 @@ def products(items: list[dict]) -> dict:
 	holder = frappe.new_doc(DEAL)
 	add_products(holder, items, names)
 	return {
-		"products": [{key: row.get(key) for key in PRODUCT_KEYS} for row in holder.products],
+		"products": [
+			{key: row.get(key) for key in PRODUCT_KEYS if row.get(key) is not None} for row in holder.products
+		],
 		"total": holder.total,
 		"net_total": holder.net_total,
 	}

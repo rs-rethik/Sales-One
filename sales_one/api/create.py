@@ -1,9 +1,10 @@
 """Create API for Sales One's create sheet (the plus button). The work is in sales_one/create.py."""
 
 import frappe
+from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, deal_customer, documents, expenses, products
+from sales_one import access, create, customer_setup, deal_customer, documents, expenses, products, selling
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -102,10 +103,15 @@ def get_document(doctype: str, name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_record_lines(doctype: str, name: str) -> list[dict]:
-	"""A deal's or lead's products as quote or order lines (create.record_lines checks read access)."""
-	access.require_user()
-	return create.record_lines(doctype, name)
+def get_selling_start(
+	doctype: str, party_doctype: str | None = None, party: str | None = None, quotation: str | None = None
+) -> dict:
+	"""What a new quotation or sales order starts with for this customer, deal, lead or quotation: the
+	lines, the fields the site makes mandatory and the next step (selling.start checks read access)."""
+	if doctype not in ("Quotation", "Sales Order"):
+		frappe.throw(_("Only a quotation or a sales order starts here."))
+	_require(doctype)
+	return selling.start(doctype, {"doctype": party_doctype, "name": party}, quotation)
 
 
 @frappe.whitelist(methods=["GET"])

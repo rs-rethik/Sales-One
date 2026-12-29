@@ -1,504 +1,537 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
 		<PageBody
-			:title="isOrder ? 'Sales order' : 'Quotation'"
-			:subtitle="subtitle"
+			:title="isOrder ? 'New sales order' : 'New quotation'"
+			:subtitle="fromQuotation && `From quotation ${fromQuotation}`"
 			back="Back"
-			width="sm"
+			:width="isRoomy ? 'lg' : 'sm'"
 		>
-			<ol class="grid grid-cols-3 gap-1.5" aria-label="Steps">
-				<li v-for="(label, index) in STEPS" :key="label">
-					<button
-						type="button"
-						class="tap flex w-full flex-col gap-1 text-left"
-						:disabled="index > maxStep || (fromQuotation && index === 0)"
-						@click="step = index"
-					>
-						<span
-							class="h-1 rounded-full"
-							:class="index <= step ? 'bg-surface-gray-10' : 'bg-surface-gray-3'"
-						/>
-						<span
-							class="text-sm"
-							:class="
-								index === step ? 'font-medium text-ink-gray-9' : 'text-ink-gray-5'
-							"
-							>{{ label }}</span
-						>
-					</button>
-				</li>
-			</ol>
-
-			<!-- 1. who it's for -->
-			<template v-if="step === 0">
-				<FormField v-slot="{ id }" label="Customer">
-					<CustomerPicker :id="id" v-model="party" />
-				</FormField>
-				<p v-if="party && party.doctype !== 'Customer'" class="text-sm text-ink-gray-6">
-					Made from the {{ party.doctype === "CRM Deal" ? "deal" : "lead" }}: the deal's
-					ERPNext customer is used.
-				</p>
-			</template>
-
-			<!-- 2. items, with stock and the price-list rate -->
-			<template v-else-if="step === 1">
-				<p v-if="fromQuotation" class="text-sm text-ink-gray-6">
-					The quoted items and rates. Order all that is left, or less now and the rest
-					later; set a line to 0 to leave it out.
-				</p>
-				<div v-else class="relative">
-					<input
-						v-model="text"
-						type="search"
-						class="field"
-						placeholder="Add an item by name or code"
-						autocomplete="off"
-					/>
-					<ul
-						v-if="found.length"
-						class="panel absolute inset-x-0 top-full z-10 mt-1 flex max-h-72 flex-col overflow-y-auto"
-					>
-						<li v-for="item in found" :key="item.name">
-							<button
-								type="button"
-								class="flex w-full items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 text-left first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-								@click="add(item)"
+			<div class="form-page">
+				<div class="form-columns">
+					<div>
+						<FormCard title="Customer">
+							<LockedText
+								v-if="fromQuotation"
+								:text="party?.title || 'Loading…'"
+								aria-label="Customer"
+							/>
+							<div v-else class="flex flex-col gap-1.5">
+								<!-- a tablet or laptop has the card's own title -->
+								<label
+									for="selling-customer"
+									class="text-sm font-medium text-ink-gray-8 md:sr-only"
+									>Customer</label
+								>
+								<CustomerPicker id="selling-customer" v-model="party" />
+							</div>
+							<p v-if="fromRecord && start" class="text-sm text-ink-gray-6">
+								From
+								<router-link :to="recordPage" class="text-brand-ink underline">{{
+									party.name
+								}}</router-link
+								>, for the customer {{ start.customer_name }}.
+							</p>
+							<p
+								v-if="start?.long_overdue"
+								class="flex items-start gap-1.5 rounded-field bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
 							>
-								<ItemThumb :image="item.image" />
-								<span class="flex min-w-0 flex-1 flex-col">
-									<span class="truncate text-base text-ink-gray-9">{{
-										item.item_name
-									}}</span>
-									<span class="truncate text-sm text-ink-gray-6"
-										>{{
-											quantity(item.available, item.stock_uom)
-										}}
-										available</span
+								<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" />
+								{{ exactMoney(start.long_overdue) }} is overdue by more than 60
+								days.
+							</p>
+							<div
+								v-if="startError"
+								class="flex flex-col items-start gap-2 rounded-field bg-surface-red-1 px-3 py-2.5"
+							>
+								<p role="alert" class="text-sm text-ink-red-8">{{ startError }}</p>
+								<Button @click="load">Try again</Button>
+							</div>
+						</FormCard>
+
+						<FormCard>
+							<div class="flex min-h-6 items-center justify-between gap-3">
+								<h2 class="text-base font-semibold text-ink-gray-9">
+									Items
+									<span
+										v-if="lines.length"
+										class="font-normal text-ink-gray-5"
+										>{{ lines.length }}</span
 									>
-								</span>
-								<span
-									v-if="item.rate"
-									class="shrink-0 text-sm tabular-nums text-ink-gray-7"
-									>{{ inr(item.rate) }}</span
+								</h2>
+								<Button
+									v-if="lines.length && !fixed"
+									class="-my-1"
+									@click="picking = true"
+								>
+									<template #prefix><LucidePlus class="size-4" /></template>
+									Add items
+								</Button>
+							</div>
+							<p v-if="fromQuotation" class="-mt-3 text-sm text-ink-gray-6">
+								At the quoted rates. Order all that is left, or less now; 0 leaves
+								a line out.
+							</p>
+							<p v-else-if="rule" class="-mt-3 text-sm text-ink-gray-6">
+								As on the deal: each quantity can differ by {{ rule.tolerance }}%,
+								and the rate can change.
+							</p>
+							<p
+								v-if="dealGap"
+								role="alert"
+								class="rounded-field bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8"
+							>
+								{{ dealGap }}
+								<router-link :to="recordPage" class="font-medium underline"
+									>Open the deal</router-link
+								>
+							</p>
+							<div
+								v-if="loading && !lines.length"
+								class="flex flex-col gap-3"
+								aria-busy="true"
+								aria-label="Loading"
+							>
+								<div
+									v-for="n in 2"
+									:key="n"
+									class="h-14 animate-pulse rounded-field bg-surface-gray-2"
+								/>
+							</div>
+							<SellingLines
+								v-else-if="lines.length"
+								:lines="lines"
+								:limits="limits"
+								:fixed="fixed"
+								@change="change"
+								@remove="(index) => lines.splice(index, 1)"
+							/>
+							<button
+								v-else-if="!fixed"
+								type="button"
+								class="flex w-full flex-col items-center gap-1 rounded-card border border-dashed border-outline-gray-3 px-4 py-8 text-center hover:bg-surface-gray-1"
+								@click="picking = true"
+							>
+								<LucidePackageSearch class="size-6 text-ink-gray-5" />
+								<span class="text-base font-semibold text-brand-ink"
+									>Add items</span
+								>
+								<span class="text-sm text-ink-gray-6"
+									>Search a fabric, colour, dia or item code, with its
+									stock</span
 								>
 							</button>
-						</li>
-					</ul>
-				</div>
-
-				<p
-					v-if="!lines.length"
-					class="rounded-card bg-surface-gray-1 px-4 py-3.5 text-base text-ink-gray-7"
-				>
-					Search above to add items. Each item shows its stock and list rate.
-				</p>
-				<section
-					v-for="(line, index) in lines"
-					:key="line.quotation_item || line.item_code"
-					class="panel flex flex-col gap-3 p-4"
-				>
-					<div class="flex items-start gap-3">
-						<div class="flex min-w-0 flex-1 flex-col">
-							<span class="text-base font-medium text-ink-gray-9">{{
-								line.item_name
-							}}</span>
-							<span v-if="line.quotation_item" class="text-sm text-ink-gray-6">
-								{{ quantity(line.max, line.uom) }} left to order on
-								{{ fromQuotation }}
-							</span>
-							<span
-								v-else
-								class="text-sm"
-								:class="short(line) ? 'text-ink-red-7' : 'text-ink-gray-6'"
-							>
-								{{ quantity(line.available, line.uom) }} available<template
-									v-if="short(line)"
-								>
-									· {{ quantity(short(line), line.uom) }} short</template
-								>
-							</span>
-						</div>
-						<button
-							type="button"
-							class="grid size-8 shrink-0 place-items-center rounded-full text-ink-gray-5 hover:bg-surface-gray-2 active:bg-surface-gray-3"
-							:aria-label="`Remove ${line.item_name}`"
-							@click="lines.splice(index, 1)"
-						>
-							<LucideX class="size-4" />
-						</button>
+						</FormCard>
 					</div>
-					<div class="grid grid-cols-2 gap-3">
-						<FormField :label="`Quantity (${line.uom})`">
-							<div
-								class="flex items-center rounded-field border border-outline-gray-2"
-							>
-								<button
-									type="button"
-									class="grid size-11 place-items-center text-ink-gray-7"
-									aria-label="Less"
-									@click="line.qty = Math.max(0, line.qty - step10(line))"
+
+					<div>
+						<FormCard :title="isOrder ? 'Order details' : 'Quotation details'">
+							<div class="fields">
+								<FormField
+									v-slot="{ id }"
+									:label="isOrder ? 'Delivery date' : 'Valid till'"
 								>
-									<LucideMinus class="size-4" />
-								</button>
-								<input
-									v-model.number="line.qty"
-									type="number"
-									min="0"
-									:max="line.max"
-									inputmode="decimal"
-									class="w-full min-w-0 border-0 bg-transparent text-center text-base tabular-nums text-ink-gray-9 focus:outline-none focus:ring-0"
+									<input
+										:id="id"
+										v-model="date"
+										type="date"
+										:min="today"
+										class="field"
+									/>
+								</FormField>
+								<div
+									v-if="loading && !start"
+									class="h-11 animate-pulse rounded-field bg-surface-gray-2"
 								/>
-								<button
-									type="button"
-									class="grid size-11 place-items-center text-ink-gray-7"
-									aria-label="More"
-									@click="line.qty = capped(line, line.qty + step10(line))"
+								<FormField
+									v-for="field in start?.fields || []"
+									:key="field.fieldname"
+									v-slot="{ id }"
+									:label="field.label"
+									:hint="hintOf(field)"
 								>
-									<LucidePlus class="size-4" />
-								</button>
+									<SelectField
+										v-if="field.options"
+										:id="id"
+										v-model="answers[field.fieldname]"
+										:options="field.options"
+										:label="field.label"
+										placeholder="Pick one"
+									/>
+									<textarea
+										v-else-if="['Small Text', 'Text'].includes(field.type)"
+										:id="id"
+										v-model="answers[field.fieldname]"
+										rows="2"
+										class="field"
+									/>
+									<input
+										v-else
+										:id="id"
+										v-model="answers[field.fieldname]"
+										:type="field.type === 'Date' ? 'date' : 'text'"
+										class="field"
+									/>
+								</FormField>
 							</div>
-						</FormField>
-						<FormField
-							v-if="line.quotation_item"
-							:label="`Quoted rate (₹/${line.uom})`"
-						>
-							<p
-								class="flex h-11 items-center text-base tabular-nums text-ink-gray-9"
-							>
-								{{ inr(line.rate) }}
+							<p v-if="!party" class="text-sm text-ink-gray-6">
+								Pick the customer to fill the rest from their last
+								{{ isOrder ? "order" : "quotation" }}.
 							</p>
-						</FormField>
-						<FormField v-else v-slot="{ id }" :label="`Rate (₹/${line.uom})`">
-							<input
-								:id="id"
-								v-model.number="line.rate"
-								type="number"
-								min="0"
-								inputmode="decimal"
-								class="field tabular-nums"
-							/>
-						</FormField>
-					</div>
-					<p
-						v-if="line.max != null && line.qty > line.max"
-						class="text-sm text-ink-red-7"
-					>
-						Only {{ quantity(line.max, line.uom) }} is left to order.
-					</p>
-					<p
-						v-if="line.list_rate"
-						class="flex items-center gap-2 text-sm text-ink-gray-6"
-					>
-						List {{ inr(line.list_rate) }}
-						<template v-if="discount(line) > 0">
-							· {{ discount(line) }}% off
-							<span
-								class="rounded-full bg-surface-amber-2 px-2 py-0.5 text-xs font-medium text-ink-amber-8"
-								>Below list price</span
-							>
-						</template>
-					</p>
-				</section>
-			</template>
+							<p v-else-if="filledFrom" class="text-sm text-ink-gray-6">
+								Filled from {{ filledFrom }}, this customer's last one. Change what
+								is different.
+							</p>
+						</FormCard>
 
-			<!-- 3. review -->
-			<template v-else>
-				<section class="panel flex flex-col">
-					<div class="flex items-center gap-3 px-4 py-3">
-						<InitialsAvatar :name="party?.title" size="sm" />
-						<span
-							class="min-w-0 flex-1 truncate text-base font-medium text-ink-gray-9"
-							>{{ party?.title }}</span
+						<section
+							v-if="lines.length"
+							class="desk-card rounded-card max-md:bg-surface-gray-2 max-md:p-4 md:!p-5"
+							aria-label="Total"
 						>
+							<dl class="flex flex-col gap-1.5">
+								<div
+									v-if="totalQty"
+									class="flex justify-between gap-3 text-base text-ink-gray-7"
+								>
+									<dt>Quantity</dt>
+									<dd class="text-right tabular-nums">{{ totalQty }}</dd>
+								</div>
+								<div class="flex items-baseline justify-between gap-3">
+									<dt class="text-base text-ink-gray-7">Total before tax</dt>
+									<dd class="text-xl font-bold tabular-nums text-ink-gray-9">
+										{{ exactMoney(total) }}
+									</dd>
+								</div>
+							</dl>
+							<p class="mt-1 text-sm text-ink-gray-6">
+								ERPNext adds the GST when it is saved.
+							</p>
+						</section>
 					</div>
-					<div
-						v-for="line in ordered"
-						:key="line.quotation_item || line.item_code"
-						class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5"
-					>
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-base text-ink-gray-9">{{
-								line.item_name
-							}}</span>
-							<span class="text-sm text-ink-gray-6"
-								>{{ quantity(line.qty, line.uom) }} × {{ inr(line.rate) }}</span
-							>
-						</span>
-						<span class="shrink-0 tabular-nums text-ink-gray-9">{{
-							inr(line.qty * line.rate)
-						}}</span>
-					</div>
-				</section>
-				<FormField v-if="isOrder" v-slot="{ id }" label="Delivery date">
-					<input
-						:id="id"
-						v-model="deliveryDate"
-						type="date"
-						:min="today"
-						class="field"
-					/>
-				</FormField>
-				<FormField v-else v-slot="{ id }" label="Valid till">
-					<input :id="id" v-model="validTill" type="date" class="field" />
-				</FormField>
-			</template>
-
-			<div
-				v-if="lines.length"
-				class="flex items-baseline justify-between rounded-card bg-surface-gray-2 px-4 py-3"
-			>
-				<span class="text-base text-ink-gray-7">Total before tax</span>
-				<span class="text-xl font-semibold tabular-nums text-ink-gray-9">{{
-					inr(total)
-				}}</span>
+				</div>
 			</div>
-			<p v-if="lines.length" class="-mt-2 text-sm text-ink-gray-5">
-				GST is worked out by ERPNext when it is saved.
-			</p>
 		</PageBody>
 
 		<footer class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base">
 			<div class="page-frame">
-				<div class="page-col page-col-sm flex flex-col gap-2 py-3">
-					<p v-if="error" role="alert" class="text-center text-sm text-ink-red-7">
+				<div
+					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-end md:gap-4"
+					:class="!isRoomy && 'page-col-sm'"
+				>
+					<p
+						v-if="error"
+						role="alert"
+						class="max-h-32 overflow-y-auto whitespace-pre-line text-sm text-ink-red-7 max-md:text-center"
+					>
 						{{ error }}
 					</p>
-					<p v-else-if="step === 2" class="text-center text-sm text-ink-gray-5">
-						{{
-							isOrder
-								? "A draft waits for the office to check; a submitted order goes to ERPNext as it is."
-								: "Submitting makes the Quotation in ERPNext; it can't be edited after."
-						}}
+					<p v-else class="text-sm text-ink-gray-6 max-md:text-center">
+						{{ problem || nextText }}
 					</p>
-					<div class="flex gap-2">
+					<div class="flex shrink-0 gap-2">
 						<Button
-							v-if="isOrder && step === 2"
+							v-if="isOrder"
+							:variant="step ? 'subtle' : 'solid'"
 							size="lg"
-							class="flex-1 btn-lg"
-							:disabled="!linesReady || !deliveryDate"
+							class="btn-lg max-md:flex-1"
+							:disabled="Boolean(problem) || Boolean(saving)"
 							:loading="saving === 'draft'"
 							@click="submit(false)"
 						>
 							Save draft
 						</Button>
 						<Button
+							v-if="step || !isOrder"
 							variant="solid"
 							size="lg"
-							class="flex-1 btn-lg"
-							:disabled="
-								(step === 0 && !party) ||
-								(step >= 1 && !linesReady) ||
-								(isOrder && step === 2 && !deliveryDate)
-							"
+							class="btn-lg max-md:flex-1"
+							:disabled="Boolean(problem) || Boolean(saving)"
 							:loading="saving === 'submit'"
-							@click="step === 2 ? submit(true) : (step += 1)"
+							@click="submit(true)"
 						>
-							{{
-								[
-									"Next: items",
-									"Review",
-									isOrder ? "Submit order" : "Submit quotation",
-								][step]
-							}}
+							{{ stepLabel }}
 						</Button>
 					</div>
 				</div>
 			</div>
 		</footer>
+		<ProductPicker
+			v-if="!fixed"
+			v-model="picking"
+			v-model:lines="lines"
+			title="Add items"
+			:customer="start?.customer || ''"
+			:subtitle="start ? `For ${start.customer_name}` : ''"
+			:on="isOrder ? 'order' : 'quotation'"
+			deal
+		/>
 	</div>
 </template>
 
 <script setup>
+// A new quotation or sales order on one page: the customer, the items, and what the site needs to know.
+// It opens empty, for a customer, deal or lead, with one item (Stock), or from a submitted quotation,
+// whose customer, items and rates are fixed.
 import { Button } from "frappe-ui";
-import { toast } from "@/utils/toast";
 import dayjs from "dayjs";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import CustomerPicker from "@/components/CustomerPicker.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
-import InitialsAvatar from "@/components/InitialsAvatar.vue";
-import ItemThumb from "@/components/ItemThumb.vue";
+import LockedText from "@/components/LockedText.vue";
 import PageBody from "@/components/PageBody.vue";
+import ProductPicker from "@/components/ProductPicker.vue";
+import SelectField from "@/components/SelectField.vue";
+import SellingLines from "@/components/SellingLines.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import { contextFrom } from "@/utils/context";
+import { dealLimits, notOrdered } from "@/utils/dealMatch";
 import { exactMoney, quantity } from "@/utils/format";
+import { lineAmount, unitLabel } from "@/utils/quickDeal";
+import { toast } from "@/utils/toast";
 
-const STEPS = ["Customer", "Items", "Review"];
 const route = useRoute();
 const router = useRouter();
 const isOrder = Boolean(route.meta.order);
-// An order made against a submitted quotation: its customer, lines and rates are fixed.
+const doctype = isOrder ? "Sales Order" : "Quotation";
 const fromQuotation = isOrder ? String(route.query.quotation || "") : "";
 const today = dayjs().format("YYYY-MM-DD");
+
+const party = ref(contextFrom(route));
+const lines = ref([]);
+const date = ref(
+	dayjs()
+		.add(isOrder ? 7 : 15, "day")
+		.format("YYYY-MM-DD")
+);
+// what the server says the document starts with (sales_one/selling.py), and the answers to its fields
+const start = ref(null);
+const answers = reactive({});
+const loading = ref(false);
+const startError = ref("");
+const blocked = ref("");
+const picking = ref(false);
 const saving = ref("");
 const error = ref("");
-const party = ref(contextFrom(route));
-const step = ref(party.value || fromQuotation ? 1 : 0);
-const lines = ref([]);
-const text = ref("");
-const found = ref([]);
-const validTill = ref(dayjs().add(15, "day").format("YYYY-MM-DD"));
-const deliveryDate = ref(dayjs().add(7, "day").format("YYYY-MM-DD"));
-let timer = null;
 
-const maxStep = computed(() => (!party.value ? 0 : lines.value.length ? 2 : 1));
-const subtitle = computed(() =>
-	[party.value?.title, fromQuotation && `from ${fromQuotation}`, `step ${step.value + 1} of 3`]
-		.filter(Boolean)
-		.join(" · ")
-);
-// From a quotation a line can be left at 0 (not ordered now), but never above what is left.
-const ordered = computed(() =>
-	fromQuotation ? lines.value.filter((l) => Number(l.qty) > 0) : lines.value
-);
-const linesReady = computed(() =>
-	fromQuotation
-		? ordered.value.length > 0 &&
-		  lines.value.every((l) => Number(l.qty) >= 0 && Number(l.qty) <= l.max)
-		: lines.value.length > 0 && lines.value.every((l) => Number(l.qty) > 0)
-);
-const total = computed(() =>
-	lines.value.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.rate) || 0), 0)
-);
+const fromRecord = computed(() => ["CRM Deal", "CRM Lead"].includes(party.value?.doctype));
+const recordPage = computed(() => ({
+	name: party.value?.doctype === "CRM Lead" ? "Lead" : "Deal",
+	params: { name: party.value?.name },
+}));
+const rule = computed(() => start.value?.deal || null);
+const fixed = computed(() => Boolean(fromQuotation || rule.value));
 
-const inr = exactMoney;
-const short = (line) => Math.max(0, (Number(line.qty) || 0) - (line.available || 0));
-const discount = (line) =>
-	line.list_rate && line.rate < line.list_rate
-		? Math.round(((line.list_rate - line.rate) / line.list_rate) * 1000) / 10
-		: 0;
-const step10 = (line) => (line.uom === "Nos" ? 1 : 10);
-const capped = (line, qty) => (line.max != null ? Math.min(qty, line.max) : qty);
+// --- loading --------------------------------------------------------------------------------------
 
-watch(text, (value) => {
-	clearTimeout(timer);
-	if (!value.trim()) {
-		found.value = [];
-		return;
+let asked = 0;
+async function load() {
+	const ask = ++asked;
+	start.value = null;
+	startError.value = "";
+	for (const key of Object.keys(answers)) delete answers[key];
+	if (!party.value && !fromQuotation) return (loading.value = false);
+	loading.value = true;
+	try {
+		const [begin, quoted] = await Promise.all([
+			get("sales_one.api.create.get_selling_start", {
+				doctype,
+				...(fromQuotation
+					? { quotation: fromQuotation }
+					: { party_doctype: party.value.doctype, party: party.value.name }),
+			}),
+			fromQuotation &&
+				get("sales_one.api.create.get_document", {
+					doctype: "Quotation",
+					name: fromQuotation,
+				}),
+		]);
+		if (ask !== asked) return;
+		if (quoted) takeQuotation(quoted, begin);
+		else if (fromRecord.value) lines.value = begin.lines;
+		for (const field of begin.fields) answers[field.fieldname] = field.value;
+		start.value = begin;
+	} catch (e) {
+		if (ask === asked)
+			startError.value = errorText(e, "The details couldn't be loaded. Try again.");
+	} finally {
+		if (ask === asked) loading.value = false;
 	}
-	timer = setTimeout(async () => {
-		try {
-			found.value = (
-				await get("sales_one.api.stock.search_items", { text: value.trim() })
-			).rows.slice(0, 8);
-		} catch {
-			found.value = [];
-		}
-	}, 250);
-});
+}
 
-function add(item, qty = 0) {
-	if (!lines.value.some((l) => l.item_code === item.name)) {
+// what is left to order on each line, at the quoted rate
+function takeQuotation(doc, begin) {
+	party.value = { doctype: "Customer", name: begin.customer, title: begin.customer_name };
+	blocked.value = doc.order_block || "";
+	lines.value = doc.lines
+		.filter((line) => line.left_to_order > 0)
+		.map((line) => ({
+			item_name: line.item_name,
+			...begin.items[line.item_code],
+			quotation_item: line.name,
+			item_code: line.item_code,
+			uom: line.uom,
+			rate: line.rate,
+			max: line.left_to_order,
+			qty: line.left_to_order,
+		}));
+}
+
+// from Stock or Ask AI: the item asked about starts the list, with the asked quantity
+async function addItem(code, qty) {
+	try {
+		const { rows } = await get("sales_one.api.stock.search_items", { text: code });
+		const item = rows.find((row) => row.name === code);
+		if (!item || lines.value.some((line) => line.item_code === code)) return;
 		lines.value.push({
 			item_code: item.name,
 			item_name: item.item_name || item.name,
+			fabric: item.commercial_name || "",
+			colour: item.color || "",
+			width: item.width || "",
 			uom: item.stock_uom,
 			available: item.available,
-			list_rate: item.rate || 0,
-			rate: item.rate || 0,
-			qty,
+			rate: item.rate || null,
+			qty: Number(qty) || null,
 		});
+	} catch {
+		/* the salesperson adds the item by hand */
 	}
-	text.value = "";
-	found.value = [];
 }
+
+if (!fromQuotation) watch(party, load);
+load();
+if (!fromQuotation && route.query.item) addItem(String(route.query.item), route.query.qty);
+
+// --- the form -------------------------------------------------------------------------------------
+
+function change(index, values) {
+	lines.value = lines.value.map((line, at) => (at === index ? { ...line, ...values } : line));
+}
+
+const limits = computed(() => (rule.value ? dealLimits(rule.value, lines.value) : []));
+// what only the deal can put right
+const dealGap = computed(() => {
+	if (!rule.value) return "";
+	if (rule.value.unknown.length)
+		return `The deal has a line with no stock item: ${rule.value.unknown.join(
+			", "
+		)}. Correct it there first.`;
+	const missing = notOrdered(rule.value, lines.value);
+	return missing.length
+		? `${missing.join(", ")} is on the deal but can't be ordered here. Correct the deal first.`
+		: "";
+});
+
+const total = computed(() => lines.value.reduce((sum, line) => sum + lineAmount(line), 0));
+// "450 kg + 20 Pcs"
+const totalQty = computed(() => {
+	const units = {};
+	for (const line of lines.value) {
+		const unit = unitLabel(line.uom);
+		if (line.qty > 0) units[unit] = (units[unit] || 0) + line.qty;
+	}
+	return Object.entries(units)
+		.map(([unit, qty]) => quantity(qty, unit))
+		.join(" + ");
+});
+
+const filledFrom = computed(() => start.value?.fields.find((field) => field.last)?.last || "");
+const hintOf = (field) =>
+	field.options && !field.options.length ? "None is saved yet. Add one in ERPNext first." : "";
+
+// the first thing still missing, said in the footer
+const problem = computed(() => {
+	if (blocked.value) return blocked.value;
+	if (!party.value && !fromQuotation) return "Pick the customer.";
+	if (startError.value) return "The customer's details are missing. See above.";
+	if (!start.value) return "Loading…";
+	if (dealGap.value) return "The deal needs a correction first. See above.";
+	if (!lines.value.length) return "Add at least one item.";
+	if (fromQuotation) {
+		if (lines.value.some((line) => line.qty > line.max))
+			return "A quantity is more than what is left to order.";
+		if (!lines.value.some((line) => line.qty > 0)) return "Type a quantity to order.";
+	} else {
+		if (lines.value.some((line) => !(line.qty > 0))) return "Type the quantity of every item.";
+		if (limits.value.some((limit) => limit?.off))
+			return `A quantity is more than ${rule.value.tolerance}% away from the deal.`;
+		if (lines.value.some((line) => line.rate == null)) return "Type the rate of every item.";
+	}
+	if (!date.value) return isOrder ? "Pick the delivery date." : "Pick the valid till date.";
+	const empty = start.value.fields.find((field) => !answers[field.fieldname]?.trim());
+	return empty ? `Fill in ${empty.label}.` : "";
+});
+
+// Submit, or the first step of the site's workflow, which can depend on the series
+const step = computed(() => {
+	if (!start.value) return "Submit";
+	const { steps, step: usual } = start.value;
+	const series = answers.naming_series;
+	return series && series in steps ? steps[series] : usual;
+});
+const stepLabel = computed(() =>
+	!step.value || step.value === "Submit"
+		? `Submit ${isOrder ? "order" : "quotation"}`
+		: step.value
+);
+const nextText = computed(() => {
+	if (!step.value) return "It is saved as a draft for the office to take on.";
+	if (step.value === "Submit")
+		return `Once submitted, the ${isOrder ? "order" : "quotation"} can't be edited.`;
+	return "This series needs approval: the order goes on to the next person.";
+});
 
 async function submit(final) {
 	saving.value = final ? "submit" : "draft";
 	error.value = "";
-	const items = fromQuotation
-		? lines.value.map((l) => ({ quotation_item: l.quotation_item, qty: l.qty }))
-		: lines.value.map((l) => ({ item_code: l.item_code, qty: l.qty, rate: l.rate }));
+	const values = {
+		...(fromQuotation ? { quotation: fromQuotation } : { party: party.value }),
+		[isOrder ? "delivery_date" : "valid_till"]: date.value,
+		fields: { ...answers },
+		items: lines.value.map((line) =>
+			fromQuotation
+				? { quotation_item: line.quotation_item, qty: line.qty || 0 }
+				: { item_code: line.item_code, qty: line.qty, rate: line.rate }
+		),
+		...(isOrder && { submit: final }),
+	};
 	try {
-		let made;
-		if (isOrder) {
-			made = await post("sales_one.api.create.create_sales_order", {
-				values: {
-					...(fromQuotation ? { quotation: fromQuotation } : { party: party.value }),
-					delivery_date: deliveryDate.value,
-					items,
-					submit: final,
-				},
-			});
-			toast.success(final ? `${made.name} submitted` : `${made.name} saved as a draft`);
-		} else {
-			made = await post("sales_one.api.create.create_quotation", {
-				values: { party: party.value, valid_till: validTill.value, items },
-			});
-			toast.success(`${made.name} submitted`);
-		}
+		const made = await post(
+			`sales_one.api.create.${isOrder ? "create_sales_order" : "create_quotation"}`,
+			{ values }
+		);
+		toast.success(
+			!final
+				? `${made.name} saved as a draft`
+				: step.value === "Submit"
+				? `${made.name} submitted`
+				: `${made.name}: ${made.state}`
+		);
 		// the new document's page links back to its customer, deal and quotation
 		router.replace({
-			name: made.doctype === "Sales Order" ? "Order" : "Quotation",
+			name: isOrder ? "Order" : "Quotation",
 			params: { name: made.name },
 		});
 	} catch (e) {
-		error.value = errorText(
-			e,
-			isOrder
-				? "The order couldn't be saved. Try again."
-				: "The quotation couldn't be submitted. Try again."
-		);
+		error.value = errorText(e, "It couldn't be saved. Try again.");
 	} finally {
 		saving.value = "";
 	}
 }
-
-// From a quotation: what is left to order on each line, at the quoted rate.
-async function prefillFromQuotation() {
-	try {
-		const doc = await get("sales_one.api.create.get_document", {
-			doctype: "Quotation",
-			name: fromQuotation,
-		});
-		const customer = doc.links.find((l) => l.doctype === "Customer");
-		party.value = customer
-			? { doctype: "Customer", name: customer.name, title: customer.title }
-			: { doctype: "Customer", name: "", title: doc.customer_name };
-		if (doc.order_block) error.value = doc.order_block;
-		lines.value = doc.lines
-			.filter((l) => l.left_to_order > 0)
-			.map((l) => ({
-				quotation_item: l.name,
-				item_code: l.item_code,
-				item_name: l.item_name || l.item_code,
-				uom: l.uom,
-				rate: l.rate,
-				list_rate: 0,
-				max: l.left_to_order,
-				qty: l.left_to_order,
-			}));
-	} catch (e) {
-		error.value = errorText(e, "The quotation couldn't be loaded. Go back and try again.");
-	}
-}
-
-// From Ask AI on Stock: the item asked about starts the list, with the asked quantity.
-async function prefillItem(code, qty) {
-	try {
-		const found = await get("sales_one.api.stock.search_items", { text: code });
-		const item = found.rows.find((row) => row.name === code);
-		if (item) add(item, Number(qty) || 0);
-	} catch {
-		/* the rep adds the item by hand */
-	}
-}
-
-// From a deal or lead: its products start the list, with their quantities.
-async function prefill() {
-	if (route.query.item) return prefillItem(String(route.query.item), route.query.qty);
-	if (!party.value || !["CRM Deal", "CRM Lead"].includes(party.value.doctype)) return;
-	try {
-		const rows = await get("sales_one.api.create.get_record_lines", {
-			doctype: party.value.doctype,
-			name: party.value.name,
-		});
-		for (const row of rows) add(row, row.qty || 0);
-	} catch {
-		/* the rep adds the items by hand */
-	}
-}
-
-if (fromQuotation) prefillFromQuotation();
-else prefill();
 </script>
+
+<style scoped>
+.fields {
+	display: grid;
+	gap: 1rem;
+}
+/* a tablet, where the details take the whole width (form-page in theme.css) */
+@container (min-width: 36rem) and (max-width: 51.99rem) {
+	.fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+</style>

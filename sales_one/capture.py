@@ -458,6 +458,7 @@ def add_products(record, items: list[dict], names: dict):
 	"""ERPNext items on the lead's or deal's own product list (CRM Products), with the amounts and totals
 	CRM's own form would show, before tax. The rate is the one the salesperson typed (the lead form),
 	else the list rate (Capture)."""
+	from sales_one.crm_lines import item_values
 	from sales_one.stock import selling_rates
 
 	rates = selling_rates([row["item_code"] for row in items])
@@ -474,6 +475,7 @@ def add_products(record, items: list[dict], names: dict):
 				"rate": rate,
 				"amount": amount,
 				"net_amount": amount,
+				**item_values(row["item_code"], name),
 			},
 		)
 	record.total = sum(flt(row.amount) for row in record.products)

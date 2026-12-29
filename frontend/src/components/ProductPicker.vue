@@ -442,6 +442,8 @@ const props = defineProps({
 	subtitle: { type: String, default: "" },
 	// a deal: every line needs its quantity and a rate above zero
 	deal: { type: Boolean, default: false },
+	// what the lines are for: "deal", "order"… heads the list of what is picked
+	on: { type: String, default: "" },
 	// saves the lines of a record already made; the picker closes once it is done
 	save: { type: Function, default: null },
 	// lines the picker can't show: they stay on the record
@@ -686,7 +688,7 @@ const totalQty = computed(() => {
 const countText = computed(
 	() => `${lines.value.length} ${lines.value.length === 1 ? "product" : "products"}`
 );
-const cartTitle = computed(() => (props.deal ? "On this deal" : "On this lead"));
+const cartTitle = computed(() => `On this ${props.on || (props.deal ? "deal" : "lead")}`);
 const keptText = computed(() =>
 	props.kept === 1
 		? "1 more line has no stock item to show here. It stays as it is."
