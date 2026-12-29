@@ -1,6 +1,11 @@
 <template>
 	<div class="flex min-h-0 flex-1 flex-col">
-		<PageBody :title="copy.title" back="Stock" :back-to="{ name: 'Stock' }" width="sm">
+		<PageBody
+			:title="copy.title"
+			back="Stock"
+			:back-to="{ name: 'Stock' }"
+			:width="isRoomy ? 'lg' : 'sm'"
+		>
 			<div v-if="loading" class="flex flex-col gap-2" aria-busy="true">
 				<div
 					v-for="n in 3"
@@ -13,79 +18,101 @@
 				<Button @click="load()">Try again</Button>
 			</div>
 
-			<template v-else>
-				<!-- the colour asked for, with what there is to sell now -->
-				<section class="panel flex items-center gap-3 p-4">
-					<ColourDot :hex="row.hex" />
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="break-words text-base font-semibold text-ink-gray-9">
-							{{ row.fabric }} · {{ row.colour || "No colour" }}
-						</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">
-							{{ quantity(row.available, row.uom) }} available now
-						</span>
-					</span>
-					<StockStatus :status="row.status" />
-				</section>
+			<div v-else class="form-page">
+				<div class="form-columns">
+					<div>
+						<FormCard title="What the customer wants">
+							<FormField v-slot="{ id }" label="Customer" :hint="copy.customerHint">
+								<CustomerPicker :id="id" v-model="customer" />
+							</FormField>
 
-				<FormField v-slot="{ id }" label="Customer" :hint="copy.customerHint">
-					<CustomerPicker :id="id" v-model="customer" />
-				</FormField>
+							<div class="grid gap-4 md:grid-cols-2">
+								<FormField v-slot="{ id }" :label="`Customer wants (${row.uom})`">
+									<input
+										:id="id"
+										v-model="wants"
+										type="text"
+										inputmode="decimal"
+										class="field tabular-nums"
+										placeholder="Quantity"
+										autocomplete="off"
+									/>
+								</FormField>
+								<p
+									v-if="kind === 'enquiry' && madeToOrder"
+									class="flex items-start gap-2 rounded-field bg-surface-amber-2 md:order-last md:col-span-2 px-3 py-2 text-sm text-ink-amber-8"
+								>
+									<LucideTriangleAlert
+										class="mt-0.5 size-4 shrink-0"
+										aria-hidden="true"
+									/>
+									<span class="min-w-0 flex-1">
+										{{ MTO_FROM_KG }} kg and above is made to order.
+										<router-link
+											class="font-semibold underline"
+											:to="requestRoute('mto', row, amount)"
+											replace
+										>
+											Raise an MTO request
+										</router-link>
+									</span>
+								</p>
 
-				<FormField v-slot="{ id }" :label="`Customer wants (${row.uom})`">
-					<input
-						:id="id"
-						v-model="wants"
-						type="text"
-						inputmode="decimal"
-						class="field tabular-nums"
-						placeholder="Quantity"
-						autocomplete="off"
-					/>
-				</FormField>
-				<p
-					v-if="kind === 'enquiry' && madeToOrder"
-					class="flex items-start gap-2 rounded-field bg-surface-amber-2 px-3 py-2 text-sm text-ink-amber-8"
-				>
-					<LucideTriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-					<span class="min-w-0 flex-1">
-						{{ MTO_FROM_KG }} kg and above is made to order.
-						<router-link
-							class="font-semibold underline"
-							:to="requestRoute('mto', row, amount)"
-							replace
-						>
-							Raise an MTO request
-						</router-link>
-					</span>
-				</p>
+								<FormField
+									v-slot="{ id }"
+									label="Needed by"
+									hint="Leave empty when not known."
+								>
+									<input
+										:id="id"
+										v-model="neededBy"
+										type="date"
+										:min="today"
+										class="field"
+									/>
+								</FormField>
+							</div>
+							<FormField v-slot="{ id }" label="Note">
+								<textarea
+									:id="id"
+									v-model="note"
+									rows="2"
+									maxlength="500"
+									class="field"
+									:placeholder="copy.notePlaceholder"
+								/>
+							</FormField>
 
-				<FormField v-slot="{ id }" label="Needed by" hint="Leave empty when not known.">
-					<input :id="id" v-model="neededBy" type="date" :min="today" class="field" />
-				</FormField>
-
-				<FormField v-slot="{ id }" label="Note">
-					<textarea
-						:id="id"
-						v-model="note"
-						rows="2"
-						maxlength="500"
-						class="field"
-						:placeholder="copy.notePlaceholder"
-					/>
-				</FormField>
-
-				<p
-					v-if="kind === 'mto'"
-					class="rounded-field bg-surface-gray-1 px-3 py-2.5 text-sm text-ink-gray-7"
-				>
-					The delivery date comes from the sales head. Do not promise a date to the
-					customer before it is given.
-				</p>
-			</template>
+							<p
+								v-if="kind === 'mto'"
+								class="rounded-field bg-surface-gray-1 px-3 py-2.5 text-sm text-ink-gray-7"
+							>
+								The delivery date comes from the sales head. Do not promise a date
+								to the customer before it is given.
+							</p>
+						</FormCard>
+					</div>
+					<div class="form-first">
+						<!-- the colour asked for, with what there is to sell now -->
+						<section class="panel flex items-center gap-3 p-4">
+							<ColourDot :hex="row.hex" />
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="break-words text-base font-semibold text-ink-gray-9">
+									{{ row.fabric }} · {{ row.colour || "No colour" }}
+								</span>
+								<span class="text-sm tabular-nums text-ink-gray-6">
+									{{ quantity(row.available, row.uom) }} available now
+								</span>
+							</span>
+							<StockStatus :status="row.status" />
+						</section>
+					</div>
+				</div>
+			</div>
 		</PageBody>
 		<FormFooter
 			v-if="row"
+			wide
 			:label="copy.submit"
 			:note="missing"
 			:error="saveError"
@@ -105,10 +132,12 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ColourDot from "@/components/ColourDot.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import PageBody from "@/components/PageBody.vue";
 import StockStatus from "@/components/StockStatus.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
 import { quantity } from "@/utils/format";
 import { MTO_FROM_KG, isMadeToOrder, requestRoute } from "@/utils/stockRequest";

@@ -4,68 +4,106 @@
 			:title="spec.title"
 			:subtitle="party ? `For ${party.title}` : spec.subtitle"
 			back="Back"
-			width="sm"
+			:width="isRoomy ? 'lg' : 'sm'"
 		>
-			<!-- receipt: money a customer paid -->
-			<template v-if="kind === 'receipt'">
-				<FormField v-slot="{ id }" label="Customer">
-					<CustomerPicker :id="id" v-model="party" />
-				</FormField>
-				<FormField v-slot="{ id }" label="Amount (₹)">
-					<input
-						:id="id"
-						v-model="amount"
-						type="number"
-						min="0"
-						inputmode="decimal"
-						class="field tabular-nums"
-						placeholder="0"
-					/>
-				</FormField>
-				<FormField label="Paid by">
-					<ChoicePills v-model="mode" :options="['Cheque', 'NEFT', 'Cash']" />
-				</FormField>
-				<FormField
-					v-slot="{ id }"
-					:label="mode === 'Cheque' ? 'Cheque number' : 'Reference'"
-				>
-					<input
-						:id="id"
-						v-model="reference"
-						type="text"
-						class="field"
-						:placeholder="mode === 'Cheque' ? '000123' : 'UTR or note'"
-					/>
-				</FormField>
-				<FormField label="Photo of the cheque or slip">
-					<div
-						class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
-					>
-						<LucideCamera class="size-6" />
+			<div class="form-page">
+				<!-- receipt: money a customer paid -->
+				<div v-if="kind === 'receipt'" class="form-columns">
+					<div>
+						<FormCard title="Payment">
+							<FormField v-slot="{ id }" label="Customer">
+								<CustomerPicker :id="id" v-model="party" />
+							</FormField>
+							<div class="grid gap-4 md:grid-cols-2">
+								<FormField v-slot="{ id }" label="Amount (₹)">
+									<input
+										:id="id"
+										v-model="amount"
+										type="number"
+										min="0"
+										inputmode="decimal"
+										class="field tabular-nums"
+										placeholder="0"
+									/>
+								</FormField>
+								<FormField label="Paid by">
+									<ChoicePills
+										v-model="mode"
+										:options="['Cheque', 'NEFT', 'Cash']"
+									/>
+								</FormField>
+							</div>
+							<FormField
+								v-slot="{ id }"
+								:label="mode === 'Cheque' ? 'Cheque number' : 'Reference'"
+							>
+								<input
+									:id="id"
+									v-model="reference"
+									type="text"
+									class="field"
+									:placeholder="mode === 'Cheque' ? '000123' : 'UTR or note'"
+								/>
+							</FormField>
+						</FormCard>
 					</div>
-				</FormField>
-			</template>
+					<div>
+						<FormCard title="Proof">
+							<FormField label="Photo of the cheque or slip">
+								<div
+									class="grid h-20 place-items-center rounded-field border border-dashed border-outline-gray-3 text-ink-gray-5"
+								>
+									<LucideCamera class="size-6" />
+								</div>
+							</FormField>
+						</FormCard>
+					</div>
+				</div>
 
-			<!-- follow-up: a CRM task with a date -->
-			<template v-else-if="kind === 'follow-up'">
-				<FormField v-slot="{ id }" label="What to do">
-					<input
-						:id="id"
-						v-model="title"
-						type="text"
-						class="field"
-						placeholder="Call back about the 40s price"
-					/>
-				</FormField>
-				<FormField v-slot="{ id }" label="When">
-					<input :id="id" v-model="date" type="date" :min="today" class="field" />
-				</FormField>
-				<FormField v-slot="{ id }" label="For">
-					<RecordPicker :id="id" v-model="party" />
-				</FormField>
-			</template>
+				<!-- follow-up: a CRM task with a date -->
+				<div v-else-if="kind === 'follow-up'" class="form-columns">
+					<div>
+						<FormCard title="Task">
+							<FormField v-slot="{ id }" label="What to do">
+								<input
+									:id="id"
+									v-model="title"
+									type="text"
+									class="field"
+									placeholder="Call back about the 40s price"
+								/>
+							</FormField>
+							<FormField v-slot="{ id }" label="When">
+								<div class="flex flex-wrap items-center gap-2">
+									<input
+										:id="id"
+										v-model="date"
+										type="date"
+										:min="today"
+										class="field md:!w-44"
+									/>
+									<ChoicePills
+										v-if="isRoomy"
+										v-model="day"
+										:options="Object.keys(DAYS)"
+										aria-label="Pick a day"
+									/>
+								</div>
+							</FormField>
+						</FormCard>
+					</div>
+					<div>
+						<FormCard title="Deal or lead">
+							<FormField v-slot="{ id }" label="For">
+								<RecordPicker :id="id" v-model="party" />
+							</FormField>
+						</FormCard>
+					</div>
+				</div>
+			</div>
 		</PageBody>
 		<FormFooter
+			wide
 			:label="spec.button"
 			:note="spec.note"
 			:error="error"
@@ -82,10 +120,12 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ChoicePills from "@/components/ChoicePills.vue";
 import CustomerPicker from "@/components/CustomerPicker.vue";
+import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import FormFooter from "@/components/FormFooter.vue";
 import PageBody from "@/components/PageBody.vue";
 import RecordPicker from "@/components/RecordPicker.vue";
+import { isRoomy } from "@/desktop";
 import { errorText, post } from "@/utils/api";
 import { contextFrom } from "@/utils/context";
 
@@ -115,6 +155,13 @@ const mode = ref("Cheque");
 const reference = ref("");
 const title = ref("");
 const date = ref(kind === "follow-up" ? dayjs().add(1, "day").format("YYYY-MM-DD") : today);
+// the usual days in one click, on a tablet or laptop
+const DAYS = { Today: 0, Tomorrow: 1, "In 3 days": 3, "Next week": 7 };
+const inDays = (days) => dayjs().add(days, "day").format("YYYY-MM-DD");
+const day = computed({
+	get: () => Object.keys(DAYS).find((label) => inDays(DAYS[label]) === date.value) || "",
+	set: (label) => label && (date.value = inDays(DAYS[label])),
+});
 const saving = ref(false);
 const error = ref("");
 

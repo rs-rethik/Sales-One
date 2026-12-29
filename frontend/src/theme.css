@@ -596,9 +596,20 @@ select.field {
 	gap: 1rem;
 	min-width: 0;
 }
+/* a side column to read first where there is one column */
+.form-columns > .form-first {
+	order: -1;
+}
 @container (min-width: 52rem) {
 	.form-columns {
 		grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
+	}
+	/* two parts of the same weight */
+	.form-columns.form-even {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.form-columns > .form-first {
+		order: 0;
 	}
 }
 
