@@ -16,7 +16,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Max, Min, Sum
 from frappe.utils import add_days, escape_html, flt, getdate, nowdate
 
-from sales_one import closing_date, create, customers, deal_customer, stock_board
+from sales_one import closing_date, create, customers, deal_customer, stock, stock_board
 from sales_one.activity import DEAL
 from sales_one.capture import mobile_pattern
 from sales_one.deal_form import CUSTOMER_FIELD
@@ -27,7 +27,11 @@ RECENT_CUSTOMERS = 4
 RECENT_DEALS = 40
 # the design's banner: dues more than 60 days past their due date
 OVERDUE_DAYS = 60
+# the Stock page finds every stock item; a lead or deal takes only those that are sold
+SOLD = {"is_sales_item": 1}
 BOUGHT_FABRICS = 8
+# how many of its latest invoices are read for them
+BOUGHT_INVOICES = 500
 REMARKS_LENGTH = 2000
 # what the Sales Person does next, and the task it makes; {0} is the customer
 NEXT_ACTIONS = {
@@ -175,15 +179,18 @@ def _last_deal_of(customer_name: str, contact_names: list[str]) -> dict:
 # --- fabrics --------------------------------------------------------------------------------------
 
 
-def fabrics(customer_name: str | None, text: str | None) -> dict:
-	"""Fabric cards for the Add fabric sheet. With text, what the stock search finds; without, the
-	fabrics this customer bought before. Each card says when the customer last bought it."""
+def fabrics(customer_name: str | None, text: str | None, start: int = 0) -> dict:
+	"""Fabric cards for the product picker (ProductPicker.vue), only what is sold. With text, what the
+	stock search finds, a page at a time; without, the fabrics this customer bought before. Each card
+	says when the customer last bought it."""
 	bought = _bought(customer_name) if customer_name else {}
+	more = False
 	if text and text.strip():
-		cards = stock_board.board(text)["fabrics"]
+		found = stock_board.board(text, start, SOLD)
+		cards, more = found["fabrics"], found["more"]
 	elif bought:
 		names = list(bought)[:BOUGHT_FABRICS]
-		items = stock_board.read_items({"commercial_name": ["in", names]})
+		items = stock_board.read_items({**SOLD, "commercial_name": ["in", names]})
 		cards = stock_board.fabric_cards(items, {}, every_row=True)
 	else:
 		cards = []
@@ -194,7 +201,7 @@ def fabrics(customer_name: str | None, text: str | None) -> dict:
 	# the fabrics bought before first, latest first; the rest in the stock search's order
 	order = {fabric: index for index, fabric in enumerate(bought)}
 	cards.sort(key=lambda card: order.get(card["fabric"].upper(), len(order)))
-	return {"fabrics": cards, "bought_before": bool(bought)}
+	return {"fabrics": cards, "bought_before": bool(bought), "more": more}
 
 
 def _bought(customer_name: str) -> dict:
@@ -202,34 +209,43 @@ def _bought(customer_name: str) -> dict:
 	frappe.get_doc(CUSTOMER, customer_name).check_permission("read")
 	if not stock_board.has_fabrics():
 		return {}
-	invoice = frappe.qb.DocType("Sales Invoice")
+	# the invoices first: a large customer has tens of thousands, and joining them all takes seconds
+	invoices = frappe.get_all(
+		"Sales Invoice",
+		filters={"customer": customer_name, "docstatus": 1, "is_return": 0},
+		fields=["name", "posting_date"],
+		order_by="posting_date desc, creation desc",
+		limit=BOUGHT_INVOICES,
+	)
+	if not invoices:
+		return {}
 	line = frappe.qb.DocType("Sales Invoice Item")
 	item = frappe.qb.DocType("Item")
-	rows = (
+	query = (
 		frappe.qb.from_(line)
-		.join(invoice)
-		.on(invoice.name == line.parent)
 		.join(item)
 		.on(item.name == line.item_code)
-		.select(item.commercial_name, invoice.posting_date, line.qty, line.rate)
-		.where((invoice.customer == customer_name) & (invoice.docstatus == 1) & (invoice.is_return == 0))
+		.select(line.parent, item.commercial_name, line.qty, line.rate)
+		.where(line.parent.isin([row.name for row in invoices]))
 		.where(item.commercial_name.isnotnull() & (item.commercial_name != ""))
-		.orderby(invoice.posting_date, order=Order.desc)
-		.orderby(invoice.creation, order=Order.desc)
-		.limit(500)
-	).run(as_dict=True)
+		.orderby(line.idx)
+	)
+	if (listed := stock.prefix_criterion(item.item_code)) is not None:
+		query = query.where(listed)
+	order = {row.name: index for index, row in enumerate(invoices)}
+	rows = sorted(query.run(as_dict=True), key=lambda row: order[row.parent])
 	bought = {}
 	for row in rows:
 		bought.setdefault(
 			row.commercial_name.strip().upper(),
-			{"date": row.posting_date, "qty": flt(row.qty), "rate": flt(row.rate)},
+			{"date": invoices[order[row.parent]].posting_date, "qty": flt(row.qty), "rate": flt(row.rate)},
 		)
 	return bought
 
 
 def colour(fabric: str, colour_name: str | None, uom: str, customer_name: str | None) -> dict:
 	"""One colour's dias with their stock, and the rate each was last billed to this customer."""
-	result = stock_board.colour_stock(fabric, colour_name or "", uom)
+	result = stock_board.colour_stock(fabric, colour_name or "", uom, SOLD)
 	billed = _last_billed(customer_name, [dia["name"] for dia in result["dias"]]) if customer_name else {}
 	for dia in result["dias"]:
 		dia["last_billed"] = billed.get(dia["name"])

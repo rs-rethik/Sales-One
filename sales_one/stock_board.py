@@ -37,15 +37,15 @@ FIELDS = ["name", "item_name", "stock_uom"]
 OPTIONAL_FIELDS = ["commercial_name", "color", "width"]
 
 
-def board(text: str | None, start: int = 0) -> dict:
+def board(text: str | None, start: int = 0, only: dict | None = None) -> dict:
 	"""One card per fabric (and unit) for the items the text finds, each with its colour rows. The text
-	also finds a batch number: the row of its item says which batch."""
+	also finds a batch number: the row of its item says which batch. ``only``: more Item filters."""
 	words = stock.search_words(text)
 	if not words:
 		return {"fabrics": [], "more": False}
 	batches = stock.batches_matching(text)
 	names = list({*stock.items_matching(words), *batches})
-	cards = fabric_cards(read_items({"name": ["in", names]}), batches)
+	cards = fabric_cards(read_items({**(only or {}), "name": ["in", names]}), batches)
 	return {"fabrics": cards[start : start + FABRICS_A_PAGE], "more": len(cards) > start + FABRICS_A_PAGE}
 
 
@@ -69,11 +69,16 @@ def rows_of(pairs: list[tuple[str, str]]) -> dict:
 	return rows
 
 
-def colour_stock(fabric: str, colour: str, uom: str) -> dict:
+def colour_stock(fabric: str, colour: str, uom: str, only: dict | None = None) -> dict:
 	"""The items behind one colour row: each dia (and finish) with its own numbers, most available
 	first."""
-	filters = {"commercial_name": fabric, "stock_uom": uom, "color": colour or ["is", "not set"]}
-	items = read_items(filters, MAX_DIAS) if has_fabrics() else []
+	items = []
+	if has_fabrics():
+		filters = {**(only or {}), "stock_uom": uom, "color": colour or ["is", "not set"]}
+		# an item without a commercial name goes by its item name, as on its card (fabric_cards)
+		items = read_items({**filters, "commercial_name": fabric}, MAX_DIAS) or read_items(
+			{**filters, "commercial_name": ["is", "not set"], "item_name": fabric}, MAX_DIAS
+		)
 	totals = stock.totals([item.name for item in items])
 	limits = _low_limits()
 	dias = []

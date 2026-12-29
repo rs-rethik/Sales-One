@@ -13,7 +13,7 @@
 			</Button>
 		</div>
 
-		<!-- the lead form: a shop-style catalogue to browse and add from (ProductCatalog.vue) -->
+		<!-- the lead form: the Stock page's list to pick from (ProductPicker.vue) -->
 		<button
 			v-if="simple"
 			type="button"
@@ -21,14 +21,14 @@
 			@click="browsing = true"
 		>
 			<span class="grid size-10 shrink-0 place-items-center rounded-field bg-brand-soft">
-				<LucideShoppingBag class="size-5 text-brand-ink" aria-hidden="true" />
+				<LucidePlus class="size-5 text-brand-ink" aria-hidden="true" />
 			</span>
 			<span class="flex min-w-0 flex-1 flex-col">
 				<span class="text-base font-semibold text-ink-gray-9">{{
-					items.length ? "Add more products" : "Add products"
+					items.length ? "Add or change products" : "Add products"
 				}}</span>
 				<span class="truncate text-sm text-ink-gray-6"
-					>Browse the catalogue or search</span
+					>Search by fabric, colour or dia</span
 				>
 			</span>
 			<LucideChevronRight class="size-5 shrink-0 text-ink-gray-5" aria-hidden="true" />
@@ -78,7 +78,7 @@
 			No products yet. Scan the swatch card or search, then mark what they want for each.
 		</p>
 
-		<!-- the lead form: a review of the cart; quantities change in the catalogue, so a tap opens it -->
+		<!-- the lead form: a review of the lines; they change in the picker, so a tap opens it -->
 		<button
 			v-if="simple && items.length"
 			type="button"
@@ -92,13 +92,14 @@
 				:key="line.item_code"
 				class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0"
 			>
-				<ItemThumb :image="line.image" />
+				<ColourDot :hex="line.hex" />
 				<span class="flex min-w-0 flex-1 flex-col">
-					<span class="truncate text-base font-medium text-ink-gray-9">{{
-						line.item_name
+					<span class="break-words text-base font-medium leading-snug text-ink-gray-9">{{
+						lineName(line)
 					}}</span>
-					<span class="truncate text-sm tabular-nums text-ink-gray-6">
-						{{ quantity(line.qty || 0, line.uom) }} ×
+					<span class="break-words text-sm text-ink-gray-6">{{ lineDetail(line) }}</span>
+					<span class="text-sm tabular-nums text-ink-gray-6">
+						{{ line.qty ? quantity(line.qty, line.uom) : "Quantity not known" }} ×
 						<span v-if="line.rate != null">{{ exactMoney(line.rate) }}</span>
 						<span v-else class="font-medium text-danger">rate needed</span>
 					</span>
@@ -106,7 +107,7 @@
 				<span
 					class="shrink-0 text-base font-semibold tabular-nums"
 					:class="line.rate != null ? 'text-ink-gray-9' : 'text-ink-gray-5'"
-					>{{ line.rate != null ? exactMoney(amountOf(line)) : "—" }}</span
+					>{{ line.qty && line.rate != null ? exactMoney(lineAmount(line)) : "—" }}</span
 				>
 			</span>
 			<span
@@ -125,7 +126,6 @@
 			class="panel flex flex-col gap-3 p-4"
 		>
 			<div class="flex items-start gap-3">
-				<ItemThumb v-if="simple" :image="line.image" />
 				<div class="flex min-w-0 flex-1 flex-col">
 					<span class="text-base font-medium text-ink-gray-9">{{ line.item_name }}</span>
 					<span class="text-sm text-ink-gray-6"
@@ -142,13 +142,12 @@
 				</button>
 			</div>
 			<ChoicePills
-				v-if="!simple"
 				v-model="line.want"
 				:options="WANTS"
 				:aria-label="`What they want for ${line.item_name}`"
 			/>
-			<div class="grid gap-3" :class="simple ? 'grid-cols-1' : 'grid-cols-2'">
-				<FormField v-if="!simple" v-slot="{ id }" label="Colour">
+			<div class="grid grid-cols-2 gap-3">
+				<FormField v-slot="{ id }" label="Colour">
 					<input
 						:id="id"
 						v-model="line.colour"
@@ -169,7 +168,7 @@
 					/>
 				</FormField>
 			</div>
-			<FormField v-if="!simple && needsDate(line)" v-slot="{ id }" label="Needed by">
+			<FormField v-if="needsDate(line)" v-slot="{ id }" label="Needed by">
 				<input
 					:id="id"
 					v-model="line.required_date"
@@ -180,16 +179,7 @@
 			</FormField>
 		</div>
 
-		<ProductCatalog
-			v-if="simple"
-			v-model="browsing"
-			:lines="items"
-			@add="add"
-			@qty="setQty"
-			@rate="setRate"
-			@remove="removeCode"
-			@scan="scanning = true"
-		/>
+		<ProductPicker v-if="simple" ref="picker" v-model="browsing" v-model:lines="items" />
 		<BarcodeScanner v-model="scanning" @code="onCode" />
 	</section>
 </template>
@@ -200,14 +190,16 @@ import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
 import BarcodeScanner from "@/components/BarcodeScanner.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
+import ColourDot from "@/components/ColourDot.vue";
 import FormField from "@/components/FormField.vue";
 import ItemThumb from "@/components/ItemThumb.vue";
-import ProductCatalog from "@/components/ProductCatalog.vue";
-import { cartLine, scannedRow, searchItems, setLine, withoutCode } from "@/utils/cart";
+import ProductPicker from "@/components/ProductPicker.vue";
+import { cartLine, lineDetail, lineName, scannedRow, searchItems } from "@/utils/cart";
 import { exactMoney, quantity } from "@/utils/format";
+import { lineAmount } from "@/utils/quickDeal";
 
 // v-model: the product lines; each needs a want, and a date for a bulk enquiry or confirmed order.
-// simple: only the item and a quantity (the lead form), without the want, colour and date.
+// simple: only the item, quantity and rate, picked in ProductPicker.vue (the lead form).
 const items = defineModel({ type: Array, required: true });
 const props = defineProps({
 	simple: { type: Boolean, default: false },
@@ -221,6 +213,7 @@ const found = ref([]);
 const notice = ref("");
 const scanning = ref(false);
 const browsing = ref(false);
+const picker = ref(null);
 let timer = null;
 
 const needsDate = (line) => ["Bulk Enquiry", "Confirmed Order"].includes(line.want);
@@ -241,29 +234,17 @@ function add(row) {
 	if (items.value.some((line) => line.item_code === row.name)) {
 		notice.value = `${row.item_name || row.name} is already on the list.`;
 	} else {
-		items.value.push(cartLine(row, props.simple));
+		items.value.push(cartLine(row));
 	}
 	text.value = "";
 	found.value = [];
 }
 
-function setQty(code, qty) {
-	setLine(items.value, code, "qty", qty);
-}
-
-function setRate(code, rate) {
-	setLine(items.value, code, "rate", rate);
-}
-
-const amountOf = (line) => (Number(line.qty) || 0) * (Number(line.rate) || 0);
-const total = computed(() => items.value.reduce((sum, line) => sum + amountOf(line), 0));
-
-function removeCode(code) {
-	items.value = withoutCode(items.value, code);
-}
+const total = computed(() => items.value.reduce((sum, line) => sum + lineAmount(line), 0));
 
 // A scanned label carries the ERPNext item code.
 async function onCode(code) {
+	if (props.simple) return picker.value.find(code);
 	const row = await scannedRow(code);
 	if (row) add(row);
 	else notice.value = `No product with the code “${code}”. Search for it instead.`;

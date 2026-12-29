@@ -5,6 +5,7 @@ from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_orde
 from frappe.tests.utils import FrappeTestCase
 
 from sales_one import stock_board
+from sales_one.api import deal_capture as deal_api
 from sales_one.api import stock as api
 from sales_one.tests.test_stock import (
 	HSN,
@@ -164,6 +165,23 @@ class TestStockBoard(FrappeTestCase):
 		)
 		with self.assertRaises(frappe.ValidationError):
 			api.get_recent_stock('{"fabric": "x"}')
+
+	def test_an_item_without_a_commercial_name_opens_its_dias(self):
+		make_stock_item("SOTB-PLAIN", "SOTEST PLAIN KNIT", color="WHITE", width="60OW", stock_uom="Kg")
+		frappe.set_user(REP)
+		card = self.card("sotest plain", "SOTEST PLAIN KNIT")
+		dias = api.get_colour_stock(card["fabric"], card["rows"][0]["colour"], card["uom"])["dias"]
+		self.assertEqual([dia["name"] for dia in dias], ["SOTB-PLAIN"])
+
+	def test_a_lead_or_deal_picks_only_what_is_sold(self):
+		sold, unsold = make_fabric("RED", "60OW"), make_fabric("RED", "72OW")
+		frappe.db.set_value("Item", unsold, "is_sales_item", 0)
+		frappe.set_user(REP)
+		self.assertEqual(self.card("sotest mars red")["rows"][0]["items"], 2)
+		found = deal_api.get_deal_fabrics(text="sotest mars red")
+		self.assertEqual((found["fabrics"][0]["rows"][0]["items"], found["more"]), (1, False))
+		dias = deal_api.get_deal_colour(FABRIC, "Kg", "RED")["dias"]
+		self.assertEqual([dia["name"] for dia in dias], [sold])
 
 	def test_the_board_needs_a_sales_role(self):
 		frappe.set_user(NO_STOCK)

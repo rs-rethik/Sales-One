@@ -243,7 +243,7 @@
 						>
 					</div>
 				</section>
-				<!-- change what they want after the record is made: the lead form's catalogue, over this page -->
+				<!-- change what they want after the record is made: the product picker, over this page -->
 				<button
 					v-if="record.can_edit"
 					type="button"
@@ -253,14 +253,14 @@
 					<span
 						class="grid size-10 shrink-0 place-items-center rounded-field bg-brand-soft"
 					>
-						<LucideShoppingBag class="size-5 text-brand-ink" aria-hidden="true" />
+						<LucidePlus class="size-5 text-brand-ink" aria-hidden="true" />
 					</span>
 					<span class="flex min-w-0 flex-1 flex-col">
 						<span class="text-base font-semibold text-ink-gray-9">{{
 							record.products.length ? "Add or change products" : "Add products"
 						}}</span>
 						<span class="truncate text-sm text-ink-gray-6"
-							>Browse the catalogue or search</span
+							>Search by fabric, colour or dia</span
 						>
 					</span>
 					<LucideChevronRight
@@ -280,12 +280,15 @@
 			>
 				<RecordFiles :record="record" @added="load" />
 			</section>
-			<!-- the catalogue over this page, to change the products -->
+			<!-- the product picker over this page, to change the products -->
 			<RecordProducts
 				v-if="record.can_edit"
 				ref="productsDrawer"
 				:doctype="doctype"
 				:name="props.name"
+				:title="record.title"
+				:customer="record.customer || ''"
+				:count="record.products.length"
 				@saved="load"
 			/>
 			<!-- a phone: call, chat, visit, quote, order: one tap away in a sheet, so the page opens on its tabs -->

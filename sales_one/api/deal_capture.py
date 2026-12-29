@@ -33,10 +33,10 @@ def get_deal_customer(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_deal_fabrics(customer: str | None = None, text: str | None = None) -> dict:
-	"""The Add fabric sheet: fabrics the customer bought before, or what the text finds."""
+def get_deal_fabrics(customer: str | None = None, text: str | None = None, start: int = 0) -> dict:
+	"""The product picker: fabrics the customer bought before, or what the text finds."""
 	_require_stock_access()
-	return deal_capture.fabrics(customer, text)
+	return deal_capture.fabrics(customer, text, max(int(start), 0))
 
 
 @frappe.whitelist(methods=["GET"])
