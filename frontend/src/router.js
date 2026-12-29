@@ -44,6 +44,7 @@ const routes = [
 		props: (route) => ({ name: route.params.name, info: true }),
 	},
 	{ path: "/", redirect: () => ({ name: firstPage() }) },
+	page("Tasks", "/tasks", "Tasks"),
 	page("Pipeline", "/pipeline", "Pipeline"),
 	page("Deal", "/deal/:name", "Record", { doctype: "CRM Deal" }),
 	page("Lead", "/lead/:name", "Record", { doctype: "CRM Lead" }),

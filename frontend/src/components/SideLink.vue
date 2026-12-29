@@ -16,6 +16,7 @@
 		:aria-current="active ? 'page' : undefined"
 	>
 		<LucideSun v-if="icon === 'sun'" class="shrink-0" :class="iconSize" />
+		<LucideListChecks v-else-if="icon === 'tasks'" class="shrink-0" :class="iconSize" />
 		<LucideKanban v-else-if="icon === 'kanban'" class="shrink-0" :class="iconSize" />
 		<LucideBuilding2 v-else-if="icon === 'building'" class="shrink-0" :class="iconSize" />
 		<LucideFileText v-else-if="icon === 'file'" class="shrink-0" :class="iconSize" />

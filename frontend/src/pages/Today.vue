@@ -51,7 +51,6 @@
 								:pipeline="pipeline"
 								:month="month"
 								:waiting="{ pipeline: pipelineWaits, month: monthWaits }"
-								@tasks="showTasks"
 							/>
 							<div :class="isDesktop ? 'home-columns' : 'contents'">
 								<div
@@ -119,12 +118,17 @@
 													@open="openTask"
 													@message="message"
 												/>
-												<p
-													v-if="hiddenTasks"
-													class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-6"
+												<router-link
+													v-if="hiddenTasks || isDesktop"
+													:to="{ name: 'Tasks' }"
+													class="block border-t border-outline-gray-1 px-4 py-2.5 text-sm font-semibold text-brand-ink hover:bg-surface-gray-1"
 												>
-													and {{ hiddenTasks }} more
-												</p>
+													{{
+														hiddenTasks
+															? `See all tasks · ${hiddenTasks} more due`
+															: "See all tasks"
+													}}
+												</router-link>
 											</div>
 										</template>
 
@@ -239,8 +243,8 @@
 <script setup>
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import HomeDesk from "@/components/HomeDesk.vue";
 import HomeFigures from "@/components/HomeFigures.vue";
 import HomeMonth from "@/components/HomeMonth.vue";
@@ -370,19 +374,6 @@ function showTasks() {
 	tab.value = "tasks";
 	lists.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
-// "Tasks" in the laptop's top bar: the task list, once the day has loaded
-const route = useRoute();
-const stopTasks = watch(
-	data,
-	async (day) => {
-		if (!day || route.hash !== "#tasks") return;
-		await nextTick();
-		showTasks();
-		stopTasks?.();
-	},
-	{ immediate: true, flush: "post" }
-);
 
 function moreText(section) {
 	const hidden = section.total - section.rows.length;

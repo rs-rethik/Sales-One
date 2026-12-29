@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, get_datetime, getdate, nowdate
 
-from sales_one import access, assignment, scope, stage, today
+from sales_one import access, assignment, scope, stage, task_list, today
 from sales_one.activity import LEAD
 from sales_one.attention import SPEC
 from sales_one.record import linked_chat
@@ -50,6 +50,19 @@ def get_today() -> dict:
 	return today.get(frappe.session.user)
 
 
+@frappe.whitelist(methods=["GET"])
+def get_tasks(
+	view: str = "open",
+	reach: str = "mine",
+	text: str | None = None,
+	person: str | None = None,
+	start: int = 0,
+) -> dict:
+	"""The Tasks page (sales_one/task_list.py)."""
+	access.require_user()
+	return task_list.page(frappe.session.user, view, reach, text, person, start)
+
+
 @frappe.whitelist(methods=["POST"])
 def complete_task(task: str | int) -> dict:
 	doc = _own_task(task)
@@ -84,7 +97,7 @@ def move_overdue_to_tomorrow() -> dict:
 		filters={
 			"assigned_to": frappe.session.user,
 			"status": ["in", today.OPEN_TASK],
-			"due_date": ["<", get_datetime(nowdate())],
+			"due_date": today.before(get_datetime(nowdate())),
 		},
 		pluck="name",
 		order_by="due_date asc",

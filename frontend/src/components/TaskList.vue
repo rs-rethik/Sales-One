@@ -5,7 +5,13 @@
 			:key="row.name"
 			class="flex items-center gap-3 border-t border-outline-gray-1 px-3.5 py-2.5 first:border-t-0"
 		>
+			<LucideCircleCheck
+				v-if="row.status === 'Done'"
+				class="size-6 shrink-0 text-ink-green-7"
+				aria-label="Done"
+			/>
 			<button
+				v-else
 				type="button"
 				class="tap grid size-6 shrink-0 place-items-center rounded-full border-2 text-transparent transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
 				:class="
@@ -61,6 +67,7 @@
 <script setup>
 import dayjs from "dayjs";
 import { boot } from "@/boot";
+import { dueText, shortDate } from "@/utils/format";
 
 const props = defineProps({
 	rows: { type: Array, required: true },
@@ -70,12 +77,14 @@ const props = defineProps({
 });
 const emit = defineEmits(["done", "open", "message"]);
 
-// "Overdue since yesterday", "Overdue 3 days", "Today, 11:30 AM"
+// "Overdue since yesterday", "Overdue 3 days", "Today, 11:30 AM", "Fri 2 Jan, 10:00 AM"
 function dueLine(row) {
+	if (row.status === "Done") return `Done ${shortDate(row.modified)}`;
+	if (!row.due_date) return "No date";
 	const due = dayjs(row.due_date);
 	const days = props.now.startOf("day").diff(due.startOf("day"), "day");
 	if (days === 1) return "Overdue since yesterday";
 	if (days > 1) return `Overdue ${days} days`;
-	return `Today, ${due.format("h:mm A")}`;
+	return `${dueText(due, props.now)}, ${due.format("h:mm A")}`;
 }
 </script>
