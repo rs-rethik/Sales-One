@@ -13,6 +13,7 @@ from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.crm_lines import item_codes
 from sales_one.customer_setup import customer_of_deal
+from sales_one.documents import LINKED_FIELDS, QUOTATION, SALES_ORDER, deal_field
 from sales_one.pipeline import OPEN_TASK
 from sales_one.plain_text import without_unseen
 from sales_one.stage import deal_of, lost_reasons, stage_names
@@ -68,6 +69,8 @@ def get(doctype: str, name: str) -> dict:
 	doc = scope.doc(doctype, name)
 	record = {field: doc.get(field) for field in FIELDS[doctype]}
 	customer = customer_of_deal(doc)
+	# a lead's quotations are those of the deal made from it
+	deal = name if doctype == DEAL else deal_of(name)
 	owner = record.get(SPEC[doctype]["owner"])
 	tasks = frappe.get_list(
 		"CRM Task",
@@ -96,7 +99,7 @@ def get(doctype: str, name: str) -> dict:
 			"customer": customer,
 			# a customer the wizard made stays disabled until the office checks and enables it
 			"customer_disabled": bool(customer and frappe.db.get_value("Customer", customer, "disabled")),
-			"quotes": _quotes(customer),
+			"quotes": _quotes(deal),
 			"orders": order_progress.of(name) if doctype == DEAL else [],
 			"chat": linked_chat(doctype, name),
 			"can_edit": scope.can(doctype, name, "write"),
@@ -105,7 +108,7 @@ def get(doctype: str, name: str) -> dict:
 			"can_reassign": scope.may_reassign(),
 			"people": assignment.people(doctype, name),
 			"lost_reasons": lost_reasons(),
-			"deal": deal_of(name) if doctype == LEAD else None,
+			"deal": deal if doctype == LEAD else None,
 		}
 	)
 	return record
@@ -239,45 +242,24 @@ def _products(doc) -> list[dict]:
 	return rows
 
 
-def _quotes(customer: str | None) -> list[dict]:
-	"""The customer's ERPNext quotations and sales orders, newest first, when the user may read them."""
-	if not customer:
+def _quotes(deal: str | None) -> list[dict]:
+	"""The quotations and sales orders made for this deal, newest first, when the user may read them. Not
+	the customer's others: those are on the customer's page."""
+	if not deal:
 		return []
 	rows = []
-	if frappe.has_permission("Quotation", "read"):
-		for row in frappe.get_list(
-			"Quotation",
-			filters={"quotation_to": "Customer", "party_name": customer, "docstatus": ["<", 2]},
-			fields=[
-				"name",
-				"status",
-				"grand_total",
-				"currency",
-				"transaction_date",
-				"valid_till",
-				"docstatus",
-			],
-			order_by="transaction_date desc",
-			limit_page_length=10,
-		):
-			rows.append({**row, "doctype": "Quotation"})
-	if frappe.has_permission("Sales Order", "read"):
-		for row in frappe.get_list(
-			"Sales Order",
-			filters={"customer": customer, "docstatus": ["<", 2]},
-			fields=[
-				"name",
-				"status",
-				"grand_total",
-				"currency",
-				"transaction_date",
-				"delivery_date",
-				"docstatus",
-			],
-			order_by="transaction_date desc",
-			limit_page_length=10,
-		):
-			rows.append({**row, "doctype": "Sales Order"})
+	for doctype, date in ((QUOTATION, "valid_till"), (SALES_ORDER, "delivery_date")):
+		field = deal_field(doctype)
+		if not field or not frappe.has_permission(doctype, "read"):
+			continue
+		found = frappe.get_list(
+			doctype,
+			filters={field: deal, "docstatus": ["<", 2]},
+			fields=[*LINKED_FIELDS, date],
+			order_by="transaction_date desc, creation desc",
+			limit_page_length=20,
+		)
+		rows += [{**row, "doctype": doctype} for row in found]
 	rows.sort(key=lambda row: (str(row["transaction_date"]), row["name"]), reverse=True)
 	return rows
 

@@ -83,11 +83,7 @@
 					</table>
 				</SectionCard>
 
-				<SectionCard
-					:title="isDeal ? 'Quotations and orders' : 'Quotations'"
-					:count="record.quotes.length"
-					:subtitle="record.quotes.length ? 'Everything for this customer' : ''"
-				>
+				<SectionCard title="Quotations and orders" :count="record.quotes.length">
 					<RecordQuotes :record="record" />
 				</SectionCard>
 
