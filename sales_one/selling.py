@@ -8,10 +8,13 @@
   being submitted past it.
 """
 
+import json
+
 import frappe
 from frappe import _
 from frappe.model.workflow import get_transitions, get_workflow, is_transition_condition_satisfied
-from frappe.utils import cstr, flt
+from frappe.query_builder.functions import Count
+from frappe.utils import add_days, cstr, flt, nowdate, strip_html
 
 from sales_one import deal_capture, products, scope, stock
 from sales_one.activity import DEAL, LEAD
@@ -22,6 +25,9 @@ ASKED_TYPES = ("Select", "Data", "Small Text", "Text", "Link", "Date")
 SERIES = "naming_series"
 CONTACT = "contact_person"
 TEAM = "sales_team"
+BILLED_FROM = "company_address"
+# how much of a series has to be billed from one address for the form to follow it
+SERIES_SHARE = 0.75
 # the form has its own places for these
 FORM_FIELDS = ("customer", "party_name", "delivery_date", "valid_till")
 # what belongs to the customer: never taken from another customer's document
@@ -47,6 +53,7 @@ def start(doctype: str, party: dict | None = None, quotation: str | None = None)
 		deal = scope.doc(DEAL, party["name"]) if party["doctype"] == DEAL else None
 	doc = _empty(doctype, customer)
 	fields = asked(doc, deal)
+	address = _asked_address(doc, source if quotation else None)
 	for field in fields:
 		if field["fieldname"] != TEAM:
 			doc.set(field["fieldname"], field["value"])
@@ -55,7 +62,9 @@ def start(doctype: str, party: dict | None = None, quotation: str | None = None)
 		"customer": customer,
 		"customer_name": frappe.db.get_value("Customer", customer, "customer_name") or customer,
 		"long_overdue": deal_capture._long_overdue(customer),
-		"fields": fields,
+		"fields": _with_address(fields, address),
+		# a series the office bills from another address ("SURATSO" from Surat): the form follows it
+		"billed_from": _series_addresses(doc, series, address),
 		"lines": _lines_of(party, customer) if not quotation else [],
 		# from a quotation, whose lines the form has: how each item is shown, and its stock
 		"items": products.shown([row.item_code for row in source.items]) if quotation else {},
@@ -199,6 +208,108 @@ def fill(doc, values: dict | None, deal: str | None = None):
 		_fill_sales_team(doc, person)
 
 
+# --- the address it is billed from ------------------------------------------------------------------
+
+
+def _addresses(company: str) -> dict:
+	"""{the company's own address: its state}."""
+	rows = frappe.get_all(
+		"Address",
+		filters=[
+			["Dynamic Link", "link_doctype", "=", "Company"],
+			["Dynamic Link", "link_name", "=", company],
+			["disabled", "=", 0],
+		],
+		fields=["name", "state"],
+		order_by="name",
+	)
+	return {row.name: row.state for row in rows}
+
+
+def _asked_address(doc, quotation=None) -> dict | None:
+	"""Which of the company's addresses bills it, asked when there is a choice: with the customer's state it
+	decides between CGST with SGST and IGST. Starts from ERPNext's own, or the quotation's."""
+	if not doc.meta.has_field(BILLED_FROM):
+		return None
+	addresses = _addresses(doc.company)
+	if len(addresses) < 2:
+		return None
+	value = (quotation.get(BILLED_FROM) if quotation else None) or doc.get(BILLED_FROM)
+	return {
+		"fieldname": BILLED_FROM,
+		"label": _("Billed from"),
+		"type": "Link",
+		"options": [
+			{"value": name, "label": f"{name} · {state}" if state else name, "short": name}
+			for name, state in addresses.items()
+		],
+		"value": value if value in addresses else "",
+		"last": None,
+	}
+
+
+def _with_address(fields: list[dict], address: dict | None) -> list[dict]:
+	"""After the series, which can change it."""
+	if not address:
+		return fields
+	at = next((i + 1 for i, field in enumerate(fields) if field["fieldname"] == SERIES), 0)
+	return [*fields[:at], address, *fields[at:]]
+
+
+def _series_addresses(doc, series: list[str], address: dict | None) -> dict:
+	"""{series: the address nearly all its documents of the last year are billed from}; a mixed one has none."""
+	if not address or not series:
+		return {}
+	table = frappe.qb.DocType(doc.doctype)
+	rows = (
+		frappe.qb.from_(table)
+		.select(table.naming_series, table[BILLED_FROM], Count(table.name))
+		.where(
+			(table.company == doc.company)
+			& (table.docstatus < 2)
+			& (table.creation > add_days(nowdate(), -365))
+			& table.naming_series.isin(series)
+			& table[BILLED_FROM].isin([option["value"] for option in address["options"]])
+		)
+		.groupby(table.naming_series, table[BILLED_FROM])
+	).run()
+	totals = {}
+	for name, _address, count in rows:
+		totals[name] = totals.get(name, 0) + count
+	return {name: used for name, used, count in rows if count >= totals[name] * SERIES_SHARE}
+
+
+def billed_from(doctype: str, values: dict) -> dict:
+	"""The address the form chose, for the new document; empty leaves it to ERPNext."""
+	from sales_one.create import default_company
+
+	fields = values.get("fields")
+	name = cstr(fields.get(BILLED_FROM)).strip() if isinstance(fields, dict) else ""
+	if not name or not frappe.get_meta(doctype).has_field(BILLED_FROM):
+		return {}
+	if name not in _addresses(default_company()):
+		frappe.throw(_("{0} isn't an address the company bills from. Pick another.").format(name))
+	return {BILLED_FROM: name}
+
+
+def bill_from(doc, address: dict):
+	"""Bill an order mapped from a quotation from another address than the quotation's: ERPNext then works
+	its taxes out again."""
+	if not address or doc.get(BILLED_FROM) == address[BILLED_FROM]:
+		return
+	doc.update(
+		{
+			field: None
+			for field in ("company_address_display", "company_gstin", "taxes_and_charges", "tax_category")
+			if doc.meta.has_field(field)
+		}
+	)
+	doc.set("taxes", [])
+	doc.update(address)
+	doc.run_method("set_missing_values")
+	doc.run_method("calculate_taxes_and_totals")
+
+
 # --- the sales team ---------------------------------------------------------------------------------
 
 
@@ -324,6 +435,52 @@ def check_deal(doc, deal: str | None):
 		return
 	source = frappe.get_doc(DEAL, deal)
 	rules._check_order_matches_deal(doc, source, item_codes(source.products))
+
+
+# --- the totals -------------------------------------------------------------------------------------
+
+
+def totals(doctype: str, values) -> dict:
+	"""The taxes and totals ERPNext gives the form's lines, from the same document that is then saved.
+	Nothing is saved here."""
+	from sales_one import create
+
+	if not isinstance(values, dict):
+		frappe.throw(_("The items didn't arrive whole. Try again."))
+	doc = (
+		create.quotation_doc({**values, "valid_till": None})
+		if doctype == QUOTATION
+		else create.order_doc(values, nowdate())
+	)
+	abbr = frappe.get_cached_value("Company", doc.company, "abbr")
+	return {
+		"currency": doc.currency,
+		"net_total": doc.net_total,
+		"template": doc.taxes_and_charges,
+		"taxes": [
+			{"label": _tax_name(row, abbr), "rate": _rate(doc, row), "amount": row.tax_amount}
+			for row in doc.taxes
+			if flt(row.tax_amount)
+		],
+		"rounding": 0 if doc.disable_rounded_total else flt(doc.rounding_adjustment),
+		"grand_total": doc.grand_total if doc.disable_rounded_total else doc.rounded_total or doc.grand_total,
+	}
+
+
+def _tax_name(tax, abbr: str) -> str:
+	"""The tax without the company's code: "Sales CGST", not "Sales CGST - PSS"."""
+	return (strip_html(tax.description or "").strip() or tax.account_head).removesuffix(f" - {abbr}")
+
+
+def _rate(doc, tax) -> float | None:
+	"""The tax's percentage; None when it isn't one, or the items differ. An item's own tax template wins
+	over the rate on the document, as in ERPNext."""
+	if tax.charge_type != "On Net Total":
+		return None
+	rates = {
+		flt(json.loads(item.item_tax_rate or "{}").get(tax.account_head, tax.rate)) for item in doc.items
+	}
+	return rates.pop() if len(rates) == 1 else None
 
 
 # --- the next step ----------------------------------------------------------------------------------

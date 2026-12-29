@@ -114,6 +114,16 @@ def get_selling_start(
 	return selling.start(doctype, {"doctype": party_doctype, "name": party}, quotation)
 
 
+@frappe.whitelist(methods=["POST"])
+def get_selling_totals(doctype: str, values: dict) -> dict:
+	"""The taxes and totals for a new quotation's or order's lines, worked out by ERPNext and not saved
+	(the documents check read access). POST: the lines can be many."""
+	if doctype not in ("Quotation", "Sales Order"):
+		frappe.throw(_("Only a quotation or a sales order has totals here."))
+	_require(doctype)
+	return selling.totals(doctype, values)
+
+
 @frappe.whitelist(methods=["GET"])
 def get_record_products(doctype: str, name: str) -> list[dict]:
 	"""A deal's or lead's products with their saved quantity and rate (products.lines checks read access)."""
