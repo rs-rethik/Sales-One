@@ -413,7 +413,7 @@ const tabs = computed(() => [
 	{ value: "products", label: "Products", count: record.value?.products.length || undefined },
 	{
 		value: "quotes",
-		label: doctype === "CRM Deal" ? "Quotes & orders" : "Quotes",
+		label: "Quotes & orders",
 		count: record.value?.quotes.length || undefined,
 	},
 	{ value: "files", label: "Files", count: fileCount.value || undefined },

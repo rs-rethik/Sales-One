@@ -1,9 +1,11 @@
 <template>
 	<p v-if="!record.quotes.length" class="px-4 py-4 text-base text-ink-gray-6">
 		{{
-			record.customer || record.doctype !== "CRM Deal"
-				? `No quotations or orders for ${record.organization || "this customer"} yet.`
-				: "No ERPNext customer yet: Quote or Order sets it up first."
+			!isDeal && !record.deal
+				? "Quotations and orders are made from the deal. Convert this lead to a deal first."
+				: isDeal && !record.customer
+				? "No ERPNext customer yet: Quote or Order sets it up first."
+				: `No quotations or orders for this ${isDeal ? "deal" : "lead"} yet.`
 		}}
 	</p>
 	<router-link
@@ -41,11 +43,13 @@
 </template>
 
 <script setup>
-// The quotations and orders of a deal or lead's customer, as rows (Record.vue, RecordDesk.vue).
+// The quotations and orders made for a deal, or for the deal a lead became (Record.vue, RecordDesk.vue).
 import dayjs from "dayjs";
+import { computed } from "vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { docBadge } from "@/utils/documents";
 import { money } from "@/utils/format";
 
-defineProps({ record: { type: Object, required: true } });
+const props = defineProps({ record: { type: Object, required: true } });
+const isDeal = computed(() => props.record.doctype === "CRM Deal");
 </script>
