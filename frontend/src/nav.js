@@ -25,10 +25,9 @@ const DEAL_PAGES = [
 // The laptop's top bar, in the design's order (TopNav.vue); the other pages are under its More.
 export function useTopLinks() {
 	const route = useRoute();
-	const onTasks = computed(() => route.name === "Today" && route.hash === "#tasks");
 	return computed(() =>
 		[
-			{ label: "Home", name: "Today", active: route.name === "Today" && !onTasks.value },
+			{ label: "Home", name: "Today", pages: ["Today"] },
 			{ label: "Leads & deals", name: "Pipeline", pages: DEAL_PAGES },
 			{ label: "Stock", name: "Stock", pages: ["Stock", "StockAsk", "StockShare"] },
 			{
@@ -39,21 +38,20 @@ export function useTopLinks() {
 			{ label: "Sales orders", name: "Orders", pages: ["Orders", "Order", "NewOrder"] },
 			{
 				label: "Tasks",
-				name: "Today",
-				hash: "#tasks",
+				name: "Tasks",
 				count: ui.counts.tasks,
-				active: onTasks.value,
+				pages: ["Tasks"],
 			},
 			{
 				label: "OOS enquiries",
 				name: "StockRequests",
 				pages: ["StockRequests", "StockRequest"],
 			},
-		].map(({ label, name, hash, count, pages, active }) => ({
+		].map(({ label, name, count, pages }) => ({
 			label,
-			to: { name, hash },
+			to: { name },
 			count,
-			active: active ?? pages.includes(route.name),
+			active: pages.includes(route.name),
 		}))
 	);
 }
@@ -64,6 +62,13 @@ export function useNavLinks() {
 	const links = computed(() =>
 		[
 			{ label: "Today", icon: "sun", to: { name: "Today" }, match: ["Today"] },
+			{
+				label: "Tasks",
+				icon: "tasks",
+				to: { name: "Tasks" },
+				count: ui.counts.tasks,
+				match: ["Tasks"],
+			},
 			{
 				label: "Pipeline",
 				icon: "kanban",

@@ -51,79 +51,99 @@
 				</tr>
 			</thead>
 			<tbody>
-				<tr
-					v-for="row in rows"
-					:key="row.name"
-					class="border-t border-outline-gray-1"
-					:class="opens(row) && 'cursor-pointer hover:bg-surface-gray-1'"
-					@click="opens(row) && emit('open', row)"
-				>
-					<td
-						v-for="column in columns"
-						:key="column.field"
-						:class="[
-							column.share && `share-${column.share}`,
-							column.right && 'text-right',
-						]"
+				<template v-for="(row, index) in rows" :key="row.name">
+					<!-- the first row of a group: "Overdue", "Today" -->
+					<tr
+						v-if="headings[index]"
+						class="group-row border-t border-outline-gray-1 bg-surface-gray-1"
 					>
-						<div v-if="column.kind === 'main'" class="flex items-center gap-3">
-							<InitialsAvatar
-								v-if="column.second"
-								:name="column.text(row)"
-								square
-								class="row-avatar"
-							/>
-							<div class="min-w-0 flex-1">
-								<component
-									:is="opens(row) ? 'button' : 'span'"
-									:type="opens(row) ? 'button' : undefined"
-									class="block max-w-full truncate rounded-control text-left text-base font-semibold text-ink-gray-9"
-									:title="column.text(row)"
-									@click.stop="opens(row) && emit('open', row)"
-								>
-									{{ column.text(row) }}
-								</component>
-								<span
-									v-if="column.second"
-									class="block truncate text-ink-gray-6"
-									:title="column.second(row)"
-									>{{ column.second(row) }}</span
-								>
-							</div>
-						</div>
-						<StatusBadge
-							v-else-if="column.kind === 'badge' && column.badge(row)"
-							:badge="column.badge(row)"
-							:dot="column.dot"
-							class="badge inline-block truncate align-middle"
-							:title="column.badge(row).text"
-						/>
-						<div
-							v-else-if="column.kind === 'person' && column.text(row)"
-							class="flex items-center gap-2"
-							:title="column.text(row)"
-						>
-							<InitialsAvatar :name="column.text(row)" size="xs" />
-							<span class="min-w-0 truncate text-ink-gray-8">{{
-								column.text(row)
-							}}</span>
-						</div>
-						<span
-							v-else
-							class="block tabular-nums"
+						<th :colspan="columns.length" scope="colgroup">
+							<span
+								class="gap-2 text-sm font-semibold"
+								:class="
+									headings[index].alert ? 'text-ink-red-7' : 'text-ink-gray-8'
+								"
+							>
+								{{ headings[index].label }}
+							</span>
+						</th>
+					</tr>
+					<tr
+						class="border-t border-outline-gray-1"
+						:class="opens(row) && 'cursor-pointer hover:bg-surface-gray-1'"
+						@click="opens(row) && emit('open', row)"
+					>
+						<td
+							v-for="column in columns"
+							:key="column.field"
 							:class="[
-								!column.text?.(row)
-									? 'text-ink-gray-5'
-									: column.strong
-									? 'font-semibold text-ink-gray-9'
-									: 'text-ink-gray-7',
-								column.share && 'truncate',
+								column.share && `share-${column.share}`,
+								column.right && 'text-right',
 							]"
-							:title="column.hover?.(row) || column.text?.(row) || undefined"
-							>{{ column.text?.(row) || "–" }}</span
 						>
-					</td>
-				</tr>
+							<slot v-if="column.kind === 'slot'" :name="column.field" :row="row" />
+							<div
+								v-else-if="column.kind === 'main'"
+								class="flex items-center gap-3"
+							>
+								<InitialsAvatar
+									v-if="column.second && column.avatar !== false"
+									:name="column.text(row)"
+									square
+									class="row-avatar"
+								/>
+								<div class="min-w-0 flex-1">
+									<component
+										:is="opens(row) ? 'button' : 'span'"
+										:type="opens(row) ? 'button' : undefined"
+										class="block max-w-full truncate rounded-control text-left text-base font-semibold text-ink-gray-9"
+										:title="column.text(row)"
+										@click.stop="opens(row) && emit('open', row)"
+									>
+										{{ column.text(row) }}
+									</component>
+									<span
+										v-if="column.second?.(row)"
+										class="block truncate text-ink-gray-6"
+										:title="column.second(row)"
+										>{{ column.second(row) }}</span
+									>
+								</div>
+							</div>
+							<StatusBadge
+								v-else-if="column.kind === 'badge' && column.badge(row)"
+								:badge="column.badge(row)"
+								:dot="column.dot"
+								class="badge inline-block truncate align-middle"
+								:title="column.badge(row).text"
+							/>
+							<div
+								v-else-if="column.kind === 'person' && column.text(row)"
+								class="flex items-center gap-2"
+								:title="column.text(row)"
+							>
+								<InitialsAvatar :name="column.text(row)" size="xs" />
+								<span class="min-w-0 truncate text-ink-gray-8">{{
+									column.text(row)
+								}}</span>
+							</div>
+							<span
+								v-else
+								class="block tabular-nums"
+								:class="[
+									!column.text?.(row)
+										? 'text-ink-gray-5'
+										: column.strong
+										? 'font-semibold text-ink-gray-9'
+										: 'text-ink-gray-7',
+									column.share && 'truncate',
+								]"
+								:title="column.hover?.(row) || column.text?.(row) || undefined"
+								>{{ column.text?.(row) || "–" }}</span
+							>
+						</td>
+					</tr>
+				</template>
 			</tbody>
 		</table>
 		<p
@@ -161,8 +181,10 @@
 // a column's name. The columns are as wide as what they hold; the lesser ones go when it is tight.
 //
 // A column: { field, label, kind, text(row), right, strong, sort, share, drop }.
-//   kind   "main" (a name that opens the row; with second(row), initials and a second line), "badge"
-//          (badge(row), with a dot if `dot`), "person" (initials and name), or plain text
+//   kind   "main" (a name that opens the row; with second(row), initials, unless `avatar` is false, and
+//          a second line), "badge"
+//          (badge(row), with a dot if `dot`), "person" (initials and name), "slot" (the page's own, in
+//          the slot named after its field), or plain text
 //   share  "main" or "name": it takes the free width, and is cut short when there is little
 //   drop   the order columns leave in when they don't all fit: 1 goes first
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -184,6 +206,8 @@ const props = defineProps({
 	sort: { type: String, default: "" },
 	descending: { type: Boolean, default: true },
 	busy: { type: Boolean, default: false },
+	// the group a row is in, { label, alert }, for rows that come in groups; a heading starts each
+	group: { type: Function, default: null },
 	// which rows open something
 	opens: { type: Function, default: () => true },
 });
@@ -194,6 +218,16 @@ const shown = computed(() =>
 	props.rows.length < props.count && !props.openEnded
 		? `${number(props.rows.length)} of ${number(props.count)}`
 		: number(props.rows.length)
+);
+
+const headings = computed(() =>
+	!props.group
+		? []
+		: props.rows.map((row, index) => {
+				const heading = props.group(row);
+				const before = index && props.group(props.rows[index - 1]);
+				return before?.label === heading.label ? null : heading;
+		  })
 );
 
 const dropped = ref(0);
@@ -272,6 +306,10 @@ th > * {
 	th > * {
 		min-height: 2.75rem;
 	}
+}
+.group-row th > * {
+	min-height: 2.25rem;
+	padding-top: 0.25rem;
 }
 td:first-child,
 th:first-child > * {

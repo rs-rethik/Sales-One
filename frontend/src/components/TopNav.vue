@@ -161,7 +161,7 @@ onBeforeUnmount(() => observer.disconnect());
 // a count or the bold of the page one is on changes a section's width
 watch(topLinks, fit);
 
-const IN_TOP_BAR = ["Today", "Pipeline", "Quotes and orders", "Catalogue and stock"];
+const IN_TOP_BAR = ["Today", "Tasks", "Pipeline", "Quotes and orders", "Catalogue and stock"];
 const others = computed(() => [
 	...topLinks.value.slice(fits.value),
 	...links.value

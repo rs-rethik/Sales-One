@@ -10,7 +10,7 @@ Frappe CRM and ERPNext hold the data; this module only reads it:
 import frappe
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Sum
-from frappe.utils import add_days, get_datetime, nowdate
+from frappe.utils import add_days, add_to_date, get_datetime, nowdate
 
 from sales_one import attention, pipeline, stock, team
 from sales_one.activity import LEAD
@@ -54,8 +54,13 @@ def _due_filters(start_of_today) -> tuple[dict, dict]:
 	still_open = {"status": ["in", OPEN_TASK]}
 	return (
 		{**still_open, "due_date": ["between", [start_of_today, add_days(start_of_today, 1)]]},
-		{**still_open, "due_date": ["<", start_of_today]},
+		{**still_open, "due_date": before(start_of_today)},
 	)
+
+
+def before(start_of_today) -> list:
+	"""Due before today. Not "<", which Frappe also answers with the tasks that have no date."""
+	return ["between", [get_datetime("1900-01-01"), add_to_date(start_of_today, seconds=-1)]]
 
 
 def _figures(user: str, sections: dict) -> dict:

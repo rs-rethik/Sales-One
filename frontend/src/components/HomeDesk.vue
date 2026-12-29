@@ -96,7 +96,6 @@ const props = defineProps({
 	month: { type: Object, default: null },
 	waiting: { type: Object, required: true },
 });
-const emit = defineEmits(["tasks"]);
 const router = useRouter();
 const HEADINGS = { all: "Whole team", team: "My team", me: "Your numbers" };
 
@@ -184,8 +183,15 @@ const tiles = computed(() => {
 
 function open(key) {
 	if (key === "deals" || key === "leads") openPipeline(router, key, props.reach);
-	else if (key === "won" || props.reach !== "me") router.push({ name: "Team" });
-	else emit("tasks");
+	else if (key === "won") router.push({ name: "Team" });
+	else
+		router.push({
+			name: "Tasks",
+			query: {
+				view: key === "tasks" ? "today" : "overdue",
+				reach: props.reach === "me" ? undefined : "team",
+			},
+		});
 }
 </script>
 
