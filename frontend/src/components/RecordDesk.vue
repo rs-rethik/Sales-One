@@ -185,8 +185,12 @@
 					</ul>
 				</SectionCard>
 
-				<SectionCard v-if="record.files.length" title="Files" :count="record.files.length">
-					<RecordFiles :files="record.files" />
+				<SectionCard
+					title="Files"
+					:count="record.files.length + (record.more_in_chat || 0)"
+					class="overflow-clip"
+				>
+					<RecordFiles :record="record" @added="emit('added')" />
 				</SectionCard>
 			</div>
 		</div>
@@ -212,7 +216,7 @@ const props = defineProps({
 	details: { type: Array, required: true },
 	canEditDetails: { type: Boolean, default: false },
 });
-const emit = defineEmits(["products", "edit", "people"]);
+const emit = defineEmits(["products", "edit", "people", "added"]);
 const LINKS = { Mobile: "tel:", Email: "mailto:" };
 const isDeal = computed(() => props.record.doctype === "CRM Deal");
 

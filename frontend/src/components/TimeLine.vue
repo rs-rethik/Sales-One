@@ -27,6 +27,20 @@
 				>
 					{{ item.text }}
 				</p>
+				<!-- what came with an email or comment -->
+				<div v-if="item.files?.length" class="flex flex-wrap gap-1.5 py-1">
+					<a
+						v-for="file in item.files"
+						:key="file.name"
+						:href="file.url"
+						target="_blank"
+						rel="noopener"
+						class="flex max-w-full items-center gap-1.5 rounded-control border border-outline-gray-2 px-2.5 py-1.5 text-sm text-ink-gray-8 hover:bg-surface-gray-1"
+					>
+						<LucidePaperclip class="size-4 shrink-0 text-ink-gray-5" />
+						<span class="truncate">{{ file.file_name }}</span>
+					</a>
+				</div>
 				<p class="text-sm text-ink-gray-5">
 					{{ dayjs(item.time).format("D MMM, h:mm A")
 					}}<template v-if="item.by"> · {{ item.by }}</template>

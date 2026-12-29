@@ -21,7 +21,31 @@ export async function uploadPrivate(blob, fileName, onProgress = null) {
 
 // The same upload; returns the saved File ({ name, file_url, ... }).
 export function uploadPrivateFile(blob, fileName, onProgress = null) {
+	return upload(blob, fileName, onProgress);
+}
+
+// The same upload, attached to a deal or lead (Sales One checks that the user may change it).
+export function uploadToRecord(file, record, onProgress = null) {
+	return upload(file, file.name, onProgress, {
+		method: "sales_one.api.pipeline.add_file",
+		record_doctype: record.doctype,
+		record_name: record.name,
+	});
+}
+
+// why the server said no: a file too large, or of a kind the site doesn't allow
+function reason(data) {
+	try {
+		const { message } = JSON.parse(JSON.parse(data._server_messages)[0]);
+		return new DOMParser().parseFromString(message, "text/html").body.textContent.trim();
+	} catch {
+		return "";
+	}
+}
+
+function upload(blob, fileName, onProgress, fields = {}) {
 	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) body.append(key, value);
 	body.append("file", blob, fileName);
 	body.append("is_private", "1");
 	return new Promise((resolve, reject) => {
@@ -44,7 +68,7 @@ export function uploadPrivateFile(blob, fileName, onProgress = null) {
 			}
 			if (request.status >= 200 && request.status < 300 && data.message?.file_url)
 				resolve(data.message);
-			else reject(new Error("The server didn't take the photo."));
+			else reject(new Error(reason(data) || "The server didn't take the file."));
 		};
 		request.onerror = () => reject(new Error("Connection lost."));
 		request.ontimeout = () => reject(new Error("Connection too slow."));

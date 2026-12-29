@@ -120,11 +120,7 @@ def panel(name: str) -> dict:
 def media(name: str) -> dict:
 	"""The chat's latest photos and videos, and its latest documents, with how many there are."""
 	message = frappe.qb.DocType(MESSAGE)
-	has_file = (
-		(message.periskope_chat == name)
-		& (message.is_deleted == 0)
-		& (message.media_path.like("http%") | (Coalesce(message.attachment_file, "") != ""))
-	)
+	has_file = _has_file(message, [name])
 	return {
 		"media": _files(message, has_file & message.message_type.isin(PICTURES)),
 		"media_count": _count(message, has_file & message.message_type.isin(PICTURES)),
@@ -181,7 +177,23 @@ def _total(filters: dict) -> int:
 	return inbox.get_chats(filters, page_length=1)["total"]
 
 
-def _files(message, condition) -> list[dict]:
+def files(names: list[str], limit: int) -> tuple[list[dict], int]:
+	"""The latest photos, videos and documents of these chats, and how many there are in all. The caller
+	has checked that the user may open the chats."""
+	message = frappe.qb.DocType(MESSAGE)
+	condition = _has_file(message, names) & message.message_type.isin((*PICTURES, "document"))
+	return _files(message, condition, limit), _count(message, condition)
+
+
+def _has_file(message, names: list[str]):
+	return (
+		message.periskope_chat.isin(names)
+		& (message.is_deleted == 0)
+		& (message.media_path.like("http%") | (Coalesce(message.attachment_file, "") != ""))
+	)
+
+
+def _files(message, condition, limit: int = FILES_SHOWN) -> list[dict]:
 	return (
 		frappe.qb.from_(message)
 		.select(
@@ -193,7 +205,7 @@ def _files(message, condition) -> list[dict]:
 		)
 		.where(condition)
 		.orderby(message.message_timestamp, order=Order.desc)
-		.limit(FILES_SHOWN)
+		.limit(limit)
 	).run(as_dict=True)
 
 

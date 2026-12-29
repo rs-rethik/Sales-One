@@ -3,7 +3,19 @@ sales_one/record.py."""
 
 import frappe
 
-from sales_one import access, assignment, lead_edit, pipeline, pipeline_filters, pipeline_table, record, scope, stage, today
+from sales_one import (
+	access,
+	assignment,
+	lead_edit,
+	pipeline,
+	pipeline_filters,
+	pipeline_table,
+	record,
+	record_files,
+	scope,
+	stage,
+	today,
+)
 from sales_one.activity import DEAL, LEAD
 
 VIEWS = ("open", "won", "lost")
@@ -113,6 +125,22 @@ def get_record(doctype: str, name: str) -> dict:
 	"""A deal or lead with its next step, timeline, quotes and files (record.get checks read access)."""
 	access.require_user()
 	return record.get(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def open_file(doctype: str, name: str, file: str, thumb: int = 0):
+	"""A file of the deal or lead, or its small picture (record_files checks both)."""
+	access.require_user()
+	record_files.open_file(doctype, name, file, bool(int(thumb)))
+
+
+@frappe.whitelist(methods=["POST"])
+def add_file() -> dict:
+	"""The ``method`` of an upload to Frappe's upload_file, which has read the file and calls this. The
+	record comes as record_doctype and record_name: with doctype, upload_file would apply CRM's rule."""
+	access.require_user()
+	form = frappe.form_dict
+	return record_files.add(form.record_doctype, form.record_name)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -16,6 +16,7 @@ from frappe.query_builder import Order
 from frappe.utils import strip_html
 
 from sales_one import ai, chat, mail
+from sales_one.plain_text import without_unseen
 
 MAX_REPLIES = 3
 # each tap is a paid AI call: a user gets this many a minute
@@ -158,6 +159,6 @@ def _mail_text(row) -> str:
 	quote = QUOTE_START.search(html)
 	if quote:
 		html = html[: quote.start()]
-	text = strip_html(mail.BLOCK_END.sub("\n\\g<0>", html))
+	text = strip_html(mail.BLOCK_END.sub("\n\\g<0>", without_unseen(html)))
 	text = re.sub(r"\n\s*\n+", "\n", text).strip()
 	return text[:MAIL_CHARS]

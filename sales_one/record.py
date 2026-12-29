@@ -8,11 +8,12 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from sales_one import assignment, scope
+from sales_one import assignment, record_files, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
 from sales_one.customer_setup import customer_of_deal
 from sales_one.pipeline import OPEN_TASK
+from sales_one.plain_text import email_lines, without_unseen
 from sales_one.stage import deal_of, lost_reasons, stage_names
 
 FIELDS = {
@@ -74,6 +75,11 @@ def get(doctype: str, name: str) -> dict:
 		order_by="due_date asc",
 		limit_page_length=20,
 	)
+	files = record_files.of(doctype, name)
+	sent_with = {}
+	for file in files["files"]:
+		if file.get("on"):
+			sent_with.setdefault(file["on"], []).append(file)
 	record.update(
 		{
 			"doctype": doctype,
@@ -82,8 +88,8 @@ def get(doctype: str, name: str) -> dict:
 			"stages": stage_names(doctype),
 			"tasks": tasks,
 			"next_task": tasks[0] if tasks else None,
-			"timeline": timeline(doctype, name),
-			"files": _files(doctype, name),
+			"timeline": timeline(doctype, name, sent_with),
+			**files,
 			"products": _products(doc),
 			"products_total": doc.net_total or doc.total,
 			"customer": customer,
@@ -103,14 +109,16 @@ def get(doctype: str, name: str) -> dict:
 	return record
 
 
-def timeline(doctype: str, name: str) -> list[dict]:
+def timeline(doctype: str, name: str, files: dict | None = None) -> list[dict]:
 	"""Stage changes, comments, emails, calls, notes and tasks, newest first, in plain words.
 
 	CRM's own activity reader opens a record only for its owner or an assignee. A record the user
 	reaches another way (their region, their team) gets Sales One's own reader, which shows the same
-	kinds of entries except emails. The caller has already checked the user reaches the record."""
+	kinds of entries except emails. The caller has already checked the user reaches the record.
+	``files`` holds the attachments by the email or comment they came with."""
+	files = files or {}
 	if not frappe.has_permission(doctype, "read", name):
-		return _reached_timeline(doctype, name)
+		return _reached_timeline(doctype, name, files)
 	from crm.api.activities import get_activities
 
 	activities, calls, notes, tasks, _attachments = get_activities(name)
@@ -123,9 +131,9 @@ def timeline(doctype: str, name: str) -> list[dict]:
 		elif kind == "changed" and data.get("field") == "status":
 			items.append(_item("stage", f"{data.get('old_value') or '—'} → {data.get('value')}", None, a))
 		elif kind == "comment":
-			items.append(_item("comment", "Comment", a.get("content"), a))
+			items.append(_item("comment", "Comment", a.get("content"), a, files))
 		elif kind == "communication":
-			items.append(_item("email", data.get("subject") or "Email", data.get("content"), a))
+			items.append(_item("email", data.get("subject") or "Email", data.get("content"), a, files))
 	for c in calls:
 		title = f"{c.get('type') or 'Call'} call · {c.get('status') or ''}".strip(" ·")
 		minutes = round((c.get("duration") or 0) / 60)
@@ -138,7 +146,7 @@ def timeline(doctype: str, name: str) -> list[dict]:
 	return items[:TIMELINE_LIMIT]
 
 
-def _reached_timeline(doctype: str, name: str) -> list[dict]:
+def _reached_timeline(doctype: str, name: str, files: dict) -> list[dict]:
 	reference = {"reference_doctype": doctype, "reference_docname": name}
 	created = frappe.db.get_value(doctype, name, ["creation", "owner"], as_dict=True)
 	items = [_item("created", "Created", None, created)]
@@ -159,11 +167,11 @@ def _reached_timeline(doctype: str, name: str) -> list[dict]:
 			"reference_name": name,
 			"comment_type": ["in", ["Comment", "Info"]],
 		},
-		fields=["content", "creation", "owner"],
+		fields=["name", "content", "creation", "owner"],
 		order_by="creation desc",
 		limit=TIMELINE_LIMIT,
 	):
-		items.append(_item("comment", "Comment", comment.content, comment))
+		items.append(_item("comment", "Comment", comment.content, comment, files))
 	for note in frappe.get_all(
 		"FCRM Note", filters=reference, fields=["title", "content", "creation", "owner"], limit=TIMELINE_LIMIT
 	):
@@ -176,18 +184,22 @@ def _reached_timeline(doctype: str, name: str) -> list[dict]:
 	return items[:TIMELINE_LIMIT]
 
 
-def _item(kind: str, title: str, text, row) -> dict:
-	# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
-	text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.I) if text else ""
-	# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
-	text = html.unescape(strip_html(text)).strip()
+def _item(kind: str, title: str, text, row, files: dict | None = None) -> dict:
+	if kind == "email":
+		text = email_lines(text)
+	else:
+		# keep the note's line breaks: <br> and paragraph ends become new lines before the tags go
+		text = re.sub(r"<br\s*/?>|</p>", "\n", without_unseen(text), flags=re.I)
+		# the app shows it as plain text, so entities (&amp;, &lt;) go back to the characters they stand for
+		text = html.unescape(strip_html(text)).strip()
 	by = row.get("owner") or row.get("caller")
 	return {
 		"kind": kind,
 		"title": title,
-		"text": text[:TEXT_LIMIT],
+		"text": text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT].rstrip() + "…",
 		"time": str(row.get("creation") or row.get("modified") or ""),
 		"by": frappe.utils.get_fullname(by) if by else None,
+		"files": (files or {}).get(row.get("name")) or [],
 	}
 
 
@@ -236,21 +248,6 @@ def _products(doc) -> list[dict]:
 			}
 		)
 	return rows
-
-
-def _files(doctype: str, name: str) -> list[dict]:
-	filters = {"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}
-	# File's permission rule reads the user's shares of each doctype they can't open, about 70 queries,
-	# and most records have no file: look for one first. The user's own list decides what they see.
-	if not frappe.db.exists("File", filters):
-		return []
-	return frappe.get_list(
-		"File",
-		filters=filters,
-		fields=["name", "file_name", "file_url", "creation"],
-		order_by="creation desc",
-		limit_page_length=20,
-	)
 
 
 def _quotes(customer: str | None) -> list[dict]:
