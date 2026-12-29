@@ -628,7 +628,7 @@ select.field {
 	}
 }
 
-/* a search box's mic pulses while it listens (SearchDialog, ProductCatalog) */
+/* a search box's mic pulses while it listens (SearchDialog, VoiceSearch) */
 .voice-ring {
 	background: currentColor;
 	opacity: 0.18;

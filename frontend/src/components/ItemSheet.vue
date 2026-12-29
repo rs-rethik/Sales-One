@@ -1,16 +1,16 @@
 <template>
-	<!-- one catalogue item in full: its names, codes, price, stock by warehouse and description -->
+	<!-- one item in full: its names, code, stock by warehouse and description -->
 	<BottomSheet v-model="open" :title="title" :subtitle="subtitle">
 		<div class="flex flex-col gap-4 px-5 pb-5 pt-1">
 			<button
-				v-if="row?.image && !broken"
+				v-if="item?.image && !broken"
 				type="button"
 				class="tap block overflow-hidden rounded-card"
 				:aria-label="`Zoom photo of ${title}`"
-				@click="showPhoto(row.image, title)"
+				@click="showPhoto(item.image, title)"
 			>
 				<img
-					:src="row.image"
+					:src="item.image"
 					:alt="title"
 					class="aspect-[4/3] w-full bg-surface-gray-2 object-cover"
 					@error="broken = true"
@@ -69,43 +69,22 @@
 				</section>
 			</template>
 		</div>
-		<template #footer>
-			<div class="safe-bottom border-t border-outline-gray-1 px-4 py-3">
-				<Button
-					v-if="!inCart"
-					variant="solid"
-					size="lg"
-					class="btn-lg w-full"
-					@click="add"
-				>
-					<template #prefix><LucidePlus class="size-4" /></template>
-					Add to the lead
-				</Button>
-				<Button v-else size="lg" class="btn-lg w-full" @click="open = false">
-					<template #prefix><LucideCheck class="size-4" /></template>
-					On the lead · close
-				</Button>
-			</div>
-		</template>
 	</BottomSheet>
 </template>
 
 <script setup>
-import { Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import { errorText, get } from "@/utils/api";
-import { exactMoney, quantity } from "@/utils/format";
+import { quantity } from "@/utils/format";
 import { showPhoto } from "@/ui";
 
-// row: the catalogue's card (names, code, group, rate); the sheet adds stock by warehouse and the
-// full description. inCart: the item is on the lead already, so the sheet only closes.
+// row: the picked dia's item (names, code, unit); the sheet adds stock by warehouse and the
+// full description.
 const open = defineModel({ type: Boolean, default: false });
 const props = defineProps({
 	row: { type: Object, default: null },
-	inCart: { type: Boolean, default: false },
 });
-const emit = defineEmits(["add"]);
 
 const item = ref(null);
 const loading = ref(false);
@@ -122,22 +101,10 @@ const facts = computed(() => {
 	const row = props.row || {};
 	return [
 		{ label: "Item code", value: row.name },
-		{ label: "Category", value: row.item_group },
-		{ label: "HSN", value: row.gst_hsn_code },
-		{
-			label: "Rate",
-			value:
-				row.rate != null
-					? `${exactMoney(row.rate)} / ${row.stock_uom} (excl. tax)`
-					: "On request",
-		},
+		{ label: "Category", value: item.value?.item_group },
+		{ label: "HSN", value: item.value?.gst_hsn_code },
 	].filter((fact) => fact.value);
 });
-
-function add() {
-	emit("add", props.row);
-	open.value = false;
-}
 
 watch(open, async (isOpen) => {
 	if (!isOpen || !props.row) return;

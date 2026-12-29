@@ -12,7 +12,7 @@
 				aria-label="Search"
 				class="flex h-full w-full flex-col-reverse bg-surface-base sm:h-auto sm:flex-col sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:shadow-overlay"
 			>
-				<!-- the search box: at the bottom on a phone, in reach of the thumb (as the catalogue's); at the
+				<!-- the search box: at the bottom on a phone, in reach of the thumb (as a phone's own); at the
 				     top of the dialog on a laptop -->
 				<div
 					class="search-bar flex items-center gap-2 border-outline-gray-1 bg-surface-base px-4 py-3"

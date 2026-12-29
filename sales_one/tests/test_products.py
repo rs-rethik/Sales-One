@@ -38,6 +38,26 @@ class TestRecordProducts(FrappeTestCase):
 			[(line["item_code"], line["qty"], line["rate"]) for line in lines], [(FIRST, 2, 100)]
 		)
 
+	def test_an_item_on_two_lines_comes_back_as_two(self):
+		rows = [{"item_code": FIRST, "qty": 2, "rate": 100}, {"item_code": FIRST, "qty": 7, "rate": 90}]
+		create_api.set_record_products("CRM Lead", self.lead, rows)
+		lines = create_api.get_record_products("CRM Lead", self.lead)
+		self.assertEqual([(line["qty"], line["rate"]) for line in lines], [(2, 100), (7, 90)])
+
+	def test_a_line_the_picker_cannot_show_stays(self):
+		lead = frappe.get_doc("CRM Lead", self.lead)
+		gone = frappe.get_doc(
+			{"doctype": "CRM Product", "product_code": "SO GONE FABRIC", "product_name": "SO GONE FABRIC"}
+		).insert(ignore_permissions=True)
+		lead.append("products", {"product_code": gone.name, "product_name": "Gone", "qty": 3, "rate": 50})
+		lead.save(ignore_permissions=True)
+		shown = create_api.get_record_products("CRM Lead", self.lead)
+		self.assertEqual([line["item_code"] for line in shown], [FIRST])
+		create_api.set_record_products("CRM Lead", self.lead, [{"item_code": SECOND, "qty": 1, "rate": 300}])
+		lead.reload()
+		self.assertEqual({(row.product_name, row.qty) for row in lead.products}, {("Gone", 3), (SECOND, 1)})
+		self.assertEqual(lead.total, 450)
+
 	def test_products_added_after_the_lead_replace_its_list(self):
 		create_api.set_record_products(
 			"CRM Lead",

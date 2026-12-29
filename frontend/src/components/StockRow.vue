@@ -33,7 +33,7 @@
 			class="row relative flex min-h-14 w-full items-center gap-3 bg-surface-base px-4 py-2 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
 			:class="!dragging && 'transition-transform duration-200'"
 			:style="{ transform: `translateX(${offset}px)` }"
-			:aria-expanded="swipes ? isOpen : undefined"
+			:aria-expanded="swipes ? isOpen : expanded ?? undefined"
 			:role="ticking ? 'checkbox' : undefined"
 			:aria-checked="ticking ? ticked : undefined"
 			@pointerdown="start"
@@ -81,6 +81,7 @@
 					<span v-if="row.batch_no" class="min-w-0 break-words text-xs text-ink-blue-8">
 						Batch <CodeText :text="row.batch_no" />
 					</span>
+					<slot name="note" />
 				</span>
 			</span>
 			<span class="flex shrink-0 flex-col items-end">
@@ -91,6 +92,7 @@
 					>stock {{ quantity(row.in_stock) }}</span
 				>
 			</span>
+			<slot name="end" />
 		</button>
 	</div>
 </template>
@@ -127,6 +129,8 @@ const props = defineProps({
 	// off where a row is only a way in (a pick list)
 	actions: { type: Boolean, default: true },
 	starred: { type: Boolean, default: false },
+	// a pick list that opens the row in place: whether it is open
+	expanded: { type: Boolean, default: null },
 	// while lines are ticked for the stock list: whether this row is on it; null otherwise
 	ticked: { type: Boolean, default: null },
 });

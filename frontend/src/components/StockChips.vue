@@ -19,7 +19,10 @@
 				:class="
 					line.grid
 						? 'grid grid-cols-3 gap-2'
-						: 'no-scrollbar -mr-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pr-4'
+						: [
+								'no-scrollbar -mr-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pr-4',
+								wrap && 'xl:mr-0 xl:flex-wrap xl:pr-0',
+						  ]
 				"
 			>
 				<button
@@ -61,6 +64,8 @@ const props = defineProps({
 	picked: { type: Object, required: true },
 	// the page before a search: fabrics and colours as grids
 	grid: { type: Boolean, default: false },
+	// lines that wrap where there is room, for a mouse that can't scroll sideways
+	wrap: { type: Boolean, default: false },
 });
 const emit = defineEmits(["pick"]);
 

@@ -346,12 +346,13 @@
 			@pick="pickContact"
 			@new="pickNewContact"
 		/>
-		<AddFabricSheet
+		<ProductPicker
 			v-model="fabricSheet"
+			v-model:lines="lines"
+			title="Add fabrics"
 			:customer="customer?.isNew ? '' : customer?.name || ''"
-			:customer-name="customer?.customer_name || ''"
-			:lines="lines"
-			@add="addLine"
+			:subtitle="customer ? `For ${customer.customer_name}` : ''"
+			deal
 		/>
 		<DealPreview
 			v-if="ready"
@@ -369,7 +370,6 @@ import dayjs from "dayjs";
 import { Button } from "frappe-ui";
 import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import AddFabricSheet from "@/components/AddFabricSheet.vue";
 import ChoicePills from "@/components/ChoicePills.vue";
 import DealContactSheet from "@/components/DealContactSheet.vue";
 import DealCustomerSheet from "@/components/DealCustomerSheet.vue";
@@ -380,6 +380,7 @@ import ExistingRecord from "@/components/ExistingRecord.vue";
 import FormField from "@/components/FormField.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
 import PageBody from "@/components/PageBody.vue";
+import ProductPicker from "@/components/ProductPicker.vue";
 import SectionLabel from "@/components/SectionLabel.vue";
 import { isRoomy } from "@/desktop";
 import { refreshCounts } from "@/ui";
@@ -547,13 +548,6 @@ function pickNewContact(person) {
 	contact.value = { isNew: true, name: "", ...person };
 	contactAuto.value = false;
 	contactSheet.value = false;
-}
-
-// one line per item: the same fabric, colour and dia again updates its line
-function addLine(line) {
-	const index = lines.value.findIndex((row) => row.item_code === line.item_code);
-	if (index >= 0) lines.value[index] = line;
-	else lines.value.push(line);
 }
 
 function pickAction(action) {

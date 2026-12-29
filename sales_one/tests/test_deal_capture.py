@@ -170,4 +170,4 @@ class TestQuickDealCapture(FrappeTestCase):
 				call()
 
 	def test_fabrics_without_text_or_history_are_empty(self):
-		self.assertEqual(api.get_deal_fabrics(), {"fabrics": [], "bought_before": False})
+		self.assertEqual(api.get_deal_fabrics(), {"fabrics": [], "bought_before": False, "more": False})
