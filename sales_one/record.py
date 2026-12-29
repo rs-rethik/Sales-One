@@ -11,6 +11,7 @@ from frappe.utils import strip_html
 from sales_one import assignment, order_progress, record_email, record_files, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.attention import SPEC
+from sales_one.crm_lines import item_codes
 from sales_one.customer_setup import customer_of_deal
 from sales_one.pipeline import OPEN_TASK
 from sales_one.plain_text import without_unseen
@@ -207,19 +208,7 @@ def _item(kind: str, title: str, text, row, files: dict | None = None) -> dict:
 def _products(doc) -> list[dict]:
 	"""The record's products with their ERPNext item: its code, its commercial name (Pranera's own Item
 	field, where the site has it) and its unit, then the quantity, rate and amount saved on the record."""
-	links = {row.product_code for row in doc.products if row.product_code}
-	codes = (
-		dict(
-			frappe.get_all(
-				"CRM Product",
-				filters={"name": ["in", list(links)]},
-				fields=["name", "product_code"],
-				as_list=True,
-			)
-		)
-		if links
-		else {}
-	)
+	codes = item_codes(doc.products)
 	fields = ["name", "stock_uom"]
 	if frappe.get_meta("Item").has_field("commercial_name"):
 		fields.append("commercial_name")
@@ -227,15 +216,14 @@ def _products(doc) -> list[dict]:
 		{
 			row.name: row
 			for row in frappe.get_all(
-				"Item", filters={"name": ["in", list(set(codes.values()))]}, fields=fields
+				"Item", filters={"name": ["in", list({code for code in codes if code})]}, fields=fields
 			)
 		}
-		if codes
+		if any(codes)
 		else {}
 	)
 	rows = []
-	for row in doc.products:
-		code = codes.get(row.product_code)
+	for code, row in zip(codes, doc.products, strict=True):
 		item = items.get(code) or frappe._dict()
 		rows.append(
 			{

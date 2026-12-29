@@ -23,5 +23,6 @@ export function errorText(e, fallback = "That didn't work. Please try again.") {
 // Some apps' messages carry HTML (HRMS links the record to fix); the forms show them as text.
 function plainText(message) {
 	if (!message.includes("<")) return message;
-	return new DOMParser().parseFromString(message, "text/html").body.textContent.trim();
+	const lines = message.replace(/<br\s*\/?>/gi, "\n");
+	return new DOMParser().parseFromString(lines, "text/html").body.textContent.trim();
 }

@@ -98,3 +98,16 @@ class TestRecordProducts(FrappeTestCase):
 	def test_only_leads_and_deals_have_products_here(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "only on a deal or a lead"):
 			create_api.get_record_products("Customer", self.lead)
+
+	def test_a_changed_line_keeps_what_crm_put_on_it(self):
+		row = frappe.get_doc("CRM Lead", self.lead).products[0]
+		frappe.db.set_value("CRM Products", row.name, "discount_percentage", 10)
+		create_api.set_record_products(
+			"CRM Lead",
+			self.lead,
+			[{"item_code": SECOND, "qty": 1, "rate": 5}, {"item_code": FIRST, "qty": 4, "rate": 100}],
+		)
+		lead = frappe.get_doc("CRM Lead", self.lead)
+		kept = lead.products[0]
+		self.assertEqual((kept.name, kept.qty, kept.amount, kept.net_amount), (row.name, 4, 400, 360))
+		self.assertEqual([row.idx for row in lead.products], [1, 2])

@@ -357,6 +357,13 @@ def lines_for(item_codes: list[str]) -> list[frappe._dict]:
 	return _with_stock_and_rate([rows[code] for code in dict.fromkeys(item_codes) if code in rows])
 
 
+def enabled_items(item_codes: list[str]) -> list[str]:
+	"""The codes that are enabled items."""
+	if not item_codes:
+		return []
+	return frappe.get_all("Item", filters={"name": ["in", item_codes], "disabled": 0}, pluck="name")
+
+
 def _with_stock_and_rate(rows: list[frappe._dict]) -> list[frappe._dict]:
 	stocks = totals([row.name for row in rows])
 	rates = selling_rates([row.name for row in rows])

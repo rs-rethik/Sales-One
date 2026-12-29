@@ -28,8 +28,9 @@ def customer_of_deal(deal) -> str | None:
 	"""The deal's ERPNext customer: the one linked to it (by the wizard or CRM's own link), else the
 	customer named like its organization. Only a customer the user may read."""
 	linked = []
-	if frappe.get_meta(DEAL).has_field("erpnext_customer") and deal.get("erpnext_customer"):
-		linked.append(deal.erpnext_customer)
+	meta = frappe.get_meta(DEAL)
+	linked += [deal.get(field) for field in deal_customer.CUSTOMER_LINKS if meta.has_field(field)]
+	linked = [name for name in linked if name]
 	if frappe.get_meta("Customer").has_field("crm_deal"):
 		linked += frappe.get_list(
 			"Customer", filters={"crm_deal": deal.name}, pluck="name", limit_page_length=1

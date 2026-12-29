@@ -492,6 +492,8 @@ def _first_status(doctype: str) -> str | None:
 
 def quotation(values: dict) -> dict:
 	"""Make and submit an ERPNext Quotation for a customer (or the customer of the deal it came from)."""
+	from sales_one import selling
+
 	if not isinstance(values, dict):
 		frappe.throw(_("The quotation didn't arrive whole. Try again."))
 	party = values.get("party")
@@ -503,20 +505,26 @@ def quotation(values: dict) -> dict:
 		_lines(values.get("items")),
 	)
 	_link_deal(doc, _deal_of(party))
+	selling.fill(doc, values.get("fields"))
 	doc.insert()
-	doc.submit()
-	return {"doctype": QUOTATION, "name": doc.name}
+	selling.advance(doc)
+	return {"doctype": QUOTATION, "name": doc.name, "state": selling.state_of(doc)}
 
 
 def sales_order(values: dict) -> dict:
 	"""Make an ERPNext Sales Order for a customer (or the customer of the deal it came from), or against
 	a submitted quotation (``quotation``): saved as a draft for the office to check, or submitted at
-	once when ``submit`` is set."""
+	once (or sent on in its workflow) when ``submit`` is set. ``fields``: the mandatory fields the form
+	asked for (selling.py)."""
+	from sales_one import selling
+
 	if not isinstance(values, dict):
 		frappe.throw(_("The order didn't arrive whole. Try again."))
 	delivery = _future_date(values.get("delivery_date"), _("Delivery date"))
 	if not delivery:
 		frappe.throw(_("Pick the delivery date."))
+	# an order made straight from a deal has to match it; one from a quotation may take a part of it
+	deal = None
 	if values.get("quotation"):
 		doc = _order_from_quotation(str(values["quotation"]), values.get("items"), delivery)
 	else:
@@ -530,12 +538,22 @@ def sales_order(values: dict) -> dict:
 			{"customer": customer, "order_type": "Sales", "delivery_date": delivery},
 			lines,
 		)
-		_link_deal(doc, _deal_of(party))
+		deal = _deal_of(party)
+		_link_deal(doc, deal)
+		selling.check_deal(doc, deal)
+	field = deal_field(SALES_ORDER)
+	selling.fill(doc, values.get("fields"), deal or (doc.get(field) if field else None))
 	doc.insert()
+	# again: a pricing rule may add a free item on save, and the refusal takes the order back
+	selling.check_deal(doc, deal)
 	if values.get("submit"):
-		doc.check_permission("submit")
-		doc.submit()
-	return {"doctype": SALES_ORDER, "name": doc.name, "docstatus": doc.docstatus}
+		selling.advance(doc)
+	return {
+		"doctype": SALES_ORDER,
+		"name": doc.name,
+		"docstatus": doc.docstatus,
+		"state": selling.state_of(doc),
+	}
 
 
 def _order_from_quotation(quotation: str, rows, delivery):
@@ -673,27 +691,6 @@ def _fill_warehouses(doc):
 					row.item_name or row.item_code
 				)
 			)
-
-
-def record_lines(doctype: str, name: str) -> list[dict]:
-	"""The products on a deal or lead as order lines: ERPNext items with stock and the list rate."""
-	from sales_one.stock import lines_for
-
-	if doctype not in (DEAL, LEAD):
-		frappe.throw(_("Lines come only from a deal or a lead, not {0}.").format(doctype))
-	record = scope.doc(doctype, name)
-	products = [row for row in record.products if row.product_code]
-	codes = dict(
-		frappe.get_all(
-			"CRM Product",
-			filters={"name": ["in", [row.product_code for row in products]]},
-			fields=["name", "product_code"],
-			as_list=True,
-		)
-	)
-	items = lines_for([codes[row.product_code] for row in products if codes.get(row.product_code)])
-	qty = {codes.get(row.product_code): row.qty for row in products}
-	return [{**item, "qty": qty.get(item["name"]) or 0} for item in items]
 
 
 def _customer_of(party) -> str:
