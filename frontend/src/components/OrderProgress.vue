@@ -43,8 +43,9 @@
 			<span v-if="order.last_invoice"
 				>· last invoice {{ dayjs(order.last_invoice).format("D MMM YYYY") }}</span
 			>
+			<!-- the order's own page has its items under this -->
 			<button
-				v-if="order.lines.length > 1"
+				v-if="!own && order.lines.length > 1"
 				type="button"
 				class="tap ml-auto flex items-center gap-1 font-medium text-brand-ink"
 				:aria-expanded="open.has(order.name)"
