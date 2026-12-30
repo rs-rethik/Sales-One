@@ -7,6 +7,8 @@ from frappe.utils import add_days, nowdate
 
 from sales_one import document_list, documents, order_flow
 from sales_one.api import create as create_api
+from sales_one.api import customers as customers_api
+from sales_one.api import pipeline as pipeline_api
 from sales_one.tests.test_create import make_item
 from sales_one.tests.test_layout import make_customer
 from sales_one.tests.test_today import make_deal
@@ -200,6 +202,43 @@ class TestOrderFlow(FrappeTestCase):
 		self.assertEqual(documents.document("Sales Order", self.name)["flow"]["state"], "Awaiting Head")
 		rows = document_list.page(MAKER, "orders", "draft", True)["rows"]
 		self.assertEqual([row.flow_state for row in rows if row.name == self.name], ["Awaiting Head"])
+
+	def waiting(self, user):
+		"""The orders in the user's list, which their count has to match."""
+		frappe.set_user(user)
+		found = customers_api.get_document_list("orders", view="approval")
+		self.assertEqual(found["count"], pipeline_api.get_counts()["approvals"])
+		return [row.name for row in found["rows"] if row.name == self.name]
+
+	def condition(self, text):
+		"""A condition on both steps out of Awaiting Head."""
+		for name in frappe.get_all(
+			"Workflow Transition", {"parent": "SO Flow Test", "state": "Awaiting Head"}, pluck="name"
+		):
+			frappe.db.set_value("Workflow Transition", name, "condition", text)
+		frappe.clear_document_cache("Workflow", "SO Flow Test")
+
+	def test_the_orders_that_wait_for_me(self):
+		# a draft is its maker's own work, not an approval
+		self.assertEqual((self.waiting(MAKER), self.waiting(HEAD)), ([], []))
+		self.act(MAKER, "Send for Approval", "Draft")
+		self.assertEqual((self.waiting(MAKER), self.waiting(HEAD)), ([], [self.name]))
+		self.act(HEAD, "Approve", "Awaiting Head")
+		# approved: a cancellation can be asked for, but nobody has to
+		self.assertEqual((self.waiting(HEAD), self.waiting(BOTH)), ([], []))
+		self.act(BOTH, "Request Cancellation", "Approved")
+		self.assertEqual((self.waiting(HEAD), self.waiting(BOTH)), ([], [self.name]))
+
+	def test_a_step_the_order_doesnt_meet_isnt_waiting_for_me(self):
+		self.act(MAKER, "Send for Approval", "Draft")
+		self.condition("doc.customer == 'nobody'")
+		self.assertEqual(self.waiting(HEAD), [])
+
+	def test_a_condition_on_the_orders_items(self):
+		self.act(MAKER, "Send for Approval", "Draft")
+		for least, found in ((5, [self.name]), (6, [])):
+			self.condition(f"doc.get('items')[0].get('qty') >= {least}")
+			self.assertEqual(self.waiting(HEAD), found)
 
 	def test_without_a_workflow_only_the_history(self):
 		with patch.object(order_flow.selling, "_workflow", return_value=None):

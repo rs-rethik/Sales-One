@@ -35,7 +35,12 @@ export function useTopLinks() {
 				name: "Quotes",
 				pages: ["Quotes", "Quotation", "NewQuotation"],
 			},
-			{ label: "Sales orders", name: "Orders", pages: ["Orders", "Order", "NewOrder"] },
+			{
+				label: "Sales orders",
+				name: "Orders",
+				count: ui.counts.approvals,
+				pages: ["Orders", "Approvals", "Order", "NewOrder"],
+			},
 			{
 				label: "Tasks",
 				name: "Tasks",
@@ -88,7 +93,15 @@ export function useNavLinks() {
 				short: "Quotes",
 				icon: "file",
 				to: { name: "Quotes" },
-				match: ["Quotes", "Orders", "Quotation", "Order", "NewQuotation", "NewOrder"],
+				match: [
+					"Quotes",
+					"Orders",
+					"Approvals",
+					"Quotation",
+					"Order",
+					"NewQuotation",
+					"NewOrder",
+				],
 			},
 			{ label: "Reports", icon: "table", to: { name: "Reports" }, match: ["Reports"] },
 			{

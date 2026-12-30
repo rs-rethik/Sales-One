@@ -10,21 +10,15 @@
 	>
 		<!-- a laptop has Quotations and Sales orders in its top bar -->
 		<template v-if="!isDesktop" #hero>
-			<PillTabs
-				v-model="kind"
-				:tabs="[
-					{ value: 'quotes', label: 'Quotations' },
-					{ value: 'orders', label: isRoomy ? 'Sales orders' : 'Open orders' },
-				]"
-			/>
+			<PillTabs v-model="tab" :tabs="tabs" />
 		</template>
 		<template v-if="isRoomy" #tools>
 			<SearchField v-model="text" label="Search customer or number" />
 		</template>
 		<div v-if="isRoomy" class="flex flex-wrap items-center gap-x-5 gap-y-3">
-			<FilterPills v-model="list.view" label="Status" :options="VIEWS[kind]" />
+			<FilterPills v-model="list.view" label="Status" :options="views" />
 			<FilterPills
-				v-if="boot.is_manager"
+				v-if="boot.is_manager && !approving"
 				v-model="list.reach"
 				label="Made by"
 				:options="REACHES"
@@ -70,8 +64,8 @@
 						customerOf(row)
 					}}</span>
 					<span class="truncate text-sm text-ink-gray-6">
-						{{ row.name
-						}}<template v-if="kind === 'orders'">
+						{{ row.name }}<template v-if="approving"> · {{ row.owner_name }}</template
+						><template v-else-if="kind === 'orders'">
 							· {{ Math.round(row.per_delivered) }}% delivered</template
 						>
 					</span>
@@ -131,6 +125,7 @@ import SkeletonRows from "@/components/SkeletonRows.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { boot } from "@/boot";
 import { isDesktop, isRoomy } from "@/desktop";
+import { ui } from "@/ui";
 import { errorText, get } from "@/utils/api";
 import { docBadge } from "@/utils/documents";
 import { money, shortDate, wholeMoney } from "@/utils/format";
@@ -158,10 +153,51 @@ const REACHES = [
 ];
 
 const router = useRouter();
-const kind = ref(useRoute().meta.orders ? "orders" : "quotes");
+const route = useRoute();
+const APPROVAL = "approval";
+const kind = ref(route.meta.orders ? "orders" : "quotes");
 if (!window.history.state?.forward)
 	Object.assign(lists, { quotes: fresh("all"), orders: fresh("open") });
+// opened at the approvals; Back from an order keeps the filter as it was left
+if (route.meta.approvals && !window.history.state?.forward) lists.orders.view = APPROVAL;
 const list = computed(() => lists[kind.value]);
+// the orders that wait for the user's own step (sales_one/order_flow.py), whoever made them
+const approving = computed(() => kind.value === "orders" && list.value.view === APPROVAL);
+const offersApproval = computed(
+	() => approving.value || Boolean(route.meta.approvals) || ui.counts.approvals > 0
+);
+const views = computed(() =>
+	kind.value === "orders" && offersApproval.value
+		? [
+				...VIEWS.orders,
+				{
+					value: APPROVAL,
+					label: ui.counts.approvals
+						? `For my approval (${ui.counts.approvals})`
+						: "For my approval",
+				},
+		  ]
+		: VIEWS[kind.value]
+);
+const tabs = computed(() =>
+	[
+		offersApproval.value && {
+			value: APPROVAL,
+			label: "For my approval",
+			count: ui.counts.approvals,
+		},
+		{ value: "quotes", label: "Quotations" },
+		{ value: "orders", label: isRoomy.value ? "Sales orders" : "Open orders" },
+	].filter(Boolean)
+);
+const tab = computed({
+	get: () => (approving.value ? APPROVAL : kind.value),
+	set: (value) => {
+		if (value === APPROVAL) lists.orders.view = APPROVAL;
+		else if (value === "orders" && lists.orders.view === APPROVAL) lists.orders.view = "open";
+		kind.value = value === "quotes" ? "quotes" : "orders";
+	},
+});
 const text = computed({
 	get: () => list.value.text,
 	set: (value) => (list.value.text = value),
@@ -172,6 +208,7 @@ const pageTitle = computed(() => {
 	return kind.value === "quotes" ? "Quotations" : "Sales orders";
 });
 const subtitle = computed(() => {
+	if (approving.value) return "Sales orders that wait for you to move them on";
 	const whose = boot.is_manager ? "Everyone in your team" : "The ones you made";
 	const made = kind.value === "orders" ? "a new order is made from its deal" : "";
 	if (!isDesktop.value || !data.value) return [whose, made].filter(Boolean).join(" · ");
@@ -181,6 +218,7 @@ const subtitle = computed(() => {
 });
 const emptyText = computed(() => {
 	if (text.value.trim()) return `No ${noun.value} match “${text.value.trim()}”.`;
+	if (approving.value) return "No sales order waits for you.";
 	if (list.value.view === "all") return `No ${noun.value} yet.`;
 	const view = VIEWS[kind.value].find((option) => option.value === list.value.view);
 	return `No ${view.label.toLowerCase()} ${noun.value}.`;
@@ -188,7 +226,8 @@ const emptyText = computed(() => {
 
 // a phone has no filters: it shows the list as it starts
 const asked = () => {
-	const now = isRoomy.value ? list.value : fresh(VIEWS[kind.value][0].value);
+	const start = approving.value ? APPROVAL : VIEWS[kind.value][0].value;
+	const now = isRoomy.value ? list.value : fresh(start);
 	return {
 		kind: kind.value,
 		view: now.view,
@@ -256,15 +295,14 @@ const columns = computed(() =>
 			strong: true,
 			text: (row) => wholeMoney(row.grand_total, row.currency),
 		},
-		boot.is_manager &&
-			list.value.reach === "all" && {
-				field: "owner",
-				label: "Made by",
-				kind: "person",
-				share: "name",
-				drop: 2,
-				text: (row) => row.owner_name,
-			},
+		(approving.value || (boot.is_manager && list.value.reach === "all")) && {
+			field: "owner",
+			label: "Made by",
+			kind: "person",
+			share: "name",
+			drop: 2,
+			text: (row) => row.owner_name,
+		},
 		kind.value === "orders" && {
 			field: "per_delivered",
 			label: "Delivered",

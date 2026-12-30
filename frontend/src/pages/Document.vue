@@ -47,7 +47,7 @@
 						:name="doc.name"
 						:flow="doc.flow"
 						:cancelled="doc.docstatus === 2"
-						@moved="load"
+						@moved="moved"
 					/>
 					<OrderProgress v-if="doc.progress" :orders="[doc.progress]" own />
 
@@ -244,6 +244,7 @@ import SectionCard from "@/components/SectionCard.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { boot } from "@/boot";
 import { isRoomy } from "@/desktop";
+import { refreshCounts } from "@/ui";
 import { errorText, get } from "@/utils/api";
 import { docBadge, docState, invoiceKind, quantities } from "@/utils/documents";
 import { exactMoney, money, quantity } from "@/utils/format";
@@ -325,6 +326,12 @@ async function load() {
 	} finally {
 		loading.value = false;
 	}
+}
+
+function moved() {
+	load();
+	// one order less waits for the user
+	refreshCounts().catch(() => {});
 }
 
 watch(

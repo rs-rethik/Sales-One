@@ -8,6 +8,7 @@ from sales_one import (
 	assignment,
 	deal_edit,
 	lead_edit,
+	order_flow,
 	pipeline,
 	pipeline_filters,
 	pipeline_table,
@@ -119,7 +120,11 @@ def _require_list(doctype: str):
 def get_counts() -> dict:
 	access.require_user()
 	user = frappe.session.user
-	return {**pipeline.counts(user), "tasks": today.due_count(user)}
+	return {
+		**pipeline.counts(user),
+		"tasks": today.due_count(user),
+		"approvals": len(order_flow.for_me()),
+	}
 
 
 @frappe.whitelist(methods=["GET"])

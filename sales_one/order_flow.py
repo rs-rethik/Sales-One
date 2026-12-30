@@ -75,6 +75,52 @@ def badge_state(docstatus: int, state: str | None) -> str | None:
 	return state if is_waiting(workflow, state, docstatus) else None
 
 
+def for_me() -> list[str]:
+	"""The orders that wait for the user: they can approve, reject or otherwise move them on now. Not the
+	drafts, which wait for whoever writes them."""
+	workflow = selling._workflow(SALES_ORDER)
+	if not workflow or not workflow.states or not frappe.has_permission(SALES_ORDER, "read"):
+		return []
+	roles = frappe.get_roles()
+	mine = {move.state for move in workflow.transitions if move.allowed in roles}
+	waiting = [
+		row.state
+		for row in workflow.states[1:]
+		if row.state in mine and is_waiting(workflow, row.state, row.doc_status)
+	]
+	if not waiting:
+		return []
+	names = frappe.get_list(
+		SALES_ORDER,
+		filters={workflow.workflow_state_field: ["in", waiting], "docstatus": ["<", 2]},
+		pluck="name",
+		limit_page_length=0,
+	)
+	# a step's condition and who made the order count too
+	return [doc.name for doc in _loaded(names, workflow) if _is_for_me(doc, workflow)]
+
+
+def _loaded(names: list[str], workflow) -> list:
+	"""The orders to try the workflow's conditions on: read at once and without their items, which take
+	most of the time, unless a condition looks at those. The menu's count asks this every few minutes."""
+	if not names:
+		return []
+	conditions = " ".join(move.condition or "" for move in workflow.transitions)
+	if any(re.search(rf"\b{field.fieldname}\b", conditions) for field in _tables()):
+		return [frappe.get_doc(SALES_ORDER, name) for name in names]
+	rows = frappe.get_all(SALES_ORDER, filters={"name": ["in", names]}, fields=["*"])
+	return [frappe.get_doc({"doctype": SALES_ORDER, **row}) for row in rows]
+
+
+def _tables():
+	return frappe.get_meta(SALES_ORDER).get_table_fields()
+
+
+def _is_for_me(doc, workflow) -> bool:
+	state = state_of(doc, workflow)
+	return is_waiting(workflow, state, doc.docstatus) and bool(_own_moves(doc, workflow, state))
+
+
 # --- the steps --------------------------------------------------------------------------------------
 
 
