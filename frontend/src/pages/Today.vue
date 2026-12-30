@@ -52,6 +52,19 @@
 								:month="month"
 								:waiting="{ pipeline: pipelineWaits, month: monthWaits }"
 							/>
+							<router-link
+								v-if="ui.counts.approvals"
+								:to="{ name: 'Approvals' }"
+								class="flex items-center gap-3 rounded-card bg-surface-amber-2 px-4 py-3.5 text-base font-medium text-ink-amber-8"
+							>
+								<LucideHourglass class="size-5 shrink-0" aria-hidden="true" />
+								<span class="min-w-0 flex-1">{{
+									ui.counts.approvals === 1
+										? "1 sales order waits for your approval"
+										: `${ui.counts.approvals} sales orders wait for your approval`
+								}}</span>
+								<LucideChevronRight class="size-4 shrink-0" aria-hidden="true" />
+							</router-link>
 							<div :class="isDesktop ? 'home-columns' : 'contents'">
 								<div
 									:class="isDesktop ? 'flex min-w-0 flex-col gap-4' : 'contents'"
@@ -258,7 +271,7 @@ import TaskList from "@/components/TaskList.vue";
 import UpNextCard from "@/components/UpNextCard.vue";
 import { boot } from "@/boot";
 import { isDesktop, isRoomy } from "@/desktop";
-import { openCompose, refreshCounts } from "@/ui";
+import { openCompose, refreshCounts, ui } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { useKept } from "@/utils/kept";
 import { openPipeline } from "@/utils/pipelineView";

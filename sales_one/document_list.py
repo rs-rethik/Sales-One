@@ -10,6 +10,8 @@ from sales_one.customers import OPEN_ORDER
 from sales_one.pipeline_filters import full_names
 
 PAGE = 50
+# the orders that wait for the user's step in their workflow, whoever made them
+APPROVAL = "approval"
 DOCTYPES = {"quotes": "Quotation", "orders": "Sales Order"}
 SHARED = [
 	"name",
@@ -65,12 +67,17 @@ def page(
 	descending: bool = True,
 	start: int = 0,
 ) -> dict:
-	"""``PAGE`` rows after ``start``. ``mine``: only the ones the user made."""
-	if view not in VIEWS[kind]:
+	"""``PAGE`` rows after ``start``. ``mine``: only the ones the user made (the approvals are never their
+	own only)."""
+	approval = kind == "orders" and view == APPROVAL
+	if view not in VIEWS[kind] and not approval:
 		frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(VIEWS[kind]), view))
 	if sort not in SORTS[kind]:
 		frappe.throw(_("The list can't be sorted by {0}.").format(sort))
-	asked = {"filters": {**VIEWS[kind][view], **({"owner": user} if mine else {})}}
+	if approval:
+		asked = {"filters": {"name": ["in", order_flow.for_me() or [""]]}}
+	else:
+		asked = {"filters": {**VIEWS[kind][view], **({"owner": user} if mine else {})}}
 	if text and text.strip():
 		pattern = f"%{text.strip()}%"
 		asked["or_filters"] = {"name": ["like", pattern], "customer_name": ["like", pattern]}

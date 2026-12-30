@@ -52,6 +52,8 @@ const routes = [
 	page("Customer", "/customer/:name", "Customer"),
 	page("Quotes", "/quotes", "Quotes"),
 	page("Orders", "/orders", "Quotes", { orders: true }),
+	// the sales orders that wait for the user's approval
+	page("Approvals", "/approvals", "Quotes", { orders: true, approvals: true }),
 	page("Quotation", "/quotation/:name", "Document", { doctype: "Quotation" }),
 	page("Order", "/order/:name", "Document", { doctype: "Sales Order" }),
 	page("Reports", "/reports", "Reports"),

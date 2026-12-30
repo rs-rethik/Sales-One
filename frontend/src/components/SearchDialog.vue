@@ -300,6 +300,7 @@ const PLACES = [
 	{ name: "Pipeline", label: "Pipeline", hint: "Deals and leads" },
 	{ name: "Customers", label: "Customers", hint: "Sales, dues, orders" },
 	{ name: "Quotes", label: "Quotes and orders", hint: "What you sent and booked" },
+	{ name: "Approvals", label: "For my approval", hint: "Sales orders that wait for you" },
 	{ name: "Stock", label: "Catalogue and stock", hint: "Every item, every warehouse" },
 	{ name: "Reports", label: "Reports", hint: "Build a table, export to Excel" },
 	{ name: "Visits", label: "Visits", hint: "Where you checked in" },
