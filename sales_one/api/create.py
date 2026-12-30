@@ -11,6 +11,7 @@ from sales_one import (
 	deal_customer,
 	documents,
 	expenses,
+	order_edit,
 	order_invoices,
 	products,
 	selling,
@@ -117,6 +118,26 @@ def get_order_invoice(order: str, name: str) -> dict:
 	"""What one invoice delivered of a sales order, without prices (order_invoices.detail checks read access)."""
 	access.require_user()
 	return order_invoices.detail(order, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_order_edit(name: str) -> dict:
+	"""A draft sales order as the edit form starts (order_edit checks who may change it)."""
+	access.require_user()
+	return order_edit.start(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_order_edit_totals(name: str, values: dict) -> dict:
+	"""The taxes and totals the changed lines would have. Nothing is saved."""
+	access.require_user()
+	return order_edit.totals(name, values)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_sales_order(name: str, values: dict) -> dict:
+	access.require_user()
+	return order_edit.save(name, values)
 
 
 @frappe.whitelist(methods=["GET"])

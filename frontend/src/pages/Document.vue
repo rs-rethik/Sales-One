@@ -10,6 +10,15 @@
 		>
 			<template v-if="doc" #badge><StatusBadge :badge="docBadge(doc)" large /></template>
 			<template v-if="doc" #actions>
+				<Button
+					v-if="doc.locked === ''"
+					size="lg"
+					class="btn-lg"
+					@click="router.push({ name: 'EditOrder', params: { name: doc.name } })"
+				>
+					<template #prefix><LucidePencil class="size-4" /></template>
+					Edit
+				</Button>
 				<Button size="lg" class="btn-lg" @click="printOpen = true">
 					<template #prefix><LucidePrinter class="size-4" /></template>
 					Print preview
@@ -29,6 +38,10 @@
 				<div class="flex min-w-0 flex-col gap-4">
 					<p v-if="!isOrder" class="text-sm text-ink-gray-6">{{ dateLine }}</p>
 
+					<p v-if="doc.locked" class="flex items-start gap-1.5 text-sm text-ink-gray-6">
+						<LucideLock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+						{{ doc.locked }}
+					</p>
 					<OrderProgress v-if="doc.progress" :orders="[doc.progress]" own />
 
 					<section class="panel flex flex-col">
