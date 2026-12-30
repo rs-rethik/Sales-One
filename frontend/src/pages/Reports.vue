@@ -7,26 +7,16 @@
 			</Button>
 		</template>
 
-		<div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+		<div class="flex flex-col gap-4">
 			<!-- asked for in words: Jarvis writes the report's recipe, Sales One reads the data -->
-			<section
-				v-if="boot.has_report_ai"
-				class="panel flex flex-col lg:order-last lg:w-80 lg:shrink-0"
-				aria-label="Ask Jarvis"
-			>
+			<section v-if="boot.has_report_ai" class="panel flex flex-col" aria-label="Ask Jarvis">
 				<h2
 					class="flex items-center gap-1.5 px-4 py-3 text-base font-semibold text-ink-gray-9"
 				>
-					<LucideSparkles class="size-4 text-brand" aria-hidden="true" /> Ask Jarvis
+					<LucideSparkles class="size-4 text-brand" aria-hidden="true" /> Ask Jarvis for
+					a report
 				</h2>
-				<div
-					class="flex max-h-[40vh] flex-col gap-2.5 overflow-y-auto px-4 pb-3 lg:max-h-[55vh]"
-				>
-					<p v-if="!chat.turns.length" class="text-base text-ink-gray-7">
-						Say what the report should show, such as “sales orders this quarter by
-						customer, with kg and value, biggest first”. Then change it: “only
-						Tiruppur”.
-					</p>
+				<div class="flex max-h-[30vh] flex-col gap-2.5 overflow-y-auto px-4">
 					<template v-for="(turn, index) in chat.turns" :key="index">
 						<p
 							v-if="turn.kind === 'question'"
@@ -52,7 +42,8 @@
 					<div ref="end" />
 				</div>
 				<form
-					class="flex items-end gap-2 border-t border-outline-gray-1 p-3"
+					class="flex items-end gap-2 px-4 pb-3"
+					:class="chat.turns.length && 'pt-3'"
 					@submit.prevent="ask"
 				>
 					<textarea
@@ -60,7 +51,13 @@
 						rows="2"
 						maxlength="500"
 						class="field min-w-0 flex-1 resize-none py-2"
-						:placeholder="listening ? 'Listening…' : 'What should it show?'"
+						:placeholder="
+							listening
+								? 'Listening…'
+								: report
+								? 'Change this report or ask for another, e.g. only Tiruppur'
+								: 'Type what the report should show'
+						"
 						aria-label="What the report should show"
 						@keydown.enter.exact.prevent="ask"
 					/>
@@ -90,10 +87,26 @@
 						<template #icon><LucideArrowUp class="size-5" /></template>
 					</Button>
 				</form>
-				<p v-if="voiceError" role="alert" class="px-3 pb-3 text-sm text-ink-gray-7">
+				<p v-if="voiceError" role="alert" class="px-4 pb-3 text-sm text-ink-gray-7">
 					{{ voiceError }}
 				</p>
+				<div v-if="!chat.turns.length" class="flex flex-wrap gap-1.5 px-4 pb-4">
+					<button
+						v-for="example in EXAMPLES"
+						:key="example"
+						type="button"
+						class="tap min-h-9 rounded-full border border-outline-gray-2 bg-surface-base px-3 py-1 text-left text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+						:disabled="chat.busy"
+						@click="ask(example)"
+					>
+						{{ example }}
+					</button>
+				</div>
 			</section>
+			<p v-else class="rounded-field bg-surface-gray-1 px-3 py-2 text-base text-ink-gray-7">
+				Asking Jarvis for a report isn't on for your login. Ask your admin for the Jarvis
+				User role. You can still build a report yourself with New report.
+			</p>
 
 			<div class="flex min-w-0 flex-1 flex-col gap-3">
 				<div class="flex flex-wrap items-center gap-2">
@@ -555,6 +568,11 @@ async function remove() {
 
 // --- asked of Jarvis ----------------------------------------------------------------------------
 
+const EXAMPLES = [
+	"Sales orders this quarter by customer, with kg and value",
+	"My open deals by stage, with value",
+	"Quotations this month, biggest first",
+];
 const question = ref("");
 const { end, send, clear } = useJarvisChat(chat, {
 	ask: (words) =>
@@ -585,8 +603,9 @@ function refused(turn, reason) {
 	state.problem = reason;
 	turn.text = `This report can't be shown: ${reason} Ask in another way.`;
 }
-function ask() {
-	const words = question.value.trim();
+function ask(example) {
+	// the form and the Enter key pass their event
+	const words = (typeof example === "string" ? example : question.value).trim();
 	if (!words || chat.busy) return;
 	question.value = "";
 	send(words);

@@ -12,6 +12,12 @@
 					{{ label }}
 				</option>
 			</select>
+			<router-link
+				:to="{ name: 'Reports' }"
+				class="tap flex items-center gap-1.5 rounded-control px-2 py-1.5 text-sm font-medium text-brand-ink hover:bg-surface-gray-2"
+			>
+				<LucideSparkles class="size-4" aria-hidden="true" /> Build your own report
+			</router-link>
 			<div
 				v-if="isDeal"
 				class="ml-auto flex items-center gap-1"

@@ -13,6 +13,12 @@ export function useAccountMenu() {
 			icon: "lucide-user",
 			onClick: () => router.push({ name: "Profile" }),
 		},
+		// the phone's tab bar has no room for it
+		{
+			label: "Reports",
+			icon: "lucide-table-2",
+			onClick: () => router.push({ name: "Reports" }),
+		},
 		{
 			label: currentTheme.value === "dark" ? "Light mode" : "Dark mode",
 			icon: currentTheme.value === "dark" ? "lucide-sun" : "lucide-moon",
