@@ -20,6 +20,7 @@
 		<LucideKanban v-else-if="icon === 'kanban'" class="shrink-0" :class="iconSize" />
 		<LucideBuilding2 v-else-if="icon === 'building'" class="shrink-0" :class="iconSize" />
 		<LucideFileText v-else-if="icon === 'file'" class="shrink-0" :class="iconSize" />
+		<LucideTable2 v-else-if="icon === 'table'" class="shrink-0" :class="iconSize" />
 		<LucideMapPin v-else-if="icon === 'map-pin'" class="shrink-0" :class="iconSize" />
 		<LucideMessageCircle v-else-if="icon === 'message'" class="shrink-0" :class="iconSize" />
 		<LucidePackage v-else-if="icon === 'package'" class="shrink-0" :class="iconSize" />

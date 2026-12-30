@@ -2,14 +2,15 @@ import { boot } from "@/boot";
 
 // Frappe's socket.io. Pranera Connect sends "periskope_inbox" with a chat's name when the chat
 // changes (a message in or out, read, assigned). Listeners reload what they show. Jarvis sends
-// "jarvis:event" for each step of a reply it writes; Ask AI on Stock shows the reply as it grows.
+// "jarvis:event" for each step of a reply it writes; utils/jarvisChat.js shows the reply as it grows.
 const listeners = new Set();
 const mailListeners = new Set();
 const jarvisListeners = new Set();
 let started = false;
 
 export async function startSocket() {
-	if (started || !(boot.has_inbox || boot.has_mail || boot.has_jarvis)) return;
+	if (started || !(boot.has_inbox || boot.has_mail || boot.has_jarvis || boot.has_report_ai))
+		return;
 	started = true;
 	// on its own, so the first screen does not wait for it
 	let io;
