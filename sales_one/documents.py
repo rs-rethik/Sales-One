@@ -28,6 +28,8 @@ def document(doctype: str, name: str) -> dict:
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("read")
 	is_quotation = doctype == QUOTATION
+	from sales_one import order_edit
+
 	return {
 		"doctype": doctype,
 		"name": doc.name,
@@ -43,6 +45,8 @@ def document(doctype: str, name: str) -> dict:
 		"grand_total": doc.grand_total,
 		"progress": None if is_quotation else order_progress.of_order(doc),
 		"tax_lines": _tax_lines(doc),
+		# why the user can't edit the order; empty when they can
+		"locked": None if is_quotation else order_edit.locked(doc),
 		"details": None if is_quotation else order_details.of(doc),
 		"desk_url": doc.get_url(),
 		"lines": _lines(doc.items, is_quotation),

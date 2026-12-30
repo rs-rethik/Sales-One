@@ -63,6 +63,7 @@ const routes = [
 	page("DealSaved", "/new/deal/saved/:name", "DealSaved"),
 	page("NewQuotation", "/new/quotation", "NewQuotation", { form: true }),
 	page("NewOrder", "/new/order", "NewQuotation", { form: true, order: true }),
+	page("EditOrder", "/order/:name/edit", "EditOrder", { form: true }),
 	page("EditLead", "/lead/:name/edit", "EditLead", { form: true }),
 	page("EditDeal", "/deal/:name/edit", "EditDeal", { form: true }),
 	page("ConvertLead", "/lead/:name/convert", "CustomerWizard", { form: true, wizard: "lead" }),

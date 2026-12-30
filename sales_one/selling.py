@@ -191,12 +191,17 @@ def fill(doc, values: dict | None, deal: str | None = None):
 			continue
 		doc.set(name, value)
 		if name == CONTACT:
-			from frappe.contacts.doctype.contact.contact import get_contact_details
-
-			details = get_contact_details(value)
-			doc.update({key: details.get(key) for key in details if doc.meta.has_field(key)})
+			set_contact(doc, value)
 	if doc.doctype == SALES_ORDER:
 		_fill_sales_team(doc, person)
+
+
+def set_contact(doc, name: str):
+	from frappe.contacts.doctype.contact.contact import get_contact_details
+
+	details = get_contact_details(name)
+	doc.set(CONTACT, name)
+	doc.update({key: details.get(key) for key in details if doc.meta.has_field(key)})
 
 
 # --- the address it is billed from ------------------------------------------------------------------
@@ -311,19 +316,24 @@ def _usable(people) -> set:
 	)
 
 
-def _asked_person(doc) -> dict | None:
-	"""The Sales Person, asked for only when the order needs one and the customer's team can't be used:
-	the one on the customer's latest order that still can be, else the user."""
-	field = doc.meta.get_field(TEAM)
-	if not field or not field.reqd or _team(doc.customer):
-		return None
-	people = frappe.get_list(
+def sales_people() -> list[str]:
+	"""The Sales Persons an order can have."""
+	return frappe.get_list(
 		"Sales Person",
 		filters={"enabled": 1, "is_group": 0},
 		pluck="name",
 		order_by="name",
 		limit_page_length=0,
 	)
+
+
+def _asked_person(doc) -> dict | None:
+	"""The Sales Person, asked for only when the order needs one and the customer's team can't be used:
+	the one on the customer's latest order that still can be, else the user."""
+	field = doc.meta.get_field(TEAM)
+	if not field or not field.reqd or _team(doc.customer):
+		return None
+	people = sales_people()
 	order, team = frappe.qb.DocType(SALES_ORDER), frappe.qb.DocType("Sales Team")
 	last = (
 		frappe.qb.from_(team)
@@ -425,6 +435,11 @@ def totals(doctype: str, values) -> dict:
 		if doctype == QUOTATION
 		else create.order_doc(values, nowdate())
 	)
+	return summary(doc)
+
+
+def summary(doc) -> dict:
+	"""The document's taxes and totals, for the form."""
 	abbr = frappe.get_cached_value("Company", doc.company, "abbr")
 	return {
 		"currency": doc.currency,
