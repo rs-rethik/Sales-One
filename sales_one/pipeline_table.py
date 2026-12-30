@@ -10,6 +10,7 @@ from pypika import CustomFunction
 from sales_one import pipeline, pipeline_filters, scope
 from sales_one.activity import DEAL, LEAD
 from sales_one.deal_value import base_value, in_base
+from sales_one.paging import page_length
 
 PAGE = 50
 DATE_FORMAT = CustomFunction("DATE_FORMAT", ["date", "format"])
@@ -27,7 +28,16 @@ SORTS = {
 		"expected_closure_date",
 		"modified",
 	),
-	LEAD: ("lead_name", "organization", "status", "lead_owner", "territory", "source", "creation", "modified"),
+	LEAD: (
+		"lead_name",
+		"organization",
+		"status",
+		"lead_owner",
+		"territory",
+		"source",
+		"creation",
+		"modified",
+	),
 }
 # what a report can be grouped by; dates go by month
 GROUPS = {
@@ -47,8 +57,8 @@ class PipelineTable:
 		self.doctype, self.user, self.view = doctype, user, view
 		self.text, self.reach, self.filters = text, reach, filters
 
-	def page(self, sort: str = "modified", descending: bool = True, start: int = 0) -> dict:
-		"""The next ``PAGE`` rows after ``start``, with the count and value of the whole list."""
+	def page(self, sort: str = "modified", descending: bool = True, start: int = 0, limit: int = 0) -> dict:
+		"""The next ``limit`` rows (or ``PAGE``) after ``start``, with the count and value of the whole list."""
 		if sort not in SORTS[self.doctype]:
 			frappe.throw(_("The list can't be sorted by {0}.").format(sort))
 		found, table = self._found(FIELDS[self.doctype])
@@ -60,7 +70,7 @@ class PipelineTable:
 			found.orderby(empty)
 			.orderby(by, order=order)
 			.orderby(table.name)
-			.limit(PAGE)
+			.limit(page_length(limit, PAGE))
 			.offset(max(cint(start), 0))
 			.run(as_dict=True)
 		)

@@ -12,10 +12,11 @@ def search_customers(
 	view: str = "all",
 	sort: str = "customer_name",
 	descending: bool = False,
+	limit: int = 0,
 ) -> dict:
 	access.require_user()
 	frappe.has_permission("Customer", "read", throw=True)
-	return customers.search(text, max(int(start), 0), view, sort, descending)
+	return customers.search(text, max(int(start), 0), view, sort, descending, limit)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -34,6 +35,7 @@ def get_document_list(
 	sort: str = "transaction_date",
 	descending: bool = True,
 	start: int = 0,
+	limit: int = 0,
 ) -> dict:
 	"""A page of the quotations or sales orders. A manager sees everyone's, the others their own."""
 	access.require_user()
@@ -42,4 +44,4 @@ def get_document_list(
 		frappe.throw(frappe._("Pick quotes or orders, not {0}.").format(kind))
 	frappe.has_permission(doctype, "read", throw=True)
 	mine = reach == "mine" or not access.is_manager()
-	return document_list.page(frappe.session.user, kind, view, mine, text, sort, descending, start)
+	return document_list.page(frappe.session.user, kind, view, mine, text, sort, descending, start, limit)

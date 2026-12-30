@@ -5,8 +5,8 @@ import { post } from "@/utils/api";
 import { exactMoney, wholeMoney } from "@/utils/format";
 import { TIMESPANS as PIPELINE_TIMESPANS, operatorLabel } from "@/utils/pipelineView";
 
-export const runReport = (recipe, start = 0) =>
-	post("sales_one.api.reports.run", { recipe, start });
+export const runReport = (recipe, start, limit) =>
+	post("sales_one.api.reports.run", { recipe, start, limit });
 export const describe = (doctype, texts) =>
 	texts.length ? post("sales_one.api.reports.describe", { doctype, texts }) : {};
 

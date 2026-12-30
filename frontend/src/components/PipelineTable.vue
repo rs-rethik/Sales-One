@@ -7,9 +7,11 @@
 		:total="total"
 		:sort="sort"
 		:descending="descending"
+		:size="size"
 		:busy="busy"
 		@open="(row) => emit('open', row)"
 		@sort="(field) => emit('sort', field)"
+		@size="(value) => emit('size', value)"
 		@more="emit('more')"
 	>
 		<template #empty><slot name="empty" /></template>
@@ -33,9 +35,10 @@ const props = defineProps({
 	showOwner: { type: Boolean, default: false },
 	sort: { type: String, required: true },
 	descending: { type: Boolean, default: true },
+	size: { type: Number, default: 0 },
 	busy: { type: Boolean, default: false },
 });
-const emit = defineEmits(["open", "sort", "more"]);
+const emit = defineEmits(["open", "sort", "size", "more"]);
 const isDeal = computed(() => props.doctype === "CRM Deal");
 
 const stage = (label) => ({

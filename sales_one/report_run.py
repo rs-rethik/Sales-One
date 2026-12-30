@@ -8,6 +8,7 @@ from frappe.query_builder.terms import NamedParameterWrapper
 from frappe.utils import cint, flt, formatdate, getdate, strip_html
 from frappe.utils.xlsxutils import make_xlsx
 
+from sales_one.paging import page_length
 from sales_one.pipeline_filters import full_names
 from sales_one.report_recipe import Recipe
 
@@ -24,12 +25,12 @@ class Report:
 		self.source = self.recipe.source
 		self.columns = self.recipe.columns
 
-	def page(self, start: int = 0) -> dict:
-		"""The next ``PAGE`` rows after ``start``."""
+	def page(self, start: int = 0, limit: int = 0) -> dict:
+		"""The next ``limit`` rows (or ``PAGE``) after ``start``."""
 		start = max(cint(start), 0)
 		with time_limit():
 			count, totals = self._totals()
-			rows = self._rows(PAGE, start)
+			rows = self._rows(page_length(limit, PAGE), start)
 		return {
 			"recipe": self.recipe.clean,
 			"columns": [

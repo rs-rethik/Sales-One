@@ -111,6 +111,8 @@ class TestTaskList(FrappeTestCase):
 		task_list.PAGE = 2
 		self.assertEqual(self.titles(NORTH_ONE), ["late", "midnight"])
 		self.assertEqual(self.titles(NORTH_ONE, start=4), ["undated"])
+		self.assertEqual(self.titles(NORTH_ONE, limit=3)[:2], ["late", "midnight"])
+		self.assertEqual(len(self.found["rows"]), 3)
 		self.assertEqual(self.found["counts"]["open"], 5)
 
 	def test_only_its_own_views(self):

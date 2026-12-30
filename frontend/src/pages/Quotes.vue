@@ -25,14 +25,16 @@
 			v-else-if="isRoomy"
 			:columns="columns"
 			:rows="rows"
-			:count="data.count"
+			:count="count"
 			:noun="noun"
 			:total="{ label: 'Total value', text: money(data.value) }"
 			:sort="list.sort"
 			:descending="list.descending"
+			:size="size"
 			:busy="adding"
 			@open="(row) => router.push(pageOf(row))"
 			@sort="sortBy"
+			@size="(value) => (size = value)"
 			@more="more"
 		>
 			<template #empty>{{ emptyText }}</template>
@@ -75,15 +77,16 @@
 					}}</span>
 				</span>
 			</router-link>
-			<button
-				v-if="rows.length < data.count"
-				type="button"
-				class="border-t border-outline-gray-1 px-4 py-3 text-base font-medium text-brand-ink hover:bg-surface-gray-1 disabled:opacity-60"
-				:disabled="adding"
-				@click="more"
-			>
-				{{ adding ? "Loading…" : "Show more" }}
-			</button>
+			<ListPaging
+				class="border-t border-outline-gray-1"
+				:shown="rows.length"
+				:count="count"
+				:noun="noun"
+				:size="size"
+				:busy="adding"
+				@size="(value) => (size = value)"
+				@more="more"
+			/>
 		</section>
 	</PageBody>
 </template>
@@ -110,6 +113,7 @@ import { useRoute, useRouter } from "vue-router";
 import DataTable from "@/components/DataTable.vue";
 import FilterPills from "@/components/FilterPills.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import ListPaging from "@/components/ListPaging.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
 import SearchField from "@/components/SearchField.vue";
@@ -122,7 +126,7 @@ import { errorText, get } from "@/utils/api";
 import { docBadge } from "@/utils/documents";
 import { money, shortDate, wholeMoney } from "@/utils/format";
 import { useKept } from "@/utils/kept";
-import { toast } from "@/utils/toast";
+import { useListPages } from "@/utils/listPages";
 
 const VIEWS = {
 	quotes: [
@@ -229,34 +233,21 @@ const asked = () => {
 		descending: Number(now.descending),
 	};
 };
-const read = (start) =>
-	get("sales_one.api.customers.get_document_list", { ...asked(), start: start || undefined });
-const { data, loading, error, load, show } = useKept(
-	() => `documents:${JSON.stringify(asked())}`,
-	() => read(0),
+const read = (start, limit) =>
+	get("sales_one.api.customers.get_document_list", { ...asked(), start, limit });
+const question = () => `documents:${JSON.stringify(asked())}`;
+const { data, error, load, show } = useKept(
+	question,
+	() => readPages(),
 	"This list couldn't be loaded. Try again."
 );
-// the pages read after the first with "Show more"; a new answer starts at the first page again
-const added = ref([]);
-const adding = ref(false);
-const rows = computed(() => [...(data.value?.rows || []), ...added.value]);
-watch(data, () => (added.value = []), { flush: "sync" });
-async function more() {
-	const shown = data.value;
-	adding.value = true;
-	try {
-		const next = await read(rows.value.length);
-		if (data.value !== shown) return;
-		const names = new Set(rows.value.map((row) => row.name));
-		const fresh = next.rows.filter((row) => !names.has(row.name));
-		added.value.push(...fresh);
-		shown.count = fresh.length ? next.count : rows.value.length;
-	} catch (e) {
-		toast.error("More couldn't be loaded", errorText(e, "Try again."));
-	} finally {
-		adding.value = false;
-	}
-}
+const { rows, count, size, adding, more, readPages } = useListPages({
+	name: () => kind.value,
+	question,
+	read,
+	data,
+	load,
+});
 
 const customerOf = (row) => row.customer_name || row.party_name || row.customer;
 const pageOf = (row) => ({

@@ -11,6 +11,7 @@ from frappe.utils import add_days, cint, get_datetime, nowdate
 
 from sales_one import access, scope, team
 from sales_one.attention import SPEC
+from sales_one.paging import page_length
 from sales_one.today import OPEN_TASK
 
 PAGE = 50
@@ -36,8 +37,9 @@ def page(
 	text: str | None = None,
 	person: str | None = None,
 	start: int = 0,
+	limit: int = 0,
 ) -> dict:
-	"""``PAGE`` tasks after ``start``, how many each view has, and for a team its people with their
+	"""``limit`` tasks (or ``PAGE``) after ``start``, how many each view has, and for a team its people with their
 	overdue tasks. ``person``: only that teammate's."""
 	if view not in VIEWS:
 		frappe.throw(_("Pick one of {0}, not {1}.").format(", ".join(VIEWS), view))
@@ -65,7 +67,9 @@ def page(
 	else:
 		# a task without a date comes last
 		rows = rows.orderby(task.due_date.isnull()).orderby(task.due_date)
-	rows = rows.orderby(task.name).limit(PAGE).offset(max(cint(start), 0)).run(as_dict=True)
+	rows = (
+		rows.orderby(task.name).limit(page_length(limit, PAGE)).offset(max(cint(start), 0)).run(as_dict=True)
+	)
 	_describe(rows, user)
 	return {
 		"rows": rows,

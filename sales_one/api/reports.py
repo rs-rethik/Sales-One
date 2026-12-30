@@ -25,11 +25,11 @@ def get_saved(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def run(recipe: dict | str, start: int = 0) -> dict:
+def run(recipe: dict | str, start: int = 0, limit: int = 0) -> dict:
 	"""A page of a report, with the count and totals of all of it. It only reads, but a recipe can be
 	longer than an address may be."""
 	access.require_user()
-	return Report(recipe).page(start)
+	return Report(recipe).page(start, limit)
 
 
 @frappe.whitelist(methods=["POST"])

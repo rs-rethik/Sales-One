@@ -25,10 +25,12 @@
 			noun="customers"
 			:sort="sort.field"
 			:descending="sort.descending"
-			:busy="loadingMore"
+			:size="size"
+			:busy="adding"
 			@open="openCustomer"
 			@sort="sortBy"
-			@more="loadMore"
+			@size="(value) => (size = value)"
+			@more="more"
 		>
 			<template #empty>{{ emptyText }}</template>
 		</DataTable>
@@ -76,16 +78,15 @@
 					</RecordRow>
 				</section>
 			</div>
-			<Button
-				v-if="more"
-				variant="subtle"
-				size="lg"
-				class="self-center btn-round"
-				:loading="loading || loadingMore"
-				@click="loadMore"
-			>
-				Show more customers
-			</Button>
+			<ListPaging
+				:shown="rows.length"
+				:count="total"
+				noun="customers"
+				:size="size"
+				:busy="adding"
+				@size="(value) => (size = value)"
+				@more="more"
+			/>
 		</template>
 	</PageBody>
 </template>
@@ -96,6 +97,7 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import DataTable from "@/components/DataTable.vue";
 import FilterPills from "@/components/FilterPills.vue";
+import ListPaging from "@/components/ListPaging.vue";
 import PageBody from "@/components/PageBody.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import PillTabs from "@/components/PillTabs.vue";
@@ -106,7 +108,7 @@ import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
 import { money, wholeMoney } from "@/utils/format";
 import { useKept } from "@/utils/kept";
-import { toast } from "@/utils/toast";
+import { useListPages } from "@/utils/listPages";
 
 const views = [
 	{ value: "all", label: "All", section: "Your customers" },
@@ -118,20 +120,28 @@ const router = useRouter();
 const text = ref("");
 const view = ref("all");
 const sort = reactive({ field: "customer_name", descending: false });
+const question = () =>
+	`customers:${view.value}:${sort.field}:${sort.descending}:${text.value.trim()}`;
 const { data, loading, error, load, show } = useKept(
-	() => `customers:${view.value}:${sort.field}:${sort.descending}:${text.value.trim()}`,
-	() => page(0),
+	question,
+	() => readPages(),
 	"Customers couldn't be loaded. Try again."
 );
-// pages read after the first with "Show more"; coming back starts at the first page again
-const added = ref([]);
-const loadingMore = ref(false);
-const rows = computed(() => [
-	...(data.value?.rows || []),
-	...added.value.flatMap((result) => result.rows),
-]);
-const more = computed(() => (added.value.at(-1) || data.value)?.more);
-const total = computed(() => data.value?.total || 0);
+const {
+	rows,
+	count: total,
+	size,
+	adding,
+	more,
+	readPages,
+} = useListPages({
+	name: () => "customers",
+	question,
+	read,
+	data,
+	load,
+	countOf: (answer) => answer.total,
+});
 const anySales = computed(() => rows.value.some((row) => row.sales_this_month));
 let timer = null;
 
@@ -193,27 +203,15 @@ const emptyText = computed(() => {
 	return "No customers yet.";
 });
 
-function page(start) {
+function read(start, limit) {
 	return get("sales_one.api.customers.search_customers", {
 		text: text.value.trim() || undefined,
 		view: view.value,
 		sort: sort.field,
 		descending: Number(sort.descending),
 		start,
+		limit,
 	});
-}
-
-async function loadMore() {
-	const list = data.value;
-	loadingMore.value = true;
-	try {
-		const result = await page(rows.value.length);
-		if (data.value === list) added.value.push(result);
-	} catch (e) {
-		toast.error("More customers couldn't be loaded", errorText(e, "Try again."));
-	} finally {
-		loadingMore.value = false;
-	}
 }
 
 watch(text, () => {
@@ -224,7 +222,5 @@ watch([view, sort], () => {
 	show();
 	load();
 });
-// a new list: the pages added to the old one go
-watch(data, () => (added.value = []), { flush: "sync" });
 load();
 </script>

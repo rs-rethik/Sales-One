@@ -17,16 +17,16 @@
 			</Button>
 		</template>
 
-		<div v-if="!rows.length && loading" class="flex flex-col gap-2" aria-busy="true">
+		<div v-if="loading && !data" class="flex flex-col gap-2" aria-busy="true">
 			<div
 				v-for="n in 4"
 				:key="n"
 				class="h-16 animate-pulse rounded-field bg-surface-gray-2"
 			/>
 		</div>
-		<div v-else-if="!rows.length && error" class="panel flex flex-col items-start gap-3 p-5">
+		<div v-else-if="error" class="panel flex flex-col items-start gap-3 p-5">
 			<p class="text-base text-ink-gray-8">{{ error }}</p>
-			<Button @click="load(true)">Try again</Button>
+			<Button @click="load">Try again</Button>
 		</div>
 		<p
 			v-else-if="!rows.length"
@@ -39,27 +39,27 @@
 			v-else-if="isRoomy"
 			:columns="columns"
 			:rows="rows"
-			:count="more ? rows.length + 1 : rows.length"
+			:count="count"
 			noun="claims"
-			:open-ended="more"
-			:busy="loading"
+			:size="size"
+			:busy="adding"
 			@open="(row) => openClaim(row.name)"
-			@more="load()"
+			@size="(value) => (size = value)"
+			@more="more"
 		/>
 		<section v-else class="panel flex flex-col overflow-hidden [&>*:first-child]:border-t-0">
 			<ClaimRow v-for="row in rows" :key="row.name" :row="row" @open="openClaim" />
-			<button
-				v-if="more"
-				type="button"
-				class="border-t border-outline-gray-1 px-4 py-3 text-base font-medium text-brand-ink hover:bg-surface-gray-1 disabled:opacity-60"
-				:disabled="loading"
-				@click="load()"
-			>
-				{{ loading ? "Loading…" : "Show more" }}
-			</button>
+			<ListPaging
+				class="border-t border-outline-gray-1"
+				:shown="rows.length"
+				:count="count"
+				noun="claims"
+				:size="size"
+				:busy="adding"
+				@size="(value) => (size = value)"
+				@more="more"
+			/>
 		</section>
-		<p v-if="rows.length && error" role="alert" class="text-sm text-ink-red-7">{{ error }}</p>
-
 		<ClaimSheet v-model="viewing" :name="picked" />
 	</PageBody>
 </template>
@@ -71,18 +71,30 @@ import { useRouter } from "vue-router";
 import ClaimRow from "@/components/ClaimRow.vue";
 import ClaimSheet from "@/components/ClaimSheet.vue";
 import DataTable from "@/components/DataTable.vue";
+import ListPaging from "@/components/ListPaging.vue";
 import PageBody from "@/components/PageBody.vue";
 import { boot } from "@/boot";
 import { isRoomy } from "@/desktop";
-import { errorText, get } from "@/utils/api";
+import { get } from "@/utils/api";
 import { claimBadge } from "@/utils/claims";
 import { rupees, shortDate } from "@/utils/format";
+import { useKept } from "@/utils/kept";
+import { useListPages } from "@/utils/listPages";
 
 const router = useRouter();
-const rows = ref([]);
-const more = ref(false);
-const loading = ref(false);
-const error = ref("");
+const question = () => "claims";
+const { data, loading, error, load } = useKept(
+	question,
+	() => readPages(),
+	"Your claims couldn't be loaded. Try again."
+);
+const { rows, count, size, adding, more, readPages } = useListPages({
+	name: question,
+	question,
+	read: (start, limit) => get("sales_one.api.me.get_claims", { start, limit }),
+	data,
+	load,
+});
 const viewing = ref(false);
 const picked = ref("");
 
@@ -112,25 +124,10 @@ const columns = [
 	},
 ];
 
-async function load(again = false) {
-	loading.value = true;
-	error.value = "";
-	try {
-		const start = again ? 0 : rows.value.length;
-		const page = await get("sales_one.api.me.get_claims", { start });
-		rows.value = start ? [...rows.value, ...page.rows] : page.rows;
-		more.value = page.more;
-	} catch (e) {
-		error.value = errorText(e, "Your claims couldn't be loaded. Try again.");
-	} finally {
-		loading.value = false;
-	}
-}
-
 function openClaim(name) {
 	picked.value = name;
 	viewing.value = true;
 }
 
-load(true);
+load();
 </script>

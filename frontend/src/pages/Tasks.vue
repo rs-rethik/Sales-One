@@ -43,10 +43,12 @@
 			:rows="rows"
 			:count="count"
 			noun="tasks"
+			:size="size"
 			:busy="adding"
 			:group="list.view === 'done' ? null : groupOf"
 			:opens="opens"
 			@open="openTask"
+			@size="(value) => (size = value)"
 			@more="more"
 		>
 			<template #done="{ row }">
@@ -138,16 +140,15 @@
 					/>
 				</div>
 			</section>
-			<Button
-				v-if="rows.length < count"
-				variant="subtle"
-				size="lg"
-				class="btn-round self-center"
-				:loading="adding"
-				@click="more"
-			>
-				Show more tasks
-			</Button>
+			<ListPaging
+				:shown="rows.length"
+				:count="count"
+				noun="tasks"
+				:size="size"
+				:busy="adding"
+				@size="(value) => (size = value)"
+				@more="more"
+			/>
 		</template>
 	</PageBody>
 </template>
@@ -167,6 +168,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import DataTable from "@/components/DataTable.vue";
 import FilterPills from "@/components/FilterPills.vue";
+import ListPaging from "@/components/ListPaging.vue";
 import MoveTaskMenu from "@/components/MoveTaskMenu.vue";
 import PageBody from "@/components/PageBody.vue";
 import PillTabs from "@/components/PillTabs.vue";
@@ -180,6 +182,7 @@ import { openCompose, refreshCounts } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
 import { dueText, shortDate } from "@/utils/format";
 import { useKept } from "@/utils/kept";
+import { useListPages } from "@/utils/listPages";
 import { toast } from "@/utils/toast";
 
 const ICON_BUTTON =
@@ -219,41 +222,23 @@ const asked = () =>
 				text: list.text.trim() || undefined,
 		  }
 		: { view: list.view, reach: "mine" };
-const read = (start) =>
-	get("sales_one.api.today.get_tasks", { ...asked(), start: start || undefined });
+const read = (start, limit) => get("sales_one.api.today.get_tasks", { ...asked(), start, limit });
+const question = () => `tasks:${JSON.stringify(asked())}`;
 const { data, error, load, show } = useKept(
-	() => `tasks:${JSON.stringify(asked())}`,
-	() => read(0),
+	question,
+	() => readPages(),
 	"Your tasks couldn't be loaded. Try again."
 );
-const now = ref(dayjs());
-const added = ref([]);
-const adding = ref(false);
-const rows = computed(() => [...(data.value?.rows || []), ...added.value]);
-const count = computed(() => data.value?.counts[list.view] || 0);
-watch(
+const { rows, count, size, adding, more, readPages } = useListPages({
+	name: () => "tasks",
+	question,
+	read,
 	data,
-	() => {
-		added.value = [];
-		now.value = dayjs();
-	},
-	{ flush: "sync" }
-);
-async function more() {
-	const shown = data.value;
-	adding.value = true;
-	try {
-		const next = await read(rows.value.length);
-		if (data.value !== shown) return;
-		const names = new Set(rows.value.map((row) => row.name));
-		added.value.push(...next.rows.filter((row) => !names.has(row.name)));
-		shown.counts = next.counts;
-	} catch (e) {
-		toast.error("More couldn't be loaded", errorText(e, "Try again."));
-	} finally {
-		adding.value = false;
-	}
-}
+	load,
+	countOf: (answer) => answer.counts[list.view],
+});
+const now = ref(dayjs());
+watch(data, () => (now.value = dayjs()), { flush: "sync" });
 
 // each view with how many it has; Done is a record, not work to count
 const views = computed(() =>
