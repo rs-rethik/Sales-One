@@ -5,10 +5,14 @@
 			back="Back"
 			:width="isRoomy ? 'lg' : 'sm'"
 		>
-			<!-- an old link, or the address typed: an order needs its deal -->
-			<div v-if="isOrder && !dealOf" class="panel flex flex-col items-start gap-3 p-5">
+			<!-- an old link, or the address typed: both need their deal -->
+			<div v-if="!party" class="panel flex flex-col items-start gap-3 p-5">
 				<p class="text-base text-ink-gray-8">
-					A sales order is made from a deal. Open the deal and press Order.
+					{{
+						isOrder
+							? "A sales order is made from a deal. Open the deal and press Order."
+							: "A quotation is made from a deal. Open the deal and press Quote."
+					}}
 				</p>
 				<Button variant="solid" @click="router.replace({ name: 'Pipeline' })"
 					>See the deals</Button
@@ -19,26 +23,14 @@
 					<div>
 						<FormCard title="Customer">
 							<LockedText
-								v-if="isOrder"
 								:text="start?.customer_name || party.title"
 								aria-label="Customer"
 							/>
-							<div v-else class="flex flex-col gap-1.5">
-								<!-- a tablet or laptop has the card's own title -->
-								<label
-									for="selling-customer"
-									class="text-sm font-medium text-ink-gray-8 md:sr-only"
-									>Customer</label
-								>
-								<CustomerPicker id="selling-customer" v-model="party" />
-							</div>
-							<p v-if="fromRecord && start" class="text-sm text-ink-gray-6">
+							<p v-if="start" class="text-sm text-ink-gray-6">
 								From
 								<router-link :to="recordPage" class="text-brand-ink underline">{{
 									party.name
 								}}</router-link
-								><template v-if="!isOrder"
-									>, for the customer {{ start.customer_name }}</template
 								>.
 							</p>
 							<p
@@ -192,10 +184,7 @@
 									/>
 								</FormField>
 							</div>
-							<p v-if="!party" class="text-sm text-ink-gray-6">
-								Pick the customer to fill the rest from their last quotation.
-							</p>
-							<p v-else-if="filledFrom" class="text-sm text-ink-gray-6">
+							<p v-if="filledFrom" class="text-sm text-ink-gray-6">
 								Filled from {{ filledFrom }}, this customer's last one. Change what
 								is different.
 							</p>
@@ -206,7 +195,7 @@
 		</PageBody>
 
 		<footer
-			v-if="!isOrder || dealOf"
+			v-if="party"
 			class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
 		>
 			<div class="page-frame">
@@ -266,14 +255,12 @@
 
 <script setup>
 // A new quotation or sales order on one page: the customer, the items, and what the site needs to know.
-// A quotation opens empty, for a customer, deal or lead, or with one item (Stock). An order opens only from
-// its deal, whose customer and items are fixed.
+// Both open only from their deal, with its customer and items; an order keeps to those items.
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import DateField from "@/components/DateField.vue";
-import CustomerPicker from "@/components/CustomerPicker.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
 import LockedText from "@/components/LockedText.vue";
@@ -295,8 +282,8 @@ const isOrder = Boolean(route.meta.order);
 const doctype = isOrder ? "Sales Order" : "Quotation";
 const today = dayjs().format("YYYY-MM-DD");
 
-const party = ref(contextFrom(route));
-const dealOf = party.value?.doctype === "CRM Deal" ? party.value : null;
+const from = contextFrom(route);
+const party = from?.doctype === "CRM Deal" ? from : null;
 const lines = ref([]);
 const date = ref(
 	dayjs()
@@ -312,68 +299,32 @@ const picking = ref(false);
 const saving = ref("");
 const error = ref("");
 
-const fromRecord = computed(() => ["CRM Deal", "CRM Lead"].includes(party.value?.doctype));
-const recordPage = computed(() => ({
-	name: party.value?.doctype === "CRM Lead" ? "Lead" : "Deal",
-	params: { name: party.value?.name },
-}));
+const recordPage = { name: "Deal", params: { name: party?.name } };
 const rule = computed(() => start.value?.deal || null);
 const fixed = computed(() => isOrder && Boolean(!start.value || rule.value));
 
 // --- loading --------------------------------------------------------------------------------------
 
-let asked = 0;
 async function load() {
-	const ask = ++asked;
-	start.value = null;
 	startError.value = "";
-	for (const key of Object.keys(answers)) delete answers[key];
-	if (!party.value || (isOrder && !dealOf)) return (loading.value = false);
 	loading.value = true;
 	try {
 		const begin = await get("sales_one.api.create.get_selling_start", {
 			doctype,
-			party_doctype: party.value.doctype,
-			party: party.value.name,
+			party_doctype: party.doctype,
+			party: party.name,
 		});
-		if (ask !== asked) return;
-		if (fromRecord.value) lines.value = begin.lines;
+		lines.value = begin.lines;
 		for (const field of begin.fields) answers[field.fieldname] = field.value;
 		start.value = begin;
 	} catch (e) {
-		if (ask === asked)
-			startError.value = errorText(e, "The details couldn't be loaded. Try again.");
+		startError.value = errorText(e, "The details couldn't be loaded. Try again.");
 	} finally {
-		if (ask === asked) loading.value = false;
+		loading.value = false;
 	}
 }
 
-// from Stock or Ask AI: the item asked about starts the list, with the asked quantity
-async function addItem(code, qty) {
-	try {
-		const { rows } = await get("sales_one.api.stock.search_items", { text: code });
-		const item = rows.find((row) => row.name === code);
-		if (!item || lines.value.some((line) => line.item_code === code)) return;
-		lines.value.push({
-			item_code: item.name,
-			item_name: item.item_name || item.name,
-			fabric: item.commercial_name || "",
-			description: item.description || "",
-			colour: item.color || "",
-			width: item.width || "",
-			uom: item.stock_uom,
-			available: item.available,
-			rate: item.rate || null,
-			qty: Number(qty) || null,
-		});
-	} catch {
-		/* the salesperson adds the item by hand */
-	}
-}
-
-watch(party, load);
-load();
-if (!isOrder && route.query.item) addItem(String(route.query.item), route.query.qty);
+if (party) load();
 
 // --- the form -------------------------------------------------------------------------------------
 
@@ -411,7 +362,7 @@ const count = () =>
 	post("sales_one.api.create.get_selling_totals", {
 		doctype,
 		values: {
-			party: party.value,
+			party,
 			items: items.value,
 			fields: { company_address: answers.company_address },
 		},
@@ -439,7 +390,6 @@ watch([start, () => answers.naming_series], ([begin, series], [before]) => {
 
 // the first thing still missing, said in the footer
 const problem = computed(() => {
-	if (!party.value) return "Pick the customer.";
 	if (startError.value) return "The customer's details are missing. See above.";
 	if (!start.value) return "Loading…";
 	if (dealGap.value) return "The deal needs a correction first. See above.";
@@ -476,7 +426,7 @@ async function submit(final) {
 	saving.value = final ? "submit" : "draft";
 	error.value = "";
 	const values = {
-		party: party.value,
+		party,
 		[isOrder ? "delivery_date" : "valid_till"]: date.value,
 		fields: { ...answers },
 		items: items.value,

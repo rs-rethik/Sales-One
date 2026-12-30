@@ -491,7 +491,7 @@ def _first_status(doctype: str) -> str | None:
 
 
 def quotation(values: dict) -> dict:
-	"""Make and submit an ERPNext Quotation for a customer (or the customer of the deal it came from)."""
+	"""Make and submit an ERPNext Quotation for a deal's customer."""
 	from sales_one import selling
 
 	if not isinstance(values, dict):
@@ -508,7 +508,7 @@ def quotation_doc(values: dict):
 	from sales_one import selling
 
 	party = values.get("party")
-	customer = _customer_of(party)
+	customer = _deals_customer(party, QUOTATION)
 	valid_till = _future_date(values.get("valid_till"), _("Valid till"))
 	doc = _selling_doc(
 		QUOTATION,
@@ -558,7 +558,7 @@ def order_doc(values: dict, delivery):
 	from sales_one import selling
 
 	party = values.get("party")
-	customer = _order_customer(party)
+	customer = _deals_customer(party, SALES_ORDER)
 	lines = _lines(values.get("items"))
 	for line in lines:
 		line["delivery_date"] = delivery
@@ -650,22 +650,14 @@ def _fill_warehouses(doc):
 			)
 
 
-def _customer_of(party) -> str:
-	if not isinstance(party, dict) or not party.get("name"):
-		frappe.throw(_("Pick the customer first."))
-	doctype, name = party.get("doctype"), party["name"]
-	if doctype == "Customer":
-		frappe.get_doc("Customer", name).check_permission("read")
-		return name
-	if doctype not in (DEAL, LEAD):
-		frappe.throw(_("A quote or order is for a customer, a deal or a lead, not a {0}.").format(doctype))
-	record = scope.doc(doctype, name)
+def _customer_of(deal: str) -> str:
+	record = scope.doc(DEAL, deal)
 	# the same rule as the deal screen: the customer linked to the deal, else the organisation's
 	customer = customer_of_deal(record)
 	if not customer:
 		frappe.throw(
 			_("{0} has no ERPNext customer yet. Set up the customer first.").format(
-				record.organization or record.get("lead_name") or name
+				record.organization or record.get("lead_name") or deal
 			)
 		)
 	if frappe.db.get_value("Customer", customer, "disabled"):
@@ -677,11 +669,16 @@ def _customer_of(party) -> str:
 	return customer
 
 
-def _order_customer(party) -> str:
-	"""A sales order is made only from a deal, which it is then held to (selling.check_deal)."""
+def _deals_customer(party, doctype: str) -> str:
+	"""A quotation or sales order is made only from a deal, for its customer. The order is then held to the
+	deal (selling.check_deal)."""
 	if not _deal_of(party):
-		frappe.throw(_("A sales order is made from a deal. Open the deal and press Order."))
-	return _customer_of(party)
+		frappe.throw(
+			_("A sales order is made from a deal. Open the deal and press Order.")
+			if doctype == SALES_ORDER
+			else _("A quotation is made from a deal. Open the deal and press Quote.")
+		)
+	return _customer_of(party["name"])
 
 
 def _lines(rows) -> list[dict]:

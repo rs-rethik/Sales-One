@@ -38,13 +38,11 @@ export function useTopLinks() {
 			{
 				label: "Sales orders",
 				name: "Orders",
-				count: ui.counts.approvals,
 				pages: ["Orders", "Approvals", "Order", "NewOrder"],
 			},
 			{
 				label: "Tasks",
 				name: "Tasks",
-				count: ui.counts.tasks,
 				pages: ["Tasks"],
 			},
 			{
@@ -53,10 +51,9 @@ export function useTopLinks() {
 				pages: ["StockRequests", "StockRequest"],
 			},
 			{ label: "Reports", name: "Reports", pages: ["Reports"] },
-		].map(({ label, name, count, pages }) => ({
+		].map(({ label, name, pages }) => ({
 			label,
 			to: { name },
-			count,
 			active: pages.includes(route.name),
 		}))
 	);

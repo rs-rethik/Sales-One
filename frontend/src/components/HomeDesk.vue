@@ -75,7 +75,6 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import LucideCalendarCheck from "~icons/lucide/calendar-check";
 import LucideClockAlert from "~icons/lucide/clock-alert";
-import LucideFileText from "~icons/lucide/file-text";
 import LucideListPlus from "~icons/lucide/list-plus";
 import LucideTrendingUp from "~icons/lucide/trending-up";
 import LucideTrophy from "~icons/lucide/trophy";
@@ -117,7 +116,7 @@ const dayLine = computed(() => {
 });
 
 // New deal is the top bar's own button
-const ICONS = { lead: LucideUserPlus, quotation: LucideFileText, "follow-up": LucideListPlus };
+const ICONS = { lead: LucideUserPlus, "follow-up": LucideListPlus };
 const actions = createActions().filter((action) => ICONS[action.kind]);
 
 const GREEN = "bg-surface-green-2 text-ink-green-8";

@@ -112,13 +112,13 @@ export function closeStockRows() {
 <script setup>
 // One colour of a fabric: its dot, name, status, dias, and the number to sell from (available) above
 // what is physically there (stock). Swiped to the left it shows what to do with it: star it, send it
-// on WhatsApp, quote it or order it.
+// on WhatsApp, or start a deal with it.
 import { computed } from "vue";
 import CodeText from "@/components/CodeText.vue";
 import ColourDot from "@/components/ColourDot.vue";
 import StockStatus from "@/components/StockStatus.vue";
 import { quantity } from "@/utils/format";
-import LucideFilePlus from "~icons/lucide/file-plus";
+import LucideHandshake from "~icons/lucide/handshake";
 import LucideMessageCircle from "~icons/lucide/message-circle";
 
 const props = defineProps({
@@ -146,9 +146,9 @@ const ACTIONS = [
 		tone: "bg-surface-green-2 text-ink-green-8",
 	},
 	{
-		kind: "quote",
-		label: "Quote",
-		icon: LucideFilePlus,
+		kind: "deal",
+		label: "Deal",
+		icon: LucideHandshake,
 		tone: "bg-surface-blue-2 text-ink-blue-8",
 	},
 ];

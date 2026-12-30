@@ -152,7 +152,7 @@ def take_order_step(
 
 @frappe.whitelist(methods=["GET"])
 def get_selling_start(doctype: str, party_doctype: str | None = None, party: str | None = None) -> dict:
-	"""What a new quotation (for a customer, deal or lead) or sales order (for a deal) starts with: the lines, the fields the site makes mandatory and the next step (selling.start checks read access)."""
+	"""What a new quotation or sales order for a deal starts with: the lines, the fields the site makes mandatory and the next step (selling.start checks read access)."""
 	if doctype not in ("Quotation", "Sales Order"):
 		frappe.throw(_("Only a quotation or a sales order starts here."))
 	_require(doctype)
@@ -199,12 +199,16 @@ def link_deal_customer(deal: str, customer: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def convert_lead_for_customer(
-	lead: str, deal: dict, customer: str, existing_contact: str | None = None
+	lead: str,
+	deal: dict,
+	customer: str,
+	existing_contact: str | None = None,
+	lead_updates: dict | None = None,
 ) -> dict:
 	"""Make a lead a deal for an existing customer, with the customer's details (Pranera CRM's convert
 	checks write access on the lead)."""
 	access.require_user()
-	return customer_setup.convert_for_customer(lead, deal, customer, existing_contact)
+	return customer_setup.convert_for_customer(lead, deal, customer, existing_contact, lead_updates)
 
 
 @frappe.whitelist(methods=["GET"])

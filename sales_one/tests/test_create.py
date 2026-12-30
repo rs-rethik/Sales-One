@@ -426,7 +426,7 @@ class TestCreate(FrappeTestCase):
 		make_item(ITEM)
 		made = create_api.create_quotation(
 			{
-				"party": {"doctype": "Customer", "name": customer},
+				"party": {"doctype": "CRM Deal", "name": make_deal(frappe.session.user, "Quote Create Test")},
 				"valid_till": add_days(nowdate(), 15),
 				"items": [{"item_code": ITEM, "qty": 10, "rate": 120}],
 			}
@@ -525,12 +525,30 @@ class TestCreate(FrappeTestCase):
 		made = create_api.create_quotation(values)
 		self.assertEqual(frappe.db.get_value("Quotation", made["name"], "party_name"), customer)
 
+	def test_a_quotation_is_made_only_from_a_deal(self):
+		party = {"doctype": "Customer", "name": make_customer("Quote Create Test")}
+		values = {"party": party, "items": [{"item_code": make_item(ITEM), "qty": 1}]}
+		made = frappe.db.count("Quotation")
+		for refused in (
+			lambda: create_api.create_quotation(values),
+			lambda: create_api.create_quotation({**values, "party": {"doctype": "CRM Lead", "name": "L"}}),
+			lambda: create_api.create_quotation({**values, "party": None}),
+			lambda: create_api.get_selling_start("Quotation", "Customer", party["name"]),
+			lambda: create_api.get_selling_totals("Quotation", values),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "made from a deal"):
+				refused()
+		self.assertEqual(frappe.db.count("Quotation"), made)
+
 	def test_quotation_rejects_a_zero_quantity(self):
-		customer = make_customer("Quote Create Test")
+		make_customer("Quote Create Test")
 		with self.assertRaisesRegex(frappe.ValidationError, "quantity above 0"):
 			create_api.create_quotation(
 				{
-					"party": {"doctype": "Customer", "name": customer},
+					"party": {
+						"doctype": "CRM Deal",
+						"name": make_deal(frappe.session.user, "Quote Create Test"),
+					},
 					"items": [{"item_code": make_item(ITEM), "qty": 0}],
 				}
 			)

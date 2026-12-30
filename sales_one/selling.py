@@ -38,12 +38,12 @@ MAX_CHOICES = 100
 
 def start(doctype: str, party: dict) -> dict:
 	"""Everything the form needs once it knows who the document is for."""
-	from sales_one.create import _customer_of, _order_customer
+	from sales_one.create import _deals_customer
 
 	if doctype not in (QUOTATION, SALES_ORDER):
 		frappe.throw(_("Only a quotation or a sales order starts here, not a {0}.").format(doctype))
-	customer = _order_customer(party) if doctype == SALES_ORDER else _customer_of(party)
-	deal = scope.doc(DEAL, party["name"]) if party["doctype"] == DEAL else None
+	customer = _deals_customer(party, doctype)
+	deal = scope.doc(DEAL, party["name"])
 	doc = _empty(doctype, customer)
 	fields = asked(doc, deal)
 	address = _asked_address(doc)
@@ -58,8 +58,8 @@ def start(doctype: str, party: dict) -> dict:
 		"fields": _with_address(fields, address),
 		# a series the office bills from another address ("SURATSO" from Surat): the form follows it
 		"billed_from": _series_addresses(doc, series, address),
-		"lines": _lines_of(party, customer),
-		"deal": _deal_rule(deal) if deal and doctype == SALES_ORDER else None,
+		"lines": _lines_of(deal.name, customer),
+		"deal": _deal_rule(deal) if doctype == SALES_ORDER else None,
 		"step": _step(doc),
 		# the step can depend on the series: the form shows the right one as it changes
 		"steps": {option: _step(doc, option) for option in series},
@@ -85,11 +85,9 @@ def _deal(name: str | None):
 	return frappe.get_doc(DEAL, name) if name and frappe.db.exists(DEAL, name) else None
 
 
-def _lines_of(party: dict, customer: str) -> list[dict]:
-	"""A deal's or lead's own products, at its rates."""
-	if party["doctype"] not in (DEAL, LEAD):
-		return []
-	lines = products.lines(party["doctype"], party["name"])
+def _lines_of(deal: str, customer: str) -> list[dict]:
+	"""The deal's own products, at its rates."""
+	lines = products.lines(DEAL, deal)
 	billed = deal_capture._last_billed(customer, [line["item_code"] for line in lines])
 	for line in lines:
 		# a rate of 0 on a deal is one nobody typed

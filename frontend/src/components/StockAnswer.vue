@@ -34,9 +34,9 @@
 			</span>
 		</div>
 
-		<!-- each dia is its own item: the one picked goes to the quotation -->
+		<!-- each dia is its own item: the one picked goes to the deal -->
 		<div v-if="answer.dias.length > 1" class="flex flex-col gap-1.5">
-			<p class="text-xs font-medium text-ink-gray-6">By dia · tap one for the quotation</p>
+			<p class="text-xs font-medium text-ink-gray-6">By dia · tap one for the deal</p>
 			<div class="flex flex-wrap gap-1.5">
 				<button
 					v-for="dia in answer.dias"
@@ -84,14 +84,14 @@
 		<!-- one row of three: an icon over a short name, so every name shows on a narrow phone -->
 		<div v-if="actions" class="flex gap-2">
 			<button
-				v-if="boot.can_create?.Quotation"
+				v-if="boot.can_create?.['CRM Deal']"
 				type="button"
 				class="tap flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-field px-1 text-xs font-medium hover:opacity-90"
 				:class="madeToOrder ? 'bg-surface-gray-2 text-ink-gray-8' : 'bg-brand text-white'"
-				aria-label="Add to quotation"
-				@click="emit('quote', picked)"
+				aria-label="Start a deal with it"
+				@click="emit('deal', picked)"
 			>
-				<LucideFilePlus class="size-5" aria-hidden="true" /> Quotation
+				<LucideHandshake class="size-5" aria-hidden="true" /> New deal
 			</button>
 			<button
 				v-if="boot.has_inbox"
@@ -128,7 +128,7 @@ const props = defineProps({
 	// the last answer carries the buttons
 	actions: { type: Boolean, default: false },
 });
-const emit = defineEmits(["reply", "quote", "alternatives", "mto"]);
+const emit = defineEmits(["reply", "deal", "alternatives", "mto"]);
 
 // 300 kg and above is made to order: it is never promised from ready stock
 const madeToOrder = computed(() => isMadeToOrder(props.answer.asked, props.answer.uom));

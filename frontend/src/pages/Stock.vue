@@ -231,7 +231,7 @@
 					@tick="(row) => tick(card, row)"
 				/>
 				<p v-if="!stockList.ticking" class="text-center text-xs text-ink-gray-6">
-					Swipe a row to the left for Favourites, WhatsApp, quote and order.
+					Swipe a row to the left for Favourites, WhatsApp and a new deal.
 				</p>
 				<Button
 					v-if="state.more"
@@ -524,10 +524,10 @@ async function act(kind, card, row) {
 		const group = { fabric: card.fabric, uom: card.uom, rows: [row] };
 		return openCompose("whatsapp", { text: shareText([group]) });
 	}
-	const page = "NewQuotation";
+	const page = "NewDeal";
 	// one item behind the row goes straight to the form; several dias ask which one first
 	if (row.item) return router.push({ name: page, query: { item: row.item } });
-	const pick = "add it to the quotation";
+	const pick = "start a deal with it";
 	colour.value = { ...row, fabric: card.fabric, uom: card.uom, pick, page };
 }
 

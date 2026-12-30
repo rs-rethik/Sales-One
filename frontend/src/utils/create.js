@@ -1,4 +1,5 @@
-// What the user may create: the ＋ sheet (NewSheet.vue) and the laptop's New menu (TopNav.vue).
+// What the user may create: the ＋ sheet (NewSheet.vue) and the laptop's New menu (TopNav.vue). A quotation
+// or sales order is made from its deal (RecordActions.vue).
 import { boot } from "@/boot";
 
 const can = (doctype) => boot.can_create?.[doctype] !== false;
@@ -18,13 +19,6 @@ export const createActions = () =>
 			hint: "Business you expect",
 			route: "NewDeal",
 			tone: "bg-surface-green-2 text-ink-green-7",
-		},
-		can("Quotation") && {
-			kind: "quotation",
-			label: "Quotation",
-			hint: "Items, price, stock",
-			route: "NewQuotation",
-			tone: "bg-surface-violet-2 text-ink-violet-7",
 		},
 		can("CRM Task") && {
 			kind: "follow-up",

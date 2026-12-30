@@ -222,7 +222,6 @@ class TestSelling(FrappeTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "made from a deal"):
 				refused()
 		self.assertEqual(frappe.db.count("Sales Order"), orders)
-		self.assertTrue(create_api.get_selling_start("Quotation", "Customer", self.customer))
 
 	def test_the_next_step_is_the_workflows_for_the_series(self):
 		def move(action, allowed, condition, own=1):

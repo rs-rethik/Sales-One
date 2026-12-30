@@ -142,8 +142,8 @@ import { MAX_LINES, inStockList, toggleStockLine } from "@/utils/stockList";
 import { MTO_FROM_KG, isMadeToOrder, requestRoute } from "@/utils/stockRequest";
 import { toast } from "@/utils/toast";
 
-// v-model holds the colour row to show ({fabric, colour, uom, hex}), or null. With `pick` ("add to
-// the quotation") the sheet is a pick list: the page says what a tapped dia does.
+// v-model holds the colour row to show ({fabric, colour, uom, hex}), or null. With `pick` ("start
+// a deal with it") the sheet is a pick list: the page says what a tapped dia does.
 const row = defineModel({ type: Object, default: null });
 const emit = defineEmits(["item", "listed"]);
 const router = useRouter();

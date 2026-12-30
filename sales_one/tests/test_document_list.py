@@ -7,6 +7,7 @@ from frappe.utils import add_days, nowdate
 from sales_one.api import create as create_api
 from sales_one.api import customers as api
 from sales_one.tests.test_create import ITEM, make_customer, make_item
+from sales_one.tests.test_today import make_deal
 from sales_one.tests.utils import make_user
 
 REP = "so.list.one@example.com"
@@ -23,11 +24,12 @@ class TestDocumentList(FrappeTestCase):
 		make_user(MANAGER, "Sales One Manager", "Sales Manager", "Sales User")
 		make_item(ITEM)
 		for customer, user, rate in (("Qzlist Alpha", REP, 90), ("Qzlist Beta", OTHER_REP, 200)):
-			name = make_customer(customer)
+			make_customer(customer)
+			deal = make_deal(user, customer)
 			frappe.set_user(user)
 			self.made[customer] = create_api.create_quotation(
 				{
-					"party": {"doctype": "Customer", "name": name},
+					"party": {"doctype": "CRM Deal", "name": deal},
 					"valid_till": add_days(nowdate(), 10),
 					"items": [{"item_code": ITEM, "qty": 5, "rate": rate}],
 				}

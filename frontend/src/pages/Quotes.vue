@@ -1,13 +1,5 @@
 <template>
-	<PageBody
-		:title="pageTitle"
-		:subtitle="subtitle"
-		width="full"
-		:create="
-			kind === 'orders' ? null : { to: { name: 'NewQuotation' }, label: 'New quotation' }
-		"
-		hero
-	>
+	<PageBody :title="pageTitle" :subtitle="subtitle" width="full" hero>
 		<!-- a laptop has Quotations and Sales orders in its top bar -->
 		<template v-if="!isDesktop" #hero>
 			<PillTabs v-model="tab" :tabs="tabs" />
@@ -210,7 +202,7 @@ const pageTitle = computed(() => {
 const subtitle = computed(() => {
 	if (approving.value) return "Sales orders that wait for you to move them on";
 	const whose = boot.is_manager ? "Everyone in your team" : "The ones you made";
-	const made = kind.value === "orders" ? "a new order is made from its deal" : "";
+	const made = `a new ${kind.value === "orders" ? "order" : "quotation"} is made from its deal`;
 	if (!isDesktop.value || !data.value) return [whose, made].filter(Boolean).join(" · ");
 	return [`${data.value.count.toLocaleString("en-IN")} ${noun.value}`, made]
 		.filter(Boolean)
