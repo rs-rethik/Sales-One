@@ -30,12 +30,32 @@ class TestOrderDetails(unittest.TestCase):
 			found = order_details.of(order(po_no="PO-7", contact_mobile="99999", advance_paid=500))
 		self.assertEqual((found["po_no"], found["contact_mobile"], found["advance_paid"]), ("PO-7", None, 0))
 
-	def test_an_address_as_plain_lines(self):
-		html = "SUPREME VIEW,TILLERY ROAD,<br>MANGALUR<br>\nKarnataka,\nState Code: 29<br>"
-		self.assertEqual(
-			order_details.address(html), "SUPREME VIEW,TILLERY ROAD\nMANGALUR\nKarnataka\nState Code: 29"
+	def test_an_address_in_parts(self):
+		found = order_details.address(
+			"12 &amp; 14, MILL ROAD, <br>MANGALUR<br>\nKarnataka,\nState Code: 29<br>PIN: 575001<br>India<br>\n"
+			"Phone: 9632580109<br>Email: a@example.com<br>GSTIN: 29ABGFM4593H1ZS<br>"
 		)
+		self.assertEqual(found["lines"], ["12 & 14, MILL ROAD", "MANGALUR, Karnataka 575001"])
+		self.assertEqual(
+			(found["phone"], found["email"], found["gstin"]),
+			("9632580109", "a@example.com", "29ABGFM4593H1ZS"),
+		)
+
+	def test_an_address_with_parts_missing_or_abroad(self):
+		for text, lines in (
+			(
+				"5 High St<br>London<br>\n,\nPIN: NW1<br>United Kingdom<br>",
+				["5 High St", "London NW1", "United Kingdom"],
+			),
+			(
+				"Mill Road<br>Tiruppur<br>\nTamil Nadu,\nState Code: 33<br>India",
+				["Mill Road", "Tiruppur, Tamil Nadu"],
+			),
+			("Mill Road", ["Mill Road"]),
+		):
+			self.assertEqual(order_details.address(text)["lines"], lines)
 		self.assertIsNone(order_details.address(None))
+		self.assertIsNone(order_details.address("<br>"))
 
 	def test_one_warehouse_or_none(self):
 		one, two = frappe._dict(warehouse="QZ-A"), frappe._dict(warehouse="QZ-B")

@@ -10,32 +10,14 @@
 		</dl>
 	</SectionCard>
 
-	<SectionCard v-if="details.contact_display || addresses.length" title="Contact and address">
-		<div class="flex flex-col gap-3 px-4 pb-4 text-base">
-			<div v-if="details.contact_display" class="flex flex-wrap items-center gap-x-3">
-				<span class="text-ink-gray-9">{{ details.contact_display }}</span>
-				<a
-					v-if="details.contact_mobile"
-					:href="`tel:${details.contact_mobile}`"
-					class="tap flex items-center gap-1.5 text-brand-ink hover:underline"
-				>
-					<LucidePhone class="size-4" aria-hidden="true" /> {{ details.contact_mobile }}
-				</a>
-			</div>
-			<div v-for="[label, text] in addresses" :key="label">
-				<h3 class="text-sm text-ink-gray-6">{{ label }}</h3>
-				<p class="whitespace-pre-line text-ink-gray-9 [overflow-wrap:anywhere]">
-					{{ text }}
-				</p>
-			</div>
-		</div>
-	</SectionCard>
+	<OrderContact :details="details" />
 </template>
 
 <script setup>
-// A sales order's dates, terms, people and addresses (sales_one/order_details.py): only what is filled in.
+// A sales order's dates, terms and people, its contact and addresses (sales_one/order_details.py): only what is filled in.
 import dayjs from "dayjs";
 import { computed } from "vue";
+import OrderContact from "@/components/OrderContact.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import { exactMoney } from "@/utils/format";
 
@@ -63,14 +45,5 @@ const facts = computed(() => {
 		["Made by", d.made_by],
 		["Submitted by", d.submitted_by !== d.made_by && d.submitted_by],
 	].filter(([, value]) => value);
-});
-
-const addresses = computed(() => {
-	const { billing_address: billing, delivery_address: delivery } = props.details;
-	if (billing && billing === delivery) return [["Billing and delivery address", billing]];
-	return [
-		["Delivery address", delivery],
-		["Billing address", billing],
-	].filter(([, text]) => text);
 });
 </script>
