@@ -22,11 +22,6 @@
 				:aria-current="link.active ? 'page' : undefined"
 			>
 				{{ link.label }}
-				<span
-					v-if="link.count"
-					class="rounded-full bg-surface-red-2 px-1.5 text-xs font-semibold leading-5 tabular-nums text-ink-red-8"
-					>{{ link.count > 99 ? "99+" : link.count }}</span
-				>
 			</router-link>
 			<Dropdown :options="moreMenu" placement="left">
 				<button
@@ -86,7 +81,7 @@
 								: 'rounded-control px-3'
 						"
 						:aria-label="canDeal ? 'Create a lead or something else' : undefined"
-						:title="canDeal ? 'New lead, quotation…' : undefined"
+						:title="canDeal ? 'New lead, follow-up…' : undefined"
 						aria-haspopup="menu"
 					>
 						<template v-if="!canDeal">New</template>
@@ -158,7 +153,7 @@ onMounted(() => {
 	document.fonts?.ready.then(fit);
 });
 onBeforeUnmount(() => observer.disconnect());
-// a count or the bold of the page one is on changes a section's width
+// the bold of the page one is on changes a section's width
 watch(topLinks, fit);
 
 const IN_TOP_BAR = [
@@ -179,7 +174,7 @@ const others = computed(() => [
 const moreActive = computed(() => others.value.some((link) => link.active));
 const moreMenu = computed(() => [
 	...others.value.map((link) => ({
-		label: link.count ? `${link.label} (${link.count})` : link.label,
+		label: link.label,
 		onClick: () => (link.href ? window.location.assign(link.href) : router.push(link.to)),
 	})),
 ]);

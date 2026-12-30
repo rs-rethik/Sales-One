@@ -612,4 +612,32 @@ get("sales_one.api.deal_capture.get_deal_options")
 	.catch((e) => (error.value = errorText(e, "The form's choices couldn't be loaded.")));
 // from the lead form: a number that belongs to an organisation's contact
 if (route.query.organization) openCustomers(route.query.organization);
+// from a customer's page
+if (route.query.doctype === "Customer" && route.query.name)
+	pickCustomer({ name: route.query.name, customer_name: route.query.title || route.query.name });
+// from Stock or Ask AI: the item starts the list, with the quantity asked about
+if (route.query.item) addItem(String(route.query.item), route.query.qty);
+
+async function addItem(code, qty) {
+	try {
+		const { rows } = await get("sales_one.api.stock.search_items", { text: code });
+		const item = rows.find((row) => row.name === code);
+		if (!item || lines.value.some((line) => line.item_code === code)) return;
+		lines.value.push({
+			item_code: item.name,
+			item_name: item.item_name || item.name,
+			fabric: item.commercial_name || "",
+			description: item.description || "",
+			colour: item.color || "",
+			width: item.width || "",
+			uom: item.stock_uom,
+			available: item.available,
+			rate: item.rate || null,
+			list_rate: item.rate || null,
+			qty: Number(qty) || null,
+		});
+	} catch {
+		/* the salesperson adds the item by hand */
+	}
+}
 </script>

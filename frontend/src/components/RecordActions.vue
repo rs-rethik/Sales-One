@@ -38,20 +38,23 @@
 		<router-link :to="{ name: 'VisitCheckIn', query: context }" class="action">
 			<LucideMapPin class="size-5" /> Visit
 		</router-link>
-		<span
-			v-if="record.customer_disabled"
-			class="action action-off"
-			title="The customer is waiting for the office to enable it"
-			><LucideFileText class="size-5" /> Quote</span
-		>
-		<router-link
-			v-else
-			:to="sellTo('quote')"
-			class="action"
-			:class="primary === 'quote' && 'action-primary'"
-		>
-			<LucideFileText class="size-5" /> Quote
-		</router-link>
+		<!-- a lead becomes a deal first -->
+		<template v-if="isDeal && boot.can_create?.Quotation !== false">
+			<span
+				v-if="record.customer_disabled"
+				class="action action-off"
+				title="The customer is waiting for the office to enable it"
+				><LucideFileText class="size-5" /> Quote</span
+			>
+			<router-link
+				v-else
+				:to="sellTo('quote')"
+				class="action"
+				:class="primary === 'quote' && 'action-primary'"
+			>
+				<LucideFileText class="size-5" /> Quote
+			</router-link>
+		</template>
 		<template v-if="isDeal && boot.can_create?.['Sales Order'] !== false">
 			<span
 				v-if="record.customer_disabled"
@@ -109,7 +112,7 @@ function startMail() {
 
 function sellTo(kind) {
 	const form = kind === "order" ? "NewOrder" : "NewQuotation";
-	if (isDeal.value && !props.record.customer && boot.customer_wizard)
+	if (!props.record.customer && boot.customer_wizard)
 		return {
 			name: "DealCustomer",
 			params: { name: props.record.name },

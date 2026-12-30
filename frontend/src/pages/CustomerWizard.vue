@@ -18,7 +18,7 @@
 						this deal?
 					</p>
 					<div class="flex gap-2">
-						<Button size="lg" class="flex-1 btn-round" @click="editAgain"
+						<Button size="lg" class="flex-1 btn-round" @click="followUp = null"
 							>Change details</Button
 						>
 						<Button
@@ -50,538 +50,428 @@
 							variant="solid"
 							size="lg"
 							class="flex-1 btn-round"
-							@click="editAgain"
+							@click="followUp = null"
 							>Fix and try again</Button
 						>
 					</div>
 				</template>
 			</section>
 
-			<template v-else-if="ready">
-				<ol
-					class="grid gap-1.5"
-					:style="{ gridTemplateColumns: `repeat(${steps.length}, 1fr)` }"
-				>
-					<li v-for="(item, index) in steps" :key="item.key" class="flex flex-col gap-1">
-						<span
-							class="h-1 rounded-full"
-							:class="
-								index <= stepIndex ? 'bg-surface-gray-10' : 'bg-surface-gray-3'
-							"
-						/>
-						<span
-							class="text-sm"
-							:class="
-								index === stepIndex
-									? 'font-medium text-ink-gray-9'
-									: 'text-ink-gray-5'
-							"
-							>{{ item.label }}</span
-						>
-					</li>
-				</ol>
-
-				<div class="form-page">
-					<div class="form-columns">
-						<div>
-							<FormCard :title="stepTitle">
-								<!-- 1. is it a registered business? -->
-								<template v-if="step === 'business'">
-									<div
-										class="grid gap-2 md:grid-cols-3"
-										role="radiogroup"
-										aria-label="What kind of customer"
+			<div v-else-if="ready" class="form-page">
+				<div class="form-columns">
+					<div>
+						<!-- who it is for: a customer there is, or a new one -->
+						<FormCard>
+							<h2 class="text-base font-semibold text-ink-gray-9">Customer</h2>
+							<p v-if="loadingMatches" class="text-sm text-ink-gray-6">
+								Looking for customers this may already be…
+							</p>
+							<section
+								v-if="gstin.existing.length"
+								class="flex flex-col overflow-hidden rounded-card border border-outline-gray-2"
+								role="radiogroup"
+								aria-label="Which customer"
+							>
+								<p class="bg-surface-gray-1 px-4 py-2 text-sm text-ink-gray-7">
+									{{
+										gstin.checked
+											? "This GSTIN is already a customer"
+											: "This may already be a customer"
+									}}
+								</p>
+								<button
+									v-for="row in gstin.existing"
+									:key="row.customer"
+									type="button"
+									role="radio"
+									:aria-checked="gstin.customer === row.customer"
+									class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1"
+									:class="gstin.customer === row.customer && 'bg-brand-soft'"
+									@click="chooseCustomer(row.customer)"
+								>
+									<InitialsAvatar :name="row.customer_name" size="sm" />
+									<span class="flex min-w-0 flex-1 flex-col">
+										<span class="truncate text-base text-ink-gray-9">{{
+											row.customer_name
+										}}</span>
+										<span class="truncate text-sm text-ink-gray-6">{{
+											summary(row)
+										}}</span>
+									</span>
+									<LucideCheck
+										v-if="gstin.customer === row.customer"
+										class="size-5 shrink-0 text-brand-ink"
+									/>
+								</button>
+								<button
+									v-if="!gstin.checked"
+									type="button"
+									role="radio"
+									:aria-checked="gstin.newCustomer"
+									class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1"
+									:class="gstin.newCustomer && 'bg-brand-soft'"
+									@click="chooseCustomer('')"
+								>
+									<span
+										class="grid size-8 place-items-center rounded-full bg-surface-gray-2"
 									>
-										<button
-											v-for="option in kinds"
-											:key="option.value"
-											type="button"
-											role="radio"
-											:aria-checked="kind === option.value"
-											class="flex items-start gap-3 rounded-card border px-4 py-3 text-left"
-											:class="
-												kind === option.value
-													? 'border-brand bg-brand-soft'
-													: 'border-outline-gray-2 bg-surface-base hover:bg-surface-gray-1 active:bg-surface-gray-2'
-											"
-											@click="setKind(option.value)"
-										>
-											<span
-												class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2"
-												:class="
-													kind === option.value
-														? 'border-brand'
-														: 'border-outline-gray-3'
-												"
-											>
-												<span
-													v-if="kind === option.value"
-													class="size-2.5 rounded-full bg-brand"
-												/>
-											</span>
-											<span class="flex flex-col">
-												<span
-													class="text-base font-medium text-ink-gray-9"
-													>{{ option.label }}</span
-												>
-												<span class="text-sm text-ink-gray-6">{{
-													option.description
-												}}</span>
-											</span>
-										</button>
-									</div>
+										<LucidePlus class="size-4 text-ink-gray-6" />
+									</span>
+									<span class="flex-1 text-base text-ink-gray-9"
+										>None of these: a new customer</span
+									>
+									<LucideCheck
+										v-if="gstin.newCustomer"
+										class="size-5 shrink-0 text-brand-ink"
+									/>
+								</button>
+							</section>
 
-									<template v-if="kind === 'gstin'">
-										<FormField v-slot="{ id }" label="GSTIN">
-											<div class="flex gap-2">
-												<input
-													:id="id"
-													v-model="gstin.value"
-													type="text"
-													autocapitalize="characters"
-													autocomplete="off"
-													maxlength="15"
-													class="field flex-1 uppercase tabular-nums"
-													placeholder="33ABCDE1234F1Z5"
-												/>
-												<Button
-													size="lg"
-													class="btn-lg shrink-0"
-													:disabled="!canCheck"
-													:loading="checking"
-													@click="checkGstin"
-												>
-													Check
-												</Button>
-											</div>
-										</FormField>
-										<p
-											v-if="checkError"
-											role="alert"
-											class="text-sm text-ink-red-7"
-										>
-											{{ checkError }}
-										</p>
-									</template>
-									<p v-if="loadingMatches" class="text-sm text-ink-gray-6">
-										Looking for customers this may already be…
+							<template v-if="asksKind">
+								<div
+									class="flex flex-wrap gap-2"
+									role="radiogroup"
+									aria-label="What kind of customer"
+								>
+									<button
+										v-for="option in kinds"
+										:key="option.value"
+										type="button"
+										role="radio"
+										:aria-checked="kind === option.value"
+										class="tap min-h-9 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors"
+										:class="
+											kind === option.value
+												? 'border-brand bg-brand-soft text-brand-ink'
+												: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-2'
+										"
+										@click="setKind(option.value)"
+									>
+										{{ option.label }}
+									</button>
+								</div>
+
+								<FormField
+									v-if="kind === 'gstin'"
+									v-slot="{ id }"
+									label="GSTIN *"
+									:hint="gstinHint"
+								>
+									<input
+										:id="id"
+										v-model="gstin.value"
+										type="text"
+										autocapitalize="characters"
+										autocomplete="off"
+										maxlength="15"
+										class="field uppercase tabular-nums"
+										placeholder="33ABCDE1234F1Z5"
+									/>
+								</FormField>
+								<div
+									v-if="checkError"
+									role="alert"
+									class="flex items-start gap-3 rounded-field bg-surface-red-1 px-3 py-2"
+								>
+									<p class="min-w-0 flex-1 text-sm text-ink-red-8">
+										{{ checkError }}
 									</p>
-
-									<!-- customers that already have the GSTIN (or the lead's number or name) -->
-									<section
-										v-if="gstin.existing.length"
-										class="panel flex flex-col"
+									<Button
+										v-if="kind === 'gstin' && canCheck"
+										class="shrink-0"
+										:loading="checking"
+										@click="checkGstin"
+										>Try again</Button
 									>
-										<p
-											class="px-4 pb-1 pt-3 text-sm font-medium text-ink-gray-6"
-										>
-											{{
-												gstin.checked
-													? "Already a customer"
-													: "This may already be"
-											}}
-										</p>
-										<button
-											v-for="row in gstin.existing"
-											:key="row.customer"
-											type="button"
-											class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left first-of-type:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
-											:aria-pressed="gstin.customer === row.customer"
-											@click="chooseCustomer(row.customer)"
-										>
-											<InitialsAvatar :name="row.customer_name" size="sm" />
-											<span class="flex min-w-0 flex-1 flex-col">
-												<span class="truncate text-base text-ink-gray-9">{{
-													row.customer_name
-												}}</span>
-												<span class="truncate text-sm text-ink-gray-6">{{
-													summary(row)
-												}}</span>
-											</span>
-											<LucideCheck
-												v-if="gstin.customer === row.customer"
-												class="size-5 shrink-0 text-brand-ink"
-											/>
-										</button>
-										<button
-											v-if="!gstin.checked"
-											type="button"
-											class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-2.5 text-left hover:bg-surface-gray-1 active:bg-surface-gray-2"
-											:aria-pressed="gstin.newCustomer"
-											@click="chooseCustomer('')"
-										>
-											<span
-												class="grid size-8 place-items-center rounded-full bg-surface-gray-2"
-											>
-												<LucidePlus class="size-4 text-ink-gray-6" />
-											</span>
-											<span class="flex-1 text-base text-ink-gray-9"
-												>A new customer</span
-											>
-											<LucideCheck
-												v-if="gstin.newCustomer"
-												class="size-5 shrink-0 text-brand-ink"
-											/>
-										</button>
-									</section>
+								</div>
+							</template>
 
-									<!-- a GSTIN no customer has: the GST portal's name and address -->
-									<section
-										v-if="gstin.registered"
-										class="panel flex flex-col gap-1 p-4"
+							<!-- a new customer's details -->
+							<template v-if="asksDetails">
+								<FormField
+									v-if="kind !== 'individual'"
+									v-slot="{ id }"
+									label="Company name *"
+									:hint="
+										org.mode === 'existing' && org.existing
+											? `Joins the CRM organisation ${org.existing}.`
+											: ''
+									"
+								>
+									<input
+										:id="id"
+										v-model="org.values.organization"
+										type="text"
+										class="field"
+										:readonly="fromPortal"
+										placeholder="Velan Fabrics"
+									/>
+								</FormField>
+								<div v-if="fromPortal" class="flex flex-col gap-1">
+									<p class="text-sm font-medium text-ink-gray-8">
+										Address (GST portal)
+									</p>
+									<p class="text-base text-ink-gray-9">
+										{{ addressLine(address) }}
+									</p>
+									<p
+										v-if="inactive"
+										class="rounded-control bg-surface-amber-1 px-2 py-1 text-sm text-ink-amber-8"
 									>
-										<p class="text-sm font-medium text-ink-gray-6">
-											From the GST portal
-										</p>
-										<p class="text-base font-medium text-ink-gray-9">
-											{{ gstin.registered.business_name }}
-										</p>
-										<p class="text-sm text-ink-gray-6">
-											{{ addressLine(gstin.registered.address) }}
-										</p>
-										<p
-											v-if="inactive"
-											class="mt-1 rounded-control bg-surface-amber-1 px-2 py-1 text-sm text-ink-amber-8"
-										>
-											The portal says this GSTIN is
-											{{ gstin.registered.status }}.
-										</p>
-									</section>
-								</template>
-
-								<!-- 2. the new customer's details -->
-								<template v-else-if="step === 'details'">
+										The portal says this GSTIN is
+										{{ gstin.registered.status }}.
+									</p>
+								</div>
+								<div
+									v-if="orgQuestions.length"
+									class="grid items-start gap-4 md:grid-cols-2"
+								>
+									<QuestionPicker
+										v-for="question in orgQuestions"
+										:key="question.question_key"
+										v-model="answers"
+										:question="question"
+									/>
+								</div>
+								<div
+									v-if="needsAddress"
+									class="grid items-start gap-4 md:grid-cols-2"
+								>
 									<FormField
-										v-if="kind !== 'individual'"
 										v-slot="{ id }"
-										label="Company name"
+										label="Pincode *"
+										:hint="pincodeNote"
 									>
 										<input
 											:id="id"
-											v-model="org.values.organization"
+											v-model="address.pincode"
 											type="text"
-											class="field"
-											:readonly="fromPortal"
-											placeholder="Velan Fabrics"
+											inputmode="numeric"
+											maxlength="6"
+											class="field tabular-nums"
+											placeholder="641604"
 										/>
 									</FormField>
+									<FormField v-slot="{ id }" label="City *">
+										<input
+											:id="id"
+											v-model="address.city"
+											type="text"
+											class="field"
+											:list="cities.length ? `${id}-cities` : undefined"
+											placeholder="Tiruppur"
+										/>
+										<datalist v-if="cities.length" :id="`${id}-cities`">
+											<option
+												v-for="city in cities"
+												:key="city"
+												:value="city"
+											/>
+										</datalist>
+									</FormField>
+									<FormField v-slot="{ id }" label="State *">
+										<SelectField
+											:id="id"
+											v-model="address.state"
+											:options="states"
+											label="State"
+											placeholder="Pick the state"
+										/>
+									</FormField>
+									<FormField v-slot="{ id }" label="Street *">
+										<input
+											:id="id"
+											v-model="address.address_line1"
+											type="text"
+											class="field"
+											placeholder="12 Avinashi Road"
+										/>
+									</FormField>
+									<FormField v-slot="{ id }" label="Area">
+										<input
+											:id="id"
+											v-model="address.address_line2"
+											type="text"
+											class="field"
+											placeholder="Near the bus stand"
+										/>
+									</FormField>
+								</div>
+							</template>
+						</FormCard>
+
+						<!-- the contact: only what is still open about it -->
+						<FormCard v-if="asksContact">
+							<h2 class="text-base font-semibold text-ink-gray-9">Contact</h2>
+							<FormField
+								v-if="askMobile"
+								v-slot="{ id }"
+								label="Mobile"
+								:hint="`${contactName} has no mobile number yet.`"
+							>
+								<MobileInput :id="id" v-model="contact.values.mobile_no" />
+							</FormField>
+							<div v-if="contact.values.email" class="flex flex-col gap-2">
+								<p class="text-base text-ink-gray-9 [overflow-wrap:anywhere]">
+									{{ contact.values.email }}
+									<span v-if="emailVerified" class="text-sm text-ink-green-7">
+										· checked</span
+									>
+								</p>
+								<template v-if="needsEmailCode">
+									<p class="text-sm text-ink-gray-6">
+										{{
+											codeSent
+												? "Type the 6-digit code sent to this email."
+												: "Check this email with a code, or leave it out."
+										}}
+									</p>
+									<div v-if="codeSent" class="flex gap-2">
+										<input
+											v-model="code"
+											type="text"
+											inputmode="numeric"
+											maxlength="6"
+											autocomplete="one-time-code"
+											aria-label="Code from the email"
+											class="field flex-1 tabular-nums"
+											placeholder="6-digit code"
+										/>
+										<Button
+											variant="solid"
+											size="lg"
+											class="btn-lg shrink-0"
+											:disabled="code.trim().length < 6"
+											:loading="verifying"
+											@click="verifyCode"
+										>
+											Verify
+										</Button>
+									</div>
+									<div class="flex flex-wrap gap-2">
+										<Button :loading="sending" @click="sendCode">
+											{{ codeSent ? "Send again" : "Send the code" }}
+										</Button>
+										<Button variant="ghost" @click="leaveEmailOut">
+											Leave the email out
+										</Button>
+									</div>
 									<p
-										v-if="org.mode === 'existing' && org.existing"
-										class="text-sm text-ink-gray-6"
+										v-if="codeError"
+										role="alert"
+										class="text-sm text-ink-red-7"
 									>
-										Joins the CRM organisation {{ org.existing }}.
-									</p>
-									<div
-										v-if="orgQuestions.length"
-										class="grid items-start gap-4 md:grid-cols-2"
-									>
-										<QuestionPicker
-											v-for="question in orgQuestions"
-											:key="question.question_key"
-											v-model="answers"
-											:question="question"
-										/>
-									</div>
-
-									<!-- the customer's address: from the GST portal, or typed from the pincode -->
-									<section
-										v-if="fromPortal"
-										class="panel flex flex-col gap-1 p-4"
-									>
-										<p class="text-sm font-medium text-ink-gray-6">
-											Address (GST portal)
-										</p>
-										<p class="text-base text-ink-gray-9">
-											{{ addressLine(address) }}
-										</p>
-									</section>
-									<template v-else-if="needsAddress">
-										<h2 class="pt-1 text-base font-semibold text-ink-gray-9">
-											Address
-										</h2>
-										<div class="grid items-start gap-4 md:grid-cols-2">
-											<FormField
-												v-slot="{ id }"
-												label="Pincode *"
-												:hint="pincodeNote"
-											>
-												<input
-													:id="id"
-													v-model="address.pincode"
-													type="text"
-													inputmode="numeric"
-													maxlength="6"
-													class="field tabular-nums"
-													placeholder="641604"
-												/>
-											</FormField>
-											<FormField v-slot="{ id }" label="City *">
-												<input
-													:id="id"
-													v-model="address.city"
-													type="text"
-													class="field"
-													:list="
-														cities.length ? `${id}-cities` : undefined
-													"
-													placeholder="Tiruppur"
-												/>
-												<datalist
-													v-if="cities.length"
-													:id="`${id}-cities`"
-												>
-													<option
-														v-for="city in cities"
-														:key="city"
-														:value="city"
-													/>
-												</datalist>
-											</FormField>
-											<FormField v-slot="{ id }" label="State *">
-												<SelectField
-													:id="id"
-													v-model="address.state"
-													:options="states"
-													label="State"
-													placeholder="Pick the state"
-												/>
-											</FormField>
-											<FormField v-slot="{ id }" label="Street *">
-												<input
-													:id="id"
-													v-model="address.address_line1"
-													type="text"
-													class="field"
-													placeholder="12 Avinashi Road"
-												/>
-											</FormField>
-											<FormField v-slot="{ id }" label="Area">
-												<input
-													:id="id"
-													v-model="address.address_line2"
-													type="text"
-													class="field"
-													placeholder="Near the bus stand"
-												/>
-											</FormField>
-										</div>
-									</template>
-								</template>
-
-								<!-- 3. the contact: questions, and the email code -->
-								<template v-else-if="step === 'contact'">
-									<section class="panel flex items-center gap-3 p-4">
-										<InitialsAvatar :name="contactName" size="sm" />
-										<span class="flex min-w-0 flex-col">
-											<span class="truncate text-base text-ink-gray-9">{{
-												contactName
-											}}</span>
-											<span class="truncate text-sm text-ink-gray-6">{{
-												[contactValues.mobile_no, contactValues.email]
-													.filter(Boolean)
-													.join(" · ")
-											}}</span>
-										</span>
-									</section>
-									<div
-										v-if="contactQuestions.length"
-										class="grid items-start gap-4 md:grid-cols-2"
-									>
-										<QuestionPicker
-											v-for="question in contactQuestions"
-											:key="question.question_key"
-											v-model="contactAnswers"
-											:question="question"
-										/>
-									</div>
-									<section
-										v-if="needsEmailCode"
-										class="panel flex flex-col gap-3 p-4"
-									>
-										<p class="text-base text-ink-gray-9">
-											Check the email {{ contactValues.email }} with a code
-											before converting.
-										</p>
-										<div v-if="codeSent" class="flex gap-2">
-											<input
-												v-model="code"
-												type="text"
-												inputmode="numeric"
-												maxlength="6"
-												autocomplete="one-time-code"
-												aria-label="Code from the email"
-												class="field flex-1 tabular-nums"
-												placeholder="6-digit code"
-											/>
-											<Button
-												variant="solid"
-												size="lg"
-												class="btn-lg shrink-0"
-												:disabled="code.trim().length < 6"
-												:loading="verifying"
-												@click="verifyCode"
-											>
-												Verify
-											</Button>
-										</div>
-										<div class="flex flex-wrap gap-2">
-											<Button :loading="sending" @click="sendCode">
-												{{ codeSent ? "Send again" : "Send the code" }}
-											</Button>
-											<Button
-												variant="ghost"
-												@click="contactValues.email = ''"
-											>
-												Leave the email out
-											</Button>
-										</div>
-										<p
-											v-if="codeError"
-											role="alert"
-											class="text-sm text-ink-red-7"
-										>
-											{{ codeError }}
-										</p>
-									</section>
-									<p v-else-if="emailVerified" class="text-sm text-ink-green-7">
-										Email checked.
+										{{ codeError }}
 									</p>
 								</template>
+							</div>
+							<p v-else-if="leftOut" class="text-sm text-ink-gray-6">
+								{{ leftOut }} is left out.
+								<button
+									type="button"
+									class="font-medium text-brand-ink underline"
+									@click="contact.values.email = leftOut"
+								>
+									Put it back
+								</button>
+							</p>
+							<div
+								v-if="asksContactQuestions"
+								class="grid items-start gap-4 md:grid-cols-2"
+							>
+								<QuestionPicker
+									v-for="question in contactQuestions"
+									:key="question.question_key"
+									v-model="contactAnswers"
+									:question="question"
+								/>
+							</div>
+						</FormCard>
 
-								<!-- 4. review: what the deal still needs first, then one aligned summary per part -->
-								<template v-else>
-									<section v-if="dealFields.length" class="flex flex-col gap-2">
-										<h2
-											class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5"
-										>
-											Deal
-										</h2>
-										<FormField
-											v-for="field in dealFields"
-											:key="field.fieldname"
-											v-slot="{ id }"
-											:label="`${field.label || field.fieldname} *`"
-										>
-											<SelectField
-												v-if="field.options === 'CRM Deal Status'"
-												:id="id"
-												v-model="dealValues[field.fieldname]"
-												:options="ctx.deal_statuses.map((s) => s.name)"
-												:label="field.label || 'Status'"
-											/>
-											<DateField
-												v-else-if="field.fieldtype === 'Date'"
-												:id="id"
-												v-model="dealValues[field.fieldname]"
-												:min="today"
-												:label="field.label || field.fieldname"
-												clearable
-											/>
-											<input
-												v-else
-												:id="id"
-												v-model="dealValues[field.fieldname]"
-												class="field"
-											/>
-										</FormField>
-									</section>
-									<section
-										v-for="part in reviewSections"
-										:key="part.title"
-										class="flex flex-col gap-2"
+						<!-- what the deal needs and the lead doesn't say -->
+						<FormCard v-if="dealFields.length">
+							<h2 class="text-base font-semibold text-ink-gray-9">Deal</h2>
+							<div class="grid items-start gap-4 md:grid-cols-2">
+								<FormField
+									v-for="field in dealFields"
+									:key="field.fieldname"
+									v-slot="{ id }"
+									:label="`${field.label || field.fieldname} *`"
+								>
+									<SelectField
+										v-if="field.options === 'CRM Deal Status'"
+										:id="id"
+										v-model="dealValues[field.fieldname]"
+										:options="ctx.deal_statuses.map((s) => s.name)"
+										:label="field.label || 'Status'"
+									/>
+									<DateField
+										v-else-if="field.fieldtype === 'Date'"
+										:id="id"
+										v-model="dealValues[field.fieldname]"
+										:min="today"
+										:label="field.label || field.fieldname"
+										clearable
+									/>
+									<input
+										v-else
+										:id="id"
+										v-model="dealValues[field.fieldname]"
+										class="field"
+									/>
+								</FormField>
+							</div>
+						</FormCard>
+					</div>
+
+					<!-- everything that is saved, as it stands: read it before converting -->
+					<div>
+						<FormCard>
+							<h2 class="text-base font-semibold text-ink-gray-9">
+								What will be saved
+							</h2>
+							<section
+								v-for="part in reviewSections"
+								:key="part.title"
+								class="flex flex-col gap-1.5 border-t border-outline-gray-1 pt-3"
+							>
+								<h3 class="text-sm font-semibold text-ink-gray-7">
+									{{ part.title }}
+								</h3>
+								<dl class="flex flex-col gap-1.5">
+									<div
+										v-for="row in part.rows"
+										:key="row.label"
+										class="grid grid-cols-[6.5rem_1fr] items-baseline gap-3"
 									>
-										<h2
-											class="text-xs font-semibold uppercase tracking-wide text-ink-gray-5"
-										>
-											{{ part.title }}
-										</h2>
-										<dl class="panel flex flex-col">
-											<div
-												v-for="row in part.rows"
-												:key="row.label"
-												class="grid grid-cols-[8.5rem_1fr] items-baseline gap-3 border-t border-outline-gray-1 px-4 py-2.5 first:border-t-0"
-											>
-												<dt class="text-sm text-ink-gray-6">
-													{{ row.label }}
-												</dt>
-												<dd
-													class="min-w-0 break-words text-base text-ink-gray-9"
-												>
-													{{ row.value }}
-												</dd>
-											</div>
-										</dl>
-									</section>
-								</template>
-							</FormCard>
-						</div>
-						<div v-if="isRoomy && known.length">
-							<FormCard :title="forLead ? 'From the lead' : 'From the deal'">
-								<dl class="flex flex-col gap-3">
-									<div v-for="row in known" :key="row.label" class="min-w-0">
 										<dt class="text-sm text-ink-gray-6">{{ row.label }}</dt>
-										<dd class="break-words text-base text-ink-gray-9">
-											{{ row.value }}
+										<dd
+											class="min-w-0 whitespace-pre-line text-base [overflow-wrap:anywhere]"
+											:class="
+												row.value ? 'text-ink-gray-9' : 'text-ink-amber-8'
+											"
+										>
+											{{ row.value || "Not given" }}
 										</dd>
 									</div>
 								</dl>
-							</FormCard>
-						</div>
-					</div>
-				</div>
-			</template>
-		</PageBody>
-
-		<footer
-			v-if="ready && !followUp"
-			class="safe-bottom shrink-0 border-t border-outline-gray-1 bg-surface-base"
-		>
-			<div class="page-frame">
-				<div
-					class="page-col flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
-				>
-					<p
-						v-if="error"
-						role="alert"
-						class="text-center text-sm text-ink-red-7 md:text-left"
-					>
-						{{ error }}
-					</p>
-					<p
-						v-else-if="problems.length"
-						class="text-center text-sm text-ink-gray-5 md:text-left"
-					>
-						{{ problems[0] }}
-					</p>
-					<p
-						v-else-if="step === 'review'"
-						class="text-center text-sm text-ink-gray-5 md:text-left"
-					>
-						{{ finishNote }}
-					</p>
-					<div class="flex gap-2 md:ml-auto md:shrink-0">
-						<Button
-							v-if="stepIndex > 0"
-							size="lg"
-							class="btn-lg"
-							@click="stepIndex -= 1"
-						>
-							Back
-						</Button>
-						<Button
-							variant="solid"
-							size="lg"
-							class="btn-lg flex-1 md:min-w-44"
-							:disabled="problems.length > 0"
-							:loading="saving"
-							@click="step === 'review' ? finish() : (stepIndex += 1)"
-						>
-							{{ step === "review" ? finishLabel : "Next" }}
-						</Button>
+							</section>
+						</FormCard>
 					</div>
 				</div>
 			</div>
-		</footer>
+		</PageBody>
+
+		<FormFooter
+			v-if="ready && !followUp"
+			wide
+			:label="finishLabel"
+			:note="footerNote"
+			:error="error"
+			:disabled="problems.length > 0"
+			:loading="saving"
+			@submit="finish"
+		/>
 	</div>
 </template>
 
@@ -595,12 +485,16 @@ import { useRoute, useRouter } from "vue-router";
 import DateField from "@/components/DateField.vue";
 import FormCard from "@/components/FormCard.vue";
 import FormField from "@/components/FormField.vue";
+import FormFooter from "@/components/FormFooter.vue";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import MobileInput from "@/components/MobileInput.vue";
 import PageBody from "@/components/PageBody.vue";
 import QuestionPicker from "@/components/QuestionPicker.vue";
 import SelectField from "@/components/SelectField.vue";
 import { isRoomy } from "@/desktop";
 import { errorText, get, post } from "@/utils/api";
+import { quantity } from "@/utils/format";
+import { mobileProblem } from "@/utils/phone";
 import {
 	CUSTOMER_TYPE,
 	GST_GATE,
@@ -612,6 +506,8 @@ import {
 	visibleQuestions,
 } from "@/utils/wizard";
 
+// One page: the customer, what is still open about the contact, what the deal needs, and beside it all
+// that will be saved. A part shows only while it has something to ask.
 // Two uses: a lead becoming a deal (/lead/:name/convert), and a deal made without an ERPNext
 // customer (/deal/:name/customer, then on to the quote or order in ?next=).
 const props = defineProps({ name: { type: String, required: true } });
@@ -623,7 +519,6 @@ const loading = ref(true);
 const loadError = ref("");
 const ready = ref(false);
 const ctx = ref(null);
-const stepIndex = ref(0);
 const saving = ref(false);
 const error = ref("");
 const followUp = ref(null);
@@ -641,6 +536,14 @@ const gstin = reactive({
 	registered: null,
 });
 const org = reactive({ mode: "new", existing: "", values: {} });
+// customers the lead may already be, and that the salesperson said it is none of them
+const leadMatches = ref([]);
+const pickedNew = ref(false);
+// the lead's own products, which go to the deal; null while unknown
+const products = ref(null);
+// asked for only when the lead has none; stays while it is typed
+const askMobile = ref(false);
+const leftOut = ref("");
 const contact = reactive({ mode: "new", existing: "", values: {} });
 const answers = ref({});
 const contactAnswers = ref({});
@@ -668,32 +571,30 @@ const codeError = ref("");
 
 const setup = computed(() => (forLead ? ctx.value?.customer : ctx.value?.setup) || {});
 const title = computed(() => (forLead ? "Convert to deal" : "Set up the customer"));
-const subtitle = computed(() => {
-	const who = forLead ? ctx.value?.lead?.lead_name : ctx.value?.deal?.organization;
-	return [who, ready.value && `step ${stepIndex.value + 1} of ${steps.value.length}`]
-		.filter(Boolean)
-		.join(" · ");
-});
+const subtitle = computed(
+	() => (forLead ? ctx.value?.lead?.lead_name : ctx.value?.deal?.organization) || ""
+);
 const kinds = computed(() => [
-	{
-		value: "gstin",
-		label: "Has GSTIN",
-		description: "Name and address come from the GST portal",
-	},
-	{
-		value: "business",
-		label: "Business, no GSTIN",
-		description: "Unregistered: you type the address",
-	},
+	{ value: "gstin", label: "Has GSTIN" },
+	{ value: "business", label: "Business, no GSTIN" },
 	...(hasOption(CUSTOMER_TYPE, "individual")
-		? [{ value: "individual", label: "Individual", description: "A person, not a business" }]
+		? [{ value: "individual", label: "Individual" }]
 		: []),
 ]);
 
 const existingCustomer = computed(() => gstin.customer);
 const fromPortal = computed(() => kind.value === "gstin" && Boolean(gstin.registered));
 const needsAddress = computed(() => kind.value !== "gstin" && !gstin.customer);
-const contactValues = computed(() => contact.values);
+// matches are shown and none is picked yet
+const undecided = computed(
+	() => !gstin.checked && gstin.existing.length > 0 && !gstin.customer && !gstin.newCustomer
+);
+const asksKind = computed(
+	() => !loadingMatches.value && !undecided.value && (!gstin.customer || Boolean(gstin.checked))
+);
+const asksDetails = computed(
+	() => asksKind.value && !gstin.customer && (kind.value !== "gstin" || fromPortal.value)
+);
 const contactName = computed(
 	() =>
 		[contact.values.first_name, contact.values.last_name].filter(Boolean).join(" ") ||
@@ -721,42 +622,27 @@ const contactQuestions = computed(() =>
 	visibleQuestions(setup.value.contact_questions, contactAnswers.value)
 );
 
-const steps = computed(() => {
-	const list = [{ key: "business", label: "Business" }];
-	if (!existingCustomer.value) list.push({ key: "details", label: "Details" });
-	const contactStep =
-		(!existingCustomer.value && contactQuestions.value.length) ||
-		(forLead && contact.mode === "new");
-	if (contactStep) list.push({ key: "contact", label: "Contact" });
-	list.push({ key: "review", label: "Review" });
-	return list;
-});
-const step = computed(() => steps.value[Math.min(stepIndex.value, steps.value.length - 1)].key);
-
-// the step's card on a tablet or laptop
-const STEP_TITLES = {
-	business: "What kind of customer is it?",
-	details: "Customer details",
-	contact: "Contact",
-	review: "Check and finish",
-};
-const stepTitle = computed(() => STEP_TITLES[step.value]);
-// what the lead or deal already says, to read beside the questions
-const known = computed(() => {
-	const from = (forLead ? ctx.value?.lead : ctx.value?.deal) || {};
-	return [
-		{ label: "Name", value: from.lead_name },
-		{ label: "Company", value: from.organization },
-		{ label: "Mobile", value: from.mobile_no },
-		{ label: "Email", value: from.email },
-		{ label: "GSTIN", value: from.custom_gstin || from.gstin },
-	].filter((row) => row.value);
-});
+const asksContactQuestions = computed(
+	() => !existingCustomer.value && contactQuestions.value.length > 0
+);
+const asksContact = computed(
+	() =>
+		asksContactQuestions.value ||
+		(forLead &&
+			!madeDeal.value &&
+			contact.mode === "new" &&
+			Boolean(askMobile.value || contact.values.email || leftOut.value))
+);
 
 const canCheck = computed(() => GSTIN_FORMAT.test(normGstin(gstin.value)));
 const inactive = computed(() => {
 	const status = (gstin.registered?.status || "").toLowerCase();
 	return Boolean(status) && status !== "active";
+});
+const gstinHint = computed(() => {
+	if (checking.value) return "Checking on the GST portal…";
+	if (gstin.registered) return "Name and address filled in from the GST portal.";
+	return gstin.checked ? "" : "The name and address fill in from it.";
 });
 const cities = computed(() => pincodeInfo.value?.cities || []);
 const states = computed(() => {
@@ -774,29 +660,30 @@ const today = dayjs().format("YYYY-MM-DD");
 
 // the deal's required fields the lead doesn't fill
 const dealFields = computed(() =>
-	forLead
+	// a deal already made has them
+	forLead && !madeDeal.value
 		? flatten(ctx.value?.deal_layout).filter(
 				(f) => f.reqd && !(ctx.value.deal_defaults || {})[f.fieldname]
 		  )
 		: []
 );
 
+// everything still missing, in the page's order
 const problems = computed(() => {
 	const list = [];
-	if (step.value === "business") {
-		// a customer found by the lead's number or name needs no GSTIN
-		const pickedFromLead = Boolean(gstin.customer) && !gstin.checked;
-		if (pickedFromLead) return list;
-		if (loadingMatches.value) list.push("Looking for matching customers…");
-		else if (kind.value === "gstin") {
-			if (!canCheck.value) list.push("Type the 15-character GSTIN, or pick another kind.");
-			else if (gstin.checked !== normGstin(gstin.value))
-				list.push("Check the GSTIN to go on.");
-			else if (gstin.existing.length && !gstin.customer) list.push("Pick the customer.");
-		} else if (gstin.existing.length && !gstin.customer && !gstin.newCustomer)
-			list.push("Pick the customer, or “A new customer”.");
-	}
-	if (step.value === "details") {
+	if (loadingMatches.value) list.push("Looking for matching customers…");
+	else if (undecided.value) list.push("Pick the customer, or a new one.");
+	else if (gstin.checked && gstin.existing.length && !gstin.customer)
+		list.push("Pick the customer.");
+	else if (asksKind.value && kind.value === "gstin" && !gstin.checked)
+		list.push(
+			checking.value
+				? "Checking the GSTIN…"
+				: checkError.value
+				? "The GSTIN isn't checked yet."
+				: "Type the 15-character GSTIN, or pick another kind."
+		);
+	if (asksDetails.value) {
 		if (kind.value !== "individual" && !(org.values.organization || "").trim())
 			list.push("Type the company name.");
 		for (const q of unansweredMandatory(setup.value.organization_questions, answers.value))
@@ -810,15 +697,25 @@ const problems = computed(() => {
 			])
 				if (!(address[field] || "").trim()) list.push(`Type the ${label}.`);
 	}
-	if (step.value === "contact") {
-		for (const q of unansweredMandatory(setup.value.contact_questions, contactAnswers.value))
-			list.push(`Answer “${q.label}”.`);
+	if (asksContact.value) {
+		if (askMobile.value && mobileProblem(contact.values.mobile_no))
+			list.push("Correct the mobile number, or leave it empty.");
 		if (needsEmailCode.value) list.push("Check the email with the code, or leave it out.");
+		if (asksContactQuestions.value)
+			for (const q of unansweredMandatory(
+				setup.value.contact_questions,
+				contactAnswers.value
+			))
+				list.push(`Answer “${q.label}”.`);
 	}
-	if (step.value === "review")
-		for (const f of dealFields.value)
-			if (!dealValues[f.fieldname]) list.push(`Pick the deal's ${f.label || f.fieldname}.`);
+	for (const f of dealFields.value)
+		if (!dealValues[f.fieldname]) list.push(`Fill in ${f.label || f.fieldname}.`);
 	return list;
+});
+const footerNote = computed(() => {
+	const [first, ...rest] = problems.value;
+	if (!first) return finishNote.value;
+	return rest.length ? `${first} ${rest.length} more to fill in.` : first;
 });
 
 const finishLabel = computed(() => {
@@ -847,11 +744,11 @@ const reviewSections = computed(() => {
 	const chosen = gstin.existing.find((c) => c.customer === gstin.customer);
 	const contactRows = [
 		{ label: "Name", value: contactName.value },
-		{ label: "Mobile", value: contact.values.mobile_no },
+		{ label: "Mobile", value: contact.values.mobile_no || contact.values.phone },
 		{ label: "Email", value: contact.values.email },
-		...answerRows(contactQuestions.value, contactAnswers.value),
-	].filter((row) => row.value);
-	if (chosen) return existingCustomerSections(chosen, contactRows);
+		...(chosen ? [] : answerRows(contactQuestions.value, contactAnswers.value)),
+	];
+	if (chosen) return [...existingCustomerSections(chosen, contactRows), ...dealSections()];
 	const questions = visibleQuestions(setup.value.organization_questions, answers.value);
 	const onAddress = (q) => q.target_doctype === "Address";
 	return [
@@ -863,23 +760,53 @@ const reviewSections = computed(() => {
 					value:
 						kind.value === "individual" ? contactName.value : org.values.organization,
 				},
-				{ label: "GSTIN", value: kind.value === "gstin" && gstin.checked },
+				...(kind.value === "individual" ? [] : [{ label: "GSTIN", value: gstin.checked }]),
 				...answerRows(
 					questions.filter((q) => !onAddress(q)),
 					answers.value
 				),
-			].filter((row) => row.value),
-		},
-		{
-			title: "Address",
-			rows: [
 				{ label: "Address", value: addressLine(address) },
 				...answerRows(questions.filter(onAddress), answers.value),
-			].filter((row) => row.value),
+			],
 		},
 		{ title: "Contact", rows: contactRows },
-	].filter((part) => part.rows.length);
+		...dealSections(),
+	];
 });
+
+// the deal's own values, and what comes along from the lead
+function dealSections() {
+	if (!forLead) return [];
+	const lead = ctx.value.lead;
+	const rows = dealFields.value.map((field) => ({
+		label: field.label || field.fieldname,
+		value:
+			field.fieldtype === "Date" && dealValues[field.fieldname]
+				? dayjs(dealValues[field.fieldname]).format("D MMM YYYY")
+				: dealValues[field.fieldname],
+	}));
+	if (products.value)
+		rows.push({
+			label: "Products",
+			value: products.value
+				.map((line) =>
+					[
+						[line.fabric || line.item_name, line.colour].filter(Boolean).join(" "),
+						line.qty && quantity(line.qty, line.uom),
+					]
+						.filter(Boolean)
+						.join(" · ")
+				)
+				.join("\n"),
+		});
+	rows.push(
+		...[
+			{ label: "Source", value: lead.source },
+			{ label: "Territory", value: lead.territory },
+		].filter((row) => row.value)
+	);
+	return [{ title: "Deal", rows }];
+}
 
 // An existing customer: the deal takes its details and its main contact (sales_one/deal_customer.py);
 // the lead's person stays on the deal as a second contact.
@@ -912,7 +839,7 @@ function existingCustomerSections(chosen, contactRows) {
 			].filter((row) => row.value),
 		});
 	sections.push({ title: main ? "Also on the deal" : "Contact", rows: contactRows });
-	return sections.filter((part) => part.rows.length);
+	return sections;
 }
 
 const norm = (v) =>
@@ -994,14 +921,36 @@ function start() {
 		};
 		contact.mode = "existing";
 	}
+	askMobile.value =
+		forLead &&
+		contact.mode === "new" &&
+		"mobile_no" in contact.values &&
+		!contact.values.mobile_no &&
+		!contact.values.phone;
 	answerCustomerType();
+	if (forLead) loadProducts();
+	else gstin.newCustomer = true;
 	ready.value = true;
 	// the GSTIN typed on the lead: checked straight away, so the portal's name and address fill in
 	const leadGstin = forLead ? c.lead.custom_gstin : c.deal.gstin;
-	if (leadGstin) {
-		gstin.value = leadGstin;
-		if (canCheck.value) checkGstin();
-	} else if (forLead) findLeadCustomer();
+	if (leadGstin) gstin.value = leadGstin;
+	if (forLead && !canCheck.value) findLeadCustomer();
+}
+
+async function loadProducts() {
+	try {
+		products.value = await get("sales_one.api.create.get_record_products", {
+			doctype: "CRM Lead",
+			name: props.name,
+		});
+	} catch {
+		/* the summary leaves them out; they go to the deal all the same */
+	}
+}
+
+function leaveEmailOut() {
+	leftOut.value = contact.values.email;
+	contact.values.email = "";
 }
 
 // A lead with no GSTIN: customers with the lead's mobile number or company name are shown at once,
@@ -1013,11 +962,13 @@ async function findLeadCustomer() {
 		const rows = await get("pranera_crm.erpnext_customer.customers_for_lead", {
 			lead: props.name,
 		});
-		if (gstin.checked || gstin.existing.length) return;
+		if (gstin.checked) return;
+		leadMatches.value = rows;
 		gstin.existing = rows;
 		const byMobile = rows.filter((row) => row.matched_by === "mobile");
 		const clear = rows.length === 1 ? rows[0] : byMobile.length === 1 ? byMobile[0] : null;
 		if (clear) chooseCustomer(clear.customer);
+		else if (!rows.length) chooseCustomer("");
 	} catch (e) {
 		checkError.value = errorText(e, "Matching customers couldn't be looked up.");
 	} finally {
@@ -1033,9 +984,9 @@ function answerCustomerType() {
 function resetCheck() {
 	Object.assign(gstin, {
 		checked: "",
-		existing: [],
+		existing: leadMatches.value,
 		customer: "",
-		newCustomer: false,
+		newCustomer: pickedNew.value || !leadMatches.value.length,
 		registered: null,
 	});
 	checkError.value = "";
@@ -1046,45 +997,36 @@ function setKind(value) {
 	kind.value = value;
 	resetCheck();
 	answerCustomerType();
-	if (value !== "gstin") loadMatches();
+	if (gstin.newCustomer) unregistered();
+	// back to the GSTIN typed before
+	else if (canCheck.value) checkGstin();
 }
 
-// No GSTIN: customers the lead may already be (its mobile number or company name).
-async function loadMatches() {
-	if (!forLead) return chooseCustomer("");
-	loadingMatches.value = true;
-	try {
-		gstin.existing = await get("pranera_crm.erpnext_customer.customers_for_lead", {
-			lead: props.name,
-		});
-		if (!gstin.existing.length) chooseCustomer("");
-	} catch (e) {
-		checkError.value = errorText(e, "Matching customers couldn't be looked up.");
-	} finally {
-		loadingMatches.value = false;
-	}
+// a new customer without a GSTIN
+function unregistered() {
+	if (kind.value === "gstin") return canCheck.value && checkGstin();
+	if (hasOption(GST_GATE, "no") && answers.value[GST_GATE] !== "outside")
+		answers.value[GST_GATE] = "no";
+	address.gstin = "";
 }
 
 function chooseCustomer(customer) {
 	gstin.customer = customer;
 	gstin.newCustomer = !customer;
-	if (
-		!customer &&
-		kind.value !== "gstin" &&
-		hasOption(GST_GATE, "no") &&
-		answers.value[GST_GATE] !== "outside"
-	)
-		answers.value[GST_GATE] = "no";
-	if (!customer) address.gstin = "";
+	if (gstin.checked) return;
+	pickedNew.value = !customer;
+	if (!customer) unregistered();
 }
 
 async function checkGstin() {
+	if (checking.value) return;
+	const asked = normGstin(gstin.value);
+	const stale = () => kind.value !== "gstin" || normGstin(gstin.value) !== asked;
 	checking.value = true;
 	checkError.value = "";
 	try {
-		const result = await post("sales_one.api.create.check_customer_gstin", {
-			gstin: normGstin(gstin.value),
-		});
+		const result = await post("sales_one.api.create.check_customer_gstin", { gstin: asked });
+		if (stale()) return;
 		Object.assign(gstin, {
 			value: result.gstin,
 			checked: result.gstin,
@@ -1101,10 +1043,13 @@ async function checkGstin() {
 			Object.assign(address, { ...result.registered.address, gstin: result.gstin });
 		}
 	} catch (e) {
+		if (stale()) return;
 		resetCheck();
 		checkError.value = errorText(e, "The GSTIN couldn't be checked. Try again.");
 	} finally {
 		checking.value = false;
+		// another whole GSTIN was typed meanwhile
+		if (stale() && kind.value === "gstin" && canCheck.value) checkGstin();
 	}
 }
 
@@ -1125,7 +1070,11 @@ watch(
 watch(
 	() => normGstin(gstin.value),
 	(value) => {
-		if (gstin.checked && gstin.checked !== value) resetCheck();
+		if (gstin.checked === value) return;
+		if (gstin.checked) resetCheck();
+		checkError.value = "";
+		// a whole GSTIN is looked up at once
+		if (kind.value === "gstin" && canCheck.value) checkGstin();
 	}
 );
 
@@ -1224,7 +1173,7 @@ async function finish() {
 	error.value = "";
 	try {
 		if (!forLead) await finishDeal(false);
-		else if (madeDeal.value) await setUpCustomer(false);
+		else if (madeDeal.value) await finishDeal(false);
 		else await convert();
 	} catch (e) {
 		error.value = errorText(e, "That didn't go through. Try again.");
@@ -1240,6 +1189,7 @@ async function convert() {
 				deal: cleaned(dealValues),
 				customer: existingCustomer.value,
 				existing_contact: contact.mode === "existing" ? contact.existing : "",
+				lead_updates: contact.mode === "new" ? contact.values : {},
 		  })
 		: await convertForNewCustomer();
 	madeDeal.value = result.deal;
@@ -1280,15 +1230,16 @@ async function setPickedStatus() {
 }
 
 async function finishDeal(confirm) {
+	const deal = forLead ? madeDeal.value : props.name;
 	if (existingCustomer.value) {
 		await post("sales_one.api.create.link_deal_customer", {
-			deal: props.name,
+			deal,
 			customer: existingCustomer.value,
 		});
 		toast.success("Customer linked");
-		return goNext();
+		return forLead ? openDeal(deal, true, true) : goNext();
 	}
-	madeDeal.value = props.name;
+	madeDeal.value = deal;
 	await setUpCustomer(confirm);
 }
 
@@ -1323,11 +1274,6 @@ function settle(result) {
 		toast.success(forLead ? `Converted to ${result.deal}` : "Customer set up");
 		openDeal(result.deal, true, forLead);
 	}
-}
-
-function editAgain() {
-	followUp.value = null;
-	stepIndex.value = 0;
 }
 
 // converted: the deal asks for its next follow-up when the lead had none to carry over (Record.vue)

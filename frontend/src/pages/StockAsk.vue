@@ -53,7 +53,7 @@
 					:answer="turn"
 					:actions="index === lastAnswer"
 					@reply="draftReply(turn)"
-					@quote="(item) => addToQuotation(turn, item)"
+					@deal="(item) => startDeal(turn, item)"
 					@alternatives="showAlternatives(turn)"
 					@mto="requestMto(turn)"
 				/>
@@ -227,9 +227,9 @@ function requestMto(answer) {
 	router.push(requestRoute("mto", answer, answer.asked));
 }
 
-function addToQuotation(answer, item) {
+function startDeal(answer, item) {
 	router.push({
-		name: "NewQuotation",
+		name: "NewDeal",
 		query: { item, qty: answer.asked || undefined },
 	});
 }

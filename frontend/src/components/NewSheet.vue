@@ -16,7 +16,6 @@
 					>
 						<LucideUserPlus v-if="action.kind === 'lead'" class="size-5" />
 						<LucideHandshake v-else-if="action.kind === 'deal'" class="size-5" />
-						<LucideFileText v-else-if="action.kind === 'quotation'" class="size-5" />
 						<LucideCalendarClock
 							v-else-if="action.kind === 'follow-up'"
 							class="size-5"

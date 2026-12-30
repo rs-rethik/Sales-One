@@ -51,6 +51,7 @@ export function rateHint(line) {
 	const billed = line.last_billed;
 	if (line.rate == null) return "Type the rate";
 	if (billed) return `Last billed ${rupees(billed.rate)} · ${shortDate(billed.date)}`;
+	if (line.list_rate && Number(line.rate) === Number(line.list_rate)) return "Price list rate";
 	return "Typed by you";
 }
 
