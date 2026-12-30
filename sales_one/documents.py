@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
-from sales_one import order_invoices, order_progress, scope, stock
+from sales_one import order_details, order_invoices, order_progress, scope, stock
 
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
@@ -42,7 +42,8 @@ def document(doctype: str, name: str) -> dict:
 		"taxes": doc.total_taxes_and_charges,
 		"grand_total": doc.grand_total,
 		"progress": None if is_quotation else order_progress.of_order(doc),
-		"per_billed": doc.get("per_billed"),
+		"tax_lines": _tax_lines(doc),
+		"details": None if is_quotation else order_details.of(doc),
 		"desk_url": doc.get_url(),
 		"lines": _lines(doc.items, is_quotation),
 		"links": _links(doc),
@@ -98,7 +99,22 @@ def _line(row, is_quotation: bool, item: dict) -> dict:
 		# what is left to order, in the line's own unit (ERPNext keeps ordered_qty in stock units)
 		left = flt(row.stock_qty) - flt(row.ordered_qty)
 		line["left_to_order"] = max(left, 0) / (flt(row.conversion_factor) or 1)
+	else:
+		line.update(order_details.line(row))
 	return line
+
+
+def _tax_lines(doc) -> list[dict]:
+	"""Each tax with an amount, without the company's short name after it."""
+	suffix = " - " + (frappe.get_cached_value("Company", doc.company, "abbr") or "") if doc.company else ""
+	return [
+		{
+			"label": (tax.description or tax.account_head or "").removesuffix(suffix),
+			"amount": flt(tax.tax_amount_after_discount_amount),
+		}
+		for tax in doc.taxes
+		if flt(tax.tax_amount_after_discount_amount)
+	]
 
 
 def _links(doc) -> list[dict]:

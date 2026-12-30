@@ -95,6 +95,7 @@ def progress(lines: list[dict], invoiced: list[dict], order: dict) -> dict:
 		shares.append((ordered, 100 if complete else max(share, 0)))
 		out.append(
 			{
+				"name": line["name"],
 				"item_code": line["item_code"],
 				"item_name": line["item_name"],
 				"commercial_name": line.get("commercial_name"),

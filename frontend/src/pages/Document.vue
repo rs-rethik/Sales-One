@@ -9,19 +9,25 @@
 			:width="isRoomy ? 'lg' : 'sm'"
 		>
 			<template v-if="doc" #badge><StatusBadge :badge="docBadge(doc)" large /></template>
+			<template v-if="doc" #actions>
+				<Button size="lg" class="btn-lg" @click="printOpen = true">
+					<template #prefix><LucidePrinter class="size-4" /></template>
+					Print preview
+				</Button>
+			</template>
 			<SkeletonRows v-if="loading && !doc" :avatar="false" :rows="4" />
 			<div v-else-if="error && !doc" class="panel flex flex-col items-start gap-3 p-5">
 				<p class="text-base text-ink-gray-8">{{ error }}</p>
 				<Button @click="load">Try again</Button>
 			</div>
 
-			<!-- on a laptop the document as it prints sits beside its details -->
+			<!-- on a laptop its items, with the rest beside them -->
 			<div
 				v-else-if="doc"
-				class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
+				class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"
 			>
 				<div class="flex min-w-0 flex-col gap-4">
-					<p class="text-sm text-ink-gray-6">{{ dateLine }}</p>
+					<p v-if="!isOrder" class="text-sm text-ink-gray-6">{{ dateLine }}</p>
 
 					<OrderProgress v-if="doc.progress" :orders="[doc.progress]" own />
 
@@ -40,6 +46,12 @@
 										order</template
 									>
 								</span>
+								<OrderLine
+									v-if="isOrder"
+									:line="line"
+									:order-date="doc.delivery_date"
+									:delivered="deliveredOf[line.name]"
+								/>
 							</ItemText>
 							<span class="shrink-0 tabular-nums text-ink-gray-9">{{
 								exactMoney(line.amount, doc.currency)
@@ -52,10 +64,14 @@
 									{{ exactMoney(doc.net_total, doc.currency) }}
 								</dd>
 							</div>
-							<div class="flex justify-between text-base text-ink-gray-7">
-								<dt>Tax</dt>
+							<div
+								v-for="tax in taxLines"
+								:key="tax.label"
+								class="flex justify-between text-base text-ink-gray-7"
+							>
+								<dt>{{ tax.label }}</dt>
 								<dd class="tabular-nums">
-									{{ exactMoney(doc.taxes, doc.currency) }}
+									{{ exactMoney(tax.amount, doc.currency) }}
 								</dd>
 							</div>
 							<div
@@ -68,6 +84,13 @@
 							</div>
 						</dl>
 					</section>
+				</div>
+				<div class="flex min-w-0 flex-col gap-4">
+					<OrderDetails
+						v-if="doc.details"
+						:details="doc.details"
+						:currency="doc.currency"
+					/>
 
 					<SectionCard title="Linked to" :count="doc.links.length">
 						<p v-if="!doc.links.length" class="px-4 pb-4 text-base text-ink-gray-6">
@@ -141,14 +164,11 @@
 						<LucideExternalLink class="size-4" /> Open in ERPNext
 					</a>
 				</div>
-				<PrintPreview
-					:key="doc.name"
-					:doctype="doctype"
-					:name="doc.name"
-					:print="doc.print"
-				/>
 			</div>
 		</PageBody>
+		<SidePanel v-if="doc" v-model="printOpen" :title="doc.name">
+			<PrintPreview :key="doc.name" :doctype="doctype" :name="doc.name" :print="doc.print" />
+		</SidePanel>
 		<InvoiceSheet v-if="isOrder" v-model="invoiceOpen" :order="name" :invoice="invoice" />
 
 		<footer
@@ -190,9 +210,12 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import InvoiceSheet from "@/components/InvoiceSheet.vue";
 import ItemText from "@/components/ItemText.vue";
+import OrderDetails from "@/components/OrderDetails.vue";
+import OrderLine from "@/components/OrderLine.vue";
 import OrderProgress from "@/components/OrderProgress.vue";
 import PageBody from "@/components/PageBody.vue";
 import PrintPreview from "@/components/PrintPreview.vue";
+import SidePanel from "@/components/SidePanel.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
 import SectionCard from "@/components/SectionCard.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
@@ -227,6 +250,14 @@ const shownLinks = computed(() => {
 	const others = links.filter((link) => link.doctype !== "Sales Invoice").length;
 	return allLinks.value ? links : links.slice(0, others + FIRST_INVOICES);
 });
+const printOpen = ref(false);
+// what was delivered of each of the order's lines
+const deliveredOf = computed(() =>
+	Object.fromEntries((doc.value.progress?.lines || []).map((line) => [line.name, line]))
+);
+const taxLines = computed(() =>
+	doc.value.tax_lines.length ? doc.value.tax_lines : [{ label: "Tax", amount: doc.value.taxes }]
+);
 const invoice = ref("");
 const invoiceOpen = ref(false);
 function openInvoice(link) {
@@ -258,7 +289,6 @@ const dateLine = computed(() => {
 	const d = doc.value;
 	const parts = [`Made ${dayjs(d.transaction_date).format("D MMM YYYY")}`];
 	if (d.valid_till) parts.push(`valid till ${dayjs(d.valid_till).format("D MMM")}`);
-	if (d.delivery_date) parts.push(`deliver by ${dayjs(d.delivery_date).format("D MMM")}`);
 	return parts.join(" · ");
 });
 
@@ -280,6 +310,7 @@ watch(
 		doc.value = null;
 		allLinks.value = false;
 		invoiceOpen.value = false;
+		printOpen.value = false;
 		load();
 	},
 	{ immediate: true }
