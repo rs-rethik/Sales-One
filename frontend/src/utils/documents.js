@@ -32,6 +32,8 @@ const TONES = {
 };
 
 export function docState(doc) {
+	// a sales order's step in its workflow: "Awaiting Files" (sales_one/order_flow.py)
+	if (doc.flow_state) return doc.flow_state;
 	if (doc.docstatus === 0) return "Draft";
 	return WORDS[doc.status] || doc.status || "";
 }
@@ -40,7 +42,9 @@ export function docState(doc) {
 export function docBadge(doc) {
 	return {
 		text: docState(doc),
-		tone: TONES[doc.docstatus === 0 ? "Draft" : doc.status] || "blue",
+		tone: doc.flow_state
+			? "amber"
+			: TONES[doc.docstatus === 0 ? "Draft" : doc.status] || "blue",
 	};
 }
 

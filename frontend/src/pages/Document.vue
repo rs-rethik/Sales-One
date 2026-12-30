@@ -42,6 +42,13 @@
 						<LucideLock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 						{{ doc.locked }}
 					</p>
+					<OrderFlow
+						v-if="doc.flow?.state"
+						:name="doc.name"
+						:flow="doc.flow"
+						:cancelled="doc.docstatus === 2"
+						@moved="load"
+					/>
 					<OrderProgress v-if="doc.progress" :orders="[doc.progress]" own />
 
 					<section class="panel flex flex-col">
@@ -97,6 +104,7 @@
 							</div>
 						</dl>
 					</section>
+					<OrderActivity v-if="doc.flow" :key="doc.name" :history="doc.flow.history" />
 				</div>
 				<div class="flex min-w-0 flex-col gap-4">
 					<OrderDetails
@@ -223,7 +231,9 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import InvoiceSheet from "@/components/InvoiceSheet.vue";
 import ItemText from "@/components/ItemText.vue";
+import OrderActivity from "@/components/OrderActivity.vue";
 import OrderDetails from "@/components/OrderDetails.vue";
+import OrderFlow from "@/components/OrderFlow.vue";
 import OrderLine from "@/components/OrderLine.vue";
 import OrderProgress from "@/components/OrderProgress.vue";
 import PageBody from "@/components/PageBody.vue";
