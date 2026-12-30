@@ -1,3 +1,5 @@
+import { quantity } from "@/utils/format";
+
 // ERPNext document states in plain words: "Sent to customer", not "Submitted".
 const WORDS = {
 	Draft: "Draft",
@@ -25,6 +27,8 @@ const TONES = {
 	Expired: "red",
 	Cancelled: "red",
 	Closed: "gray",
+	Paid: "green",
+	Overdue: "red",
 };
 
 export function docState(doc) {
@@ -39,3 +43,9 @@ export function docBadge(doc) {
 		tone: TONES[doc.docstatus === 0 ? "Draft" : doc.status] || "blue",
 	};
 }
+
+const INVOICE_KINDS = { delivery: "Invoice", return: "Goods returned", price: "Price correction" };
+export const invoiceKind = (invoice) => INVOICE_KINDS[invoice.kind];
+
+// "260.3 Kgs, 40 Pcs" from [{qty, uom}]
+export const quantities = (units) => units.map((unit) => quantity(unit.qty, unit.uom)).join(", ");

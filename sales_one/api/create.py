@@ -4,7 +4,17 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from sales_one import access, create, customer_setup, deal_customer, documents, expenses, products, selling
+from sales_one import (
+	access,
+	create,
+	customer_setup,
+	deal_customer,
+	documents,
+	expenses,
+	order_invoices,
+	products,
+	selling,
+)
 from sales_one import gstin as lead_gstin
 from sales_one.api.capture import LOOKUPS_A_MINUTE
 
@@ -100,6 +110,13 @@ def get_document(doctype: str, name: str) -> dict:
 	"""One quotation or sales order with its links (documents.document checks read access)."""
 	access.require_user()
 	return documents.document(doctype, name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_order_invoice(order: str, name: str) -> dict:
+	"""What one invoice delivered of a sales order, without prices (order_invoices.detail checks read access)."""
+	access.require_user()
+	return order_invoices.detail(order, name)
 
 
 @frappe.whitelist(methods=["GET"])
