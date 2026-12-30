@@ -19,7 +19,7 @@ ITEM, OTHER = "SO-EDIT-TEST-A", "SO-EDIT-TEST-B"
 
 def workflow(role):
 	"""A workflow whose Draft state only the role edits."""
-	states = [SimpleNamespace(state="Draft", allow_edit=role)]
+	states = [SimpleNamespace(state="Draft", allow_edit=role, doc_status="0")]
 	return SimpleNamespace(states=states, workflow_state_field="workflow_state", transitions=[])
 
 

@@ -75,7 +75,10 @@
 							· {{ Math.round(row.per_delivered) }}% delivered</template
 						>
 					</span>
-					<StatusBadge :badge="docBadge(row)" class="mt-1 self-start" />
+					<StatusBadge
+						:badge="docBadge(row)"
+						class="mt-1 max-w-full self-start truncate"
+					/>
 				</span>
 				<span class="flex shrink-0 flex-col items-end">
 					<span class="text-base font-medium tabular-nums text-ink-gray-9">{{

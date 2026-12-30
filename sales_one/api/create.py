@@ -12,6 +12,7 @@ from sales_one import (
 	documents,
 	expenses,
 	order_edit,
+	order_flow,
 	order_invoices,
 	products,
 	selling,
@@ -138,6 +139,15 @@ def get_order_edit_totals(name: str, values: dict) -> dict:
 def update_sales_order(name: str, values: dict) -> dict:
 	access.require_user()
 	return order_edit.save(name, values)
+
+
+@frappe.whitelist(methods=["POST"])
+def take_order_step(
+	name: str, action: str, state: str, note: str | None = None, reason: str | None = None
+) -> None:
+	"""Approve, reject or otherwise move a sales order in its workflow (order_flow checks who may)."""
+	access.require_user()
+	order_flow.act(name, action, state, note, reason)
 
 
 @frappe.whitelist(methods=["GET"])

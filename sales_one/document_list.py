@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from sales_one import order_flow, selling
 from sales_one.customers import OPEN_ORDER
 from sales_one.pipeline_filters import full_names
 
@@ -76,9 +77,11 @@ def page(
 	way = "desc" if cint(descending) else "asc"
 	# amounts in several currencies compare in the company's
 	column = "base_grand_total" if sort == "grand_total" else sort
+	workflow = selling._workflow("Sales Order") if kind == "orders" else None
+	state = workflow.workflow_state_field if workflow else None
 	rows = frappe.get_list(
 		DOCTYPES[kind],
-		fields=FIELDS[kind],
+		fields=[*FIELDS[kind], *([state] if state else [])],
 		order_by=f"{column} {way}, creation desc, name asc",
 		limit_start=max(cint(start), 0),
 		limit_page_length=PAGE,
@@ -87,6 +90,8 @@ def page(
 	names = full_names(row.owner for row in rows)
 	for row in rows:
 		row.owner_name = names.get(row.owner) or row.owner
+		if state:
+			row.flow_state = order_flow.badge_state(row.docstatus, row.get(state))
 	total = frappe.get_list(
 		DOCTYPES[kind], fields=["count(name) as count", "sum(base_grand_total) as value"], **asked
 	)[0]
