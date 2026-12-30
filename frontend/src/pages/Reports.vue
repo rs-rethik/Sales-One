@@ -181,10 +181,12 @@
 						:totals="totals"
 						:sort="sortField"
 						:descending="report.recipe.sort?.descending ?? true"
+						:size="state.size"
 						:busy="adding"
 						:opens="(row) => !!recordRoute(row)"
 						@open="(row) => router.push(recordRoute(row))"
 						@sort="sortBy"
+						@size="resize"
 						@more="more"
 					>
 						<template #empty>Nothing matches. Change the filters.</template>
@@ -331,7 +333,8 @@ import { newChat } from "@/utils/jarvisChat";
 
 // The report on the screen and the conversation about it stay while the user looks at another page.
 // name: the saved report it is, if any; changed: since it was saved; problem: why Jarvis's last one failed
-const state = reactive({ report: null, name: "", changed: false, problem: "" });
+// size: the rows at a time
+const state = reactive({ report: null, name: "", changed: false, problem: "", size: 100 });
 const chat = newChat();
 </script>
 
@@ -371,7 +374,7 @@ async function show(recipe, name = "") {
 	const ticket = ++latest;
 	loading.value = true;
 	try {
-		const answer = await runReport(recipe);
+		const answer = await runReport(recipe, 0, state.size);
 		if (ticket !== latest) return;
 		error.value = "";
 		Object.assign(state, { report: answer, name, changed: false, problem: "" });
@@ -428,12 +431,24 @@ async function sortBy(field) {
 	}
 }
 
+// 20, 100, 500 or 2500 rows at a time, from the first again
+async function resize(size) {
+	const { name, changed, problem } = state;
+	state.size = size;
+	try {
+		await show(report.value.recipe, name);
+		Object.assign(state, { changed, problem });
+	} catch (e) {
+		error.value = errorText(e, "The report couldn't be read. Try again.");
+	}
+}
+
 const adding = ref(false);
 async function more() {
 	const now = state.report;
 	adding.value = true;
 	try {
-		const next = await runReport(now.recipe, now.rows.length);
+		const next = await runReport(now.recipe, now.rows.length, state.size);
 		// another report was asked for meanwhile
 		if (state.report !== now) return;
 		now.rows.push(...next.rows);

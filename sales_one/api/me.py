@@ -18,10 +18,10 @@ def get_profile() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_claims(start: int = 0) -> dict:
+def get_claims(start: int = 0, limit: int = 0) -> dict:
 	"""My claims: the user's own expense claims, a page at a time."""
 	access.require_user()
-	return expenses.my_claims(start)
+	return expenses.my_claims(start, limit)
 
 
 @frappe.whitelist(methods=["GET"])

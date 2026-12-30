@@ -14,6 +14,7 @@ from frappe.utils import cint, escape_html, flt, getdate, nowdate
 
 from sales_one.capture import attach_own_file
 from sales_one.me import has_hrms
+from sales_one.paging import page_length
 
 CLAIM = "Expense Claim"
 MAX_BILLS = 20
@@ -59,20 +60,23 @@ def claim(values: dict) -> dict:
 	return {"doctype": CLAIM, "name": doc.name, "has_approver": bool(employee.expense_approver)}
 
 
-def my_claims(start: int = 0) -> dict:
+def my_claims(start: int = 0, limit: int = 0) -> dict:
 	"""The user's own claims, newest first, a page at a time; cancelled ones left out."""
 	employee = own_employee(throw=False) if has_hrms() else None
 	if not employee or not frappe.has_permission(CLAIM, "read"):
-		return {"rows": [], "more": False}
+		return {"rows": [], "more": False, "count": 0}
+	limit = page_length(limit, PAGE)
+	filters = {"employee": employee.name, "docstatus": ["<", 2]}
 	rows = frappe.get_list(
 		CLAIM,
-		filters={"employee": employee.name, "docstatus": ["<", 2]},
+		filters=filters,
 		fields=CLAIM_FIELDS,
 		order_by="posting_date desc, creation desc",
 		limit_start=max(cint(start), 0),
-		limit_page_length=PAGE + 1,
+		limit_page_length=limit + 1,
 	)
-	return {"rows": rows[:PAGE], "more": len(rows) > PAGE}
+	count = frappe.get_list(CLAIM, filters=filters, fields=["count(name) as count"])[0].count
+	return {"rows": rows[:limit], "more": len(rows) > limit, "count": count}
 
 
 def claim_details(name: str) -> dict:

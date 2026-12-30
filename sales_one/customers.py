@@ -12,6 +12,8 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Max, Sum
 from frappe.utils import add_days, cint, date_diff, flt, get_first_day, getdate, nowdate
 
+from sales_one.paging import page_length
+
 PAGE = 20
 LIST_LIMIT = 10
 PAY_DAYS_WINDOW = 365
@@ -28,6 +30,7 @@ def search(
 	view: str = "all",
 	sort: str = "customer_name",
 	descending: bool = False,
+	limit: int = 0,
 ) -> dict:
 	"""One page of customers the caller may read, each with this month's sales and overdue amount.
 
@@ -35,6 +38,7 @@ def search(
 	"""
 	if sort not in SORTS:
 		frappe.throw(_("The list can't be sorted by {0}.").format(sort))
+	limit = page_length(limit, PAGE)
 	filters = {"disabled": 0}
 	if view in VIEWS:
 		filters["name"] = ["in", _customers_in(view) or [""]]
@@ -57,10 +61,10 @@ def search(
 		],
 		order_by=f"{sort} {'desc' if cint(descending) else 'asc'}, customer_name asc, name asc",
 		start=start,
-		limit_page_length=PAGE + 1,
+		limit_page_length=limit + 1,
 	)
-	more = len(rows) > PAGE
-	rows = rows[:PAGE]
+	more = len(rows) > limit
+	rows = rows[:limit]
 	figures = _figures([row.name for row in rows])
 	for row in rows:
 		row.update(figures.get(row.name, {"sales_this_month": 0, "overdue": 0}))

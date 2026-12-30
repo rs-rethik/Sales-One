@@ -79,9 +79,10 @@ def get_table(
 	sort: str = "modified",
 	descending: bool = True,
 	start: int = 0,
+	limit: int = 0,
 ) -> dict:
 	"""A page of the Pipeline's List view, with the count and value of the whole list."""
-	return _table(doctype, view, text, reach, filters).page(sort, descending, start)
+	return _table(doctype, view, text, reach, filters).page(sort, descending, start, limit)
 
 
 @frappe.whitelist(methods=["GET"])

@@ -300,17 +300,19 @@
 		<PipelineTable
 			v-else-if="shape === 'list' && board"
 			:doctype="doctype"
-			:rows="board.rows"
-			:count="board.count"
+			:rows="tableRows"
+			:count="tableCount"
 			:total="listTotal"
 			:days="board.days"
 			:stages="board.stages"
 			:show-owner="reach !== 'mine'"
 			:sort="list.sort"
 			:descending="list.descending"
+			:size="size"
 			:busy="adding"
 			@open="open"
 			@sort="sortBy"
+			@size="(value) => (size = value)"
 			@more="moreRows"
 		>
 			<template #empty>{{ emptyText }}</template>
@@ -443,6 +445,7 @@ import { toast } from "@/utils/toast";
 import { errorText, get, post } from "@/utils/api";
 import { firstName, money } from "@/utils/format";
 import { useKept } from "@/utils/kept";
+import { useListPages } from "@/utils/listPages";
 import {
 	fields,
 	filterParam,
@@ -587,6 +590,8 @@ const tableQuery = () => ({
 	doctype: doctype.value,
 	view: listView(),
 });
+const question = () =>
+	`pipeline:${JSON.stringify([onLeads(), listView(), query(), shape.value, order()])}`;
 // the list the filters ask for, as the server sends it: a board of deals or of leads
 const {
 	data: board,
@@ -596,12 +601,12 @@ const {
 	show,
 	dropRead,
 } = useKept(
-	() => `pipeline:${JSON.stringify([onLeads(), listView(), query(), shape.value, order()])}`,
+	question,
 	async () => {
 		if (shape.value !== "board") {
 			if (shape.value === "report")
 				return get("sales_one.api.pipeline.get_report", tableQuery());
-			return readTable();
+			return readPages();
 		}
 		const method = onLeads() ? "get_leads" : "get_deals";
 		const answer = await get(`sales_one.api.pipeline.${method}`, {
@@ -618,43 +623,21 @@ const columnsOf = () => (board.value?.columns ? board.value : null);
 const deals = computed(() => (onLeads() ? null : columnsOf()));
 const leads = computed(() => (onLeads() ? columnsOf() : null));
 
-// The list again, as many rows of it as are on the screen: after Show more, coming back or changing a
-// record doesn't cut it to the first page.
-const TABLE_PAGE = 50;
-async function readTable() {
-	const pages = Math.min(10, Math.ceil((board.value?.rows?.length || 1) / TABLE_PAGE));
-	const asked = tableQuery();
-	const answers = await Promise.all(
-		Array.from({ length: pages }, (_, page) =>
-			get("sales_one.api.pipeline.get_table", { ...asked, start: page * TABLE_PAGE })
-		)
-	);
-	const rows = new Map(answers.flatMap((a) => a.rows).map((row) => [row.name, row]));
-	return { ...answers[0], rows: [...rows.values()] };
-}
-
-// the list's next page, under the rows shown
-const adding = ref(false);
-async function moreRows() {
-	const shownNow = board.value;
-	adding.value = true;
-	try {
-		const next = await get("sales_one.api.pipeline.get_table", {
-			...tableQuery(),
-			start: shownNow.rows.length,
-		});
-		// another list was asked for meanwhile
-		if (board.value !== shownNow) return;
-		const names = new Set(shownNow.rows.map((row) => row.name));
-		const fresh = next.rows.filter((row) => !names.has(row.name));
-		shownNow.rows.push(...fresh);
-		shownNow.count = fresh.length ? next.count : shownNow.rows.length;
-	} catch (e) {
-		toast.error("More couldn't be loaded", errorText(e, "Try again."));
-	} finally {
-		adding.value = false;
-	}
-}
+const {
+	rows: tableRows,
+	count: tableCount,
+	size,
+	adding,
+	more: moreRows,
+	readPages,
+} = useListPages({
+	name: () => doctype.value,
+	question,
+	read: (start, limit) =>
+		get("sales_one.api.pipeline.get_table", { ...tableQuery(), start, limit }),
+	data: board,
+	load,
+});
 function firstPages() {
 	for (const column of board.value?.columns || [])
 		if (column.rows.length > column.first) column.rows = column.rows.slice(0, column.first);

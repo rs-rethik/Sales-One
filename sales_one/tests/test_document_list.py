@@ -6,6 +6,7 @@ from frappe.utils import add_days, nowdate
 
 from sales_one.api import create as create_api
 from sales_one.api import customers as api
+from sales_one.paging import page_length
 from sales_one.tests.test_create import ITEM, make_customer, make_item
 from sales_one.tests.test_today import make_deal
 from sales_one.tests.utils import make_user
@@ -61,6 +62,20 @@ class TestDocumentList(FrappeTestCase):
 		self.assertAlmostEqual(found["value"], sum(row.base_grand_total for row in found["rows"]))
 		self.assertTrue(all(row.owner_name for row in found["rows"]))
 		self.assertEqual(api.get_document_list("quotes", text="Qzlist", start=2)["rows"], [])
+
+	def test_as_many_rows_as_asked_for(self):
+		frappe.set_user(MANAGER)
+		asked = {"text": "Qzlist", "sort": "grand_total", "descending": 0}
+		first = api.get_document_list("quotes", limit=1, **asked)
+		self.assertEqual([row.customer_name for row in first["rows"]], ["Qzlist Alpha"])
+		self.assertEqual(first["count"], 2)
+		self.assertEqual(len(api.get_document_list("quotes", limit=1, start=1, **asked)["rows"]), 1)
+		self.assertEqual(len(api.get_document_list("quotes", limit=2, **asked)["rows"]), 2)
+		page = api.search_customers("Qzlist", limit=1)
+		self.assertEqual((len(page["rows"]), page["more"], page["total"]), (1, True, 2))
+
+	def test_a_page_has_a_most(self):
+		self.assertEqual([page_length(n, 50) for n in (0, None, -5, "20", 9999)], [50, 50, 50, 20, 2500])
 
 	def test_only_its_own_views_and_columns(self):
 		frappe.set_user(MANAGER)

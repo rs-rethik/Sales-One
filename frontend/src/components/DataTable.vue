@@ -167,27 +167,18 @@
 		>
 			<slot name="empty" />
 		</p>
-		<footer
+		<ListPaging
 			v-else
-			class="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-t border-outline-gray-1 bg-surface-gray-1 px-4 py-2 text-sm text-ink-gray-6"
-		>
-			<span class="tabular-nums">Showing {{ shown }} {{ noun }}</span>
-			<button
-				v-if="rows.length < count"
-				type="button"
-				class="tap rounded-control px-1 py-1 font-semibold text-brand-ink hover:underline disabled:opacity-60"
-				:disabled="busy"
-				@click="emit('more')"
-			>
-				{{ busy ? "Loading…" : "Show more" }}
-			</button>
-			<span v-if="total" class="ml-auto flex items-baseline gap-2.5">
-				{{ total.label }}
-				<strong class="text-base font-bold tabular-nums text-ink-gray-9">{{
-					total.text
-				}}</strong>
-			</span>
-		</footer>
+			class="border-t border-outline-gray-1 bg-surface-gray-1"
+			:shown="rows.length"
+			:count="count"
+			:noun="noun"
+			:size="size"
+			:total="total"
+			:busy="busy"
+			@size="(value) => emit('size', value)"
+			@more="emit('more')"
+		/>
 	</section>
 </template>
 
@@ -206,6 +197,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import LucideArrowDown from "~icons/lucide/arrow-down";
 import LucideArrowUp from "~icons/lucide/arrow-up";
 import InitialsAvatar from "@/components/InitialsAvatar.vue";
+import ListPaging from "@/components/ListPaging.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 
 const props = defineProps({
@@ -214,8 +206,8 @@ const props = defineProps({
 	// how many the whole list has, and what they are: "deals"
 	count: { type: Number, required: true },
 	noun: { type: String, required: true },
-	// more are there, but not how many
-	openEnded: { type: Boolean, default: false },
+	// the rows read at a time (utils/listPages.js); 0 for a list that always comes whole
+	size: { type: Number, default: 0 },
 	// the whole list's sum: { label, text }
 	total: { type: Object, default: null },
 	// each column's own sum over the whole list, as text by its field, in a last row
@@ -228,14 +220,7 @@ const props = defineProps({
 	// which rows open something
 	opens: { type: Function, default: () => true },
 });
-const emit = defineEmits(["open", "sort", "more"]);
-
-const number = (value) => value.toLocaleString("en-IN");
-const shown = computed(() =>
-	props.rows.length < props.count && !props.openEnded
-		? `${number(props.rows.length)} of ${number(props.count)}`
-		: number(props.rows.length)
-);
+const emit = defineEmits(["open", "sort", "size", "more"]);
 
 const headings = computed(() =>
 	!props.group

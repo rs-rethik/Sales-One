@@ -7,6 +7,7 @@ from frappe.utils import cint, flt
 
 from sales_one import order_flow, selling
 from sales_one.customers import OPEN_ORDER
+from sales_one.paging import page_length
 from sales_one.pipeline_filters import full_names
 
 PAGE = 50
@@ -66,8 +67,9 @@ def page(
 	sort: str = "transaction_date",
 	descending: bool = True,
 	start: int = 0,
+	limit: int = 0,
 ) -> dict:
-	"""``PAGE`` rows after ``start``. ``mine``: only the ones the user made (the approvals are never their
+	"""``limit`` rows after ``start``, or ``PAGE``. ``mine``: only the ones the user made (the approvals are never their
 	own only)."""
 	approval = kind == "orders" and view == APPROVAL
 	if view not in VIEWS[kind] and not approval:
@@ -91,7 +93,7 @@ def page(
 		fields=[*FIELDS[kind], *([state] if state else [])],
 		order_by=f"{column} {way}, creation desc, name asc",
 		limit_start=max(cint(start), 0),
-		limit_page_length=PAGE,
+		limit_page_length=page_length(limit, PAGE),
 		**asked,
 	)
 	names = full_names(row.owner for row in rows)

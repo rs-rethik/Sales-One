@@ -57,10 +57,11 @@ def get_tasks(
 	text: str | None = None,
 	person: str | None = None,
 	start: int = 0,
+	limit: int = 0,
 ) -> dict:
 	"""The Tasks page (sales_one/task_list.py)."""
 	access.require_user()
-	return task_list.page(frappe.session.user, view, reach, text, person, start)
+	return task_list.page(frappe.session.user, view, reach, text, person, start, limit)
 
 
 @frappe.whitelist(methods=["POST"])
