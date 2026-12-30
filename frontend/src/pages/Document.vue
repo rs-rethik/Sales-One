@@ -23,6 +23,8 @@
 				<div class="flex min-w-0 flex-col gap-4">
 					<p class="text-sm text-ink-gray-6">{{ dateLine }}</p>
 
+					<OrderProgress v-if="doc.progress" :orders="[doc.progress]" own />
+
 					<section class="panel flex flex-col">
 						<div
 							v-for="line in doc.lines"
@@ -36,11 +38,6 @@
 									<template v-if="!isOrder && line.left_to_order < line.qty">
 										· {{ quantity(line.left_to_order, line.uom) }} left to
 										order</template
-									>
-									<template v-if="isOrder && line.delivered_qty">
-										·
-										{{ quantity(line.delivered_qty, line.uom) }}
-										delivered</template
 									>
 								</span>
 							</ItemText>
@@ -76,11 +73,17 @@
 						<p v-if="!doc.links.length" class="px-4 pb-4 text-base text-ink-gray-6">
 							Nothing you can open is linked to it.
 						</p>
-						<router-link
-							v-for="link in doc.links"
+						<!-- an invoice opens over the page: only what it delivered of this order -->
+						<component
+							:is="link.doctype === 'Sales Invoice' ? 'button' : RouterLink"
+							v-for="link in shownLinks"
 							:key="`${link.doctype}:${link.name}`"
-							:to="routeOf(link)"
-							class="flex items-center gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
+							v-bind="
+								link.doctype === 'Sales Invoice'
+									? { type: 'button', onClick: () => openInvoice(link) }
+									: { to: routeOf(link) }
+							"
+							class="flex items-center text-left gap-3 border-t border-outline-gray-1 px-4 py-3 first:border-t-0 hover:bg-surface-gray-1 active:bg-surface-gray-2"
 						>
 							<LucideBuilding2
 								v-if="link.doctype === 'Customer'"
@@ -92,6 +95,10 @@
 							/>
 							<LucideFileText
 								v-else-if="link.doctype === 'Quotation'"
+								class="size-5 shrink-0 text-ink-gray-5"
+							/>
+							<LucideReceiptText
+								v-else-if="link.doctype === 'Sales Invoice'"
 								class="size-5 shrink-0 text-ink-gray-5"
 							/>
 							<LucideShoppingCart v-else class="size-5 shrink-0 text-ink-gray-5" />
@@ -108,8 +115,21 @@
 								class="shrink-0 tabular-nums text-ink-gray-9"
 								>{{ money(link.grand_total, link.currency) }}</span
 							>
+							<span
+								v-else-if="link.quantities && link.kind !== 'price'"
+								class="shrink-0 text-right tabular-nums text-ink-gray-9"
+								>{{ quantities(link.quantities) }}</span
+							>
 							<LucideChevronRight class="size-4 shrink-0 text-ink-gray-4" />
-						</router-link>
+						</component>
+						<button
+							v-if="shownLinks.length < doc.links.length"
+							type="button"
+							class="tap min-h-11 border-t border-outline-gray-1 px-4 text-left text-sm font-medium text-brand-ink hover:bg-surface-gray-1"
+							@click="allLinks = true"
+						>
+							Show {{ doc.links.length - shownLinks.length }} more invoices
+						</button>
 					</SectionCard>
 
 					<a
@@ -129,6 +149,7 @@
 				/>
 			</div>
 		</PageBody>
+		<InvoiceSheet v-if="isOrder" v-model="invoiceOpen" :order="name" :invoice="invoice" />
 
 		<footer
 			v-if="doc && canOrder"
@@ -166,8 +187,10 @@
 import { Button } from "frappe-ui";
 import dayjs from "dayjs";
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import InvoiceSheet from "@/components/InvoiceSheet.vue";
 import ItemText from "@/components/ItemText.vue";
+import OrderProgress from "@/components/OrderProgress.vue";
 import PageBody from "@/components/PageBody.vue";
 import PrintPreview from "@/components/PrintPreview.vue";
 import SkeletonRows from "@/components/SkeletonRows.vue";
@@ -176,7 +199,7 @@ import StatusBadge from "@/components/StatusBadge.vue";
 import { boot } from "@/boot";
 import { isRoomy } from "@/desktop";
 import { errorText, get } from "@/utils/api";
-import { docBadge, docState } from "@/utils/documents";
+import { docBadge, docState, invoiceKind, quantities } from "@/utils/documents";
 import { exactMoney, money, quantity } from "@/utils/format";
 
 const props = defineProps({ name: { type: String, required: true } });
@@ -196,6 +219,21 @@ const LINK_ROUTES = {
 };
 const routeOf = (link) => ({ name: LINK_ROUTES[link.doctype], params: { name: link.name } });
 
+// an order can have dozens of invoices, listed last and newest first
+const FIRST_INVOICES = 5;
+const allLinks = ref(false);
+const shownLinks = computed(() => {
+	const links = doc.value.links;
+	const others = links.filter((link) => link.doctype !== "Sales Invoice").length;
+	return allLinks.value ? links : links.slice(0, others + FIRST_INVOICES);
+});
+const invoice = ref("");
+const invoiceOpen = ref(false);
+function openInvoice(link) {
+	invoice.value = link.name;
+	invoiceOpen.value = true;
+}
+
 // a quotation leads to an order through its deal
 const canOrder = computed(
 	() => !isOrder && doc.value.docstatus === 1 && boot.can_create?.["Sales Order"] !== false
@@ -208,6 +246,10 @@ const deal = computed(() => {
 function linkLine(link) {
 	if (link.doctype === "Customer") return "Customer";
 	if (link.doctype === "CRM Deal") return `Deal · ${link.name}`;
+	if (link.doctype === "Sales Invoice")
+		return `${invoiceKind(link)} · ${dayjs(link.posting_date).format(
+			"D MMM YYYY"
+		)} · ${docState(link)}`;
 	return `${link.doctype === "Quotation" ? "Quotation" : "Order"} · ${docState(link)}`;
 }
 
@@ -217,7 +259,6 @@ const dateLine = computed(() => {
 	const parts = [`Made ${dayjs(d.transaction_date).format("D MMM YYYY")}`];
 	if (d.valid_till) parts.push(`valid till ${dayjs(d.valid_till).format("D MMM")}`);
 	if (d.delivery_date) parts.push(`deliver by ${dayjs(d.delivery_date).format("D MMM")}`);
-	if (isOrder && d.docstatus === 1) parts.push(`${Math.round(d.per_delivered || 0)}% delivered`);
 	return parts.join(" · ");
 });
 
@@ -237,6 +278,8 @@ watch(
 	() => props.name,
 	() => {
 		doc.value = null;
+		allLinks.value = false;
+		invoiceOpen.value = false;
 		load();
 	},
 	{ immediate: true }

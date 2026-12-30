@@ -1,11 +1,12 @@
 """One ERPNext Quotation or Sales Order for Sales One's document page: its lines, its totals and the
-records it links to (customer, deal, the quotation an order came from, the orders made from a quotation)."""
+records it links to (customer, deal, the quotation an order came from and its invoices, the orders made from
+a quotation)."""
 
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, nowdate
 
-from sales_one import scope, stock
+from sales_one import order_invoices, order_progress, scope, stock
 
 QUOTATION = "Quotation"
 SALES_ORDER = "Sales Order"
@@ -40,7 +41,7 @@ def document(doctype: str, name: str) -> dict:
 		"net_total": doc.net_total,
 		"taxes": doc.total_taxes_and_charges,
 		"grand_total": doc.grand_total,
-		"per_delivered": doc.get("per_delivered"),
+		"progress": None if is_quotation else order_progress.of_order(doc),
 		"per_billed": doc.get("per_billed"),
 		"desk_url": doc.get_url(),
 		"lines": _lines(doc.items, is_quotation),
@@ -97,8 +98,6 @@ def _line(row, is_quotation: bool, item: dict) -> dict:
 		# what is left to order, in the line's own unit (ERPNext keeps ordered_qty in stock units)
 		left = flt(row.stock_qty) - flt(row.ordered_qty)
 		line["left_to_order"] = max(left, 0) / (flt(row.conversion_factor) or 1)
-	else:
-		line["delivered_qty"] = row.delivered_qty
 	return line
 
 
@@ -118,6 +117,7 @@ def _links(doc) -> list[dict]:
 		links += _orders_from(doc.name)
 	else:
 		links += _quotations_of(doc)
+		links += order_invoices.of(doc.name)
 	return links
 
 

@@ -8,6 +8,7 @@
 			<h2 class="text-base font-semibold text-ink-gray-9">
 				Delivery
 				<router-link
+					v-if="!own"
 					:to="{ name: 'Order', params: { name: order.name } }"
 					class="ml-1 font-medium text-brand-ink hover:underline"
 					>{{ order.name }}</router-link
@@ -38,6 +39,7 @@
 				>· {{ order.lines.filter((line) => line.complete).length }} of
 				{{ order.lines.length }} items complete</span
 			>
+			<span v-if="over(order)" class="text-ink-amber-8">· {{ over(order) }}</span>
 			<span v-if="order.last_invoice"
 				>· last invoice {{ dayjs(order.last_invoice).format("D MMM YYYY") }}</span
 			>
@@ -82,19 +84,31 @@
 </template>
 
 <script setup>
-// How much of each of the deal's Sales Orders has been delivered, from its Sales Invoices. A line within
-// 5% of its quantity counts as delivered (sales_one/order_progress.py).
+// How much of each Sales Order has been delivered, from its Sales Invoices: a deal's orders, or the one
+// order on its own page. A line within 5% of its quantity counts as delivered (sales_one/order_progress.py).
 import dayjs from "dayjs";
 import { reactive } from "vue";
 import ItemText from "@/components/ItemText.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { quantity } from "@/utils/format";
 
-defineProps({ orders: { type: Array, required: true } });
+defineProps({
+	orders: { type: Array, required: true },
+	// on the order's own page, which already shows its number
+	own: { type: Boolean, default: false },
+});
 
 const open = reactive(new Set());
 const toggle = (name) => (open.has(name) ? open.delete(name) : open.add(name));
 const plain = (value) => quantity(value).trim();
+
+// more than 5% over; with one item on the order there is nothing to count
+function over(order) {
+	const count = order.lines.filter((line) => line.over).length;
+	if (!count) return "";
+	if (order.lines.length === 1) return "more than ordered";
+	return `${count} ${count === 1 ? "item" : "items"} more than ordered`;
+}
 
 function badge(order) {
 	if (order.docstatus === 0) return { text: "Draft order", tone: "gray" };

@@ -1,4 +1,4 @@
-"""How much of a deal's Sales Orders has been delivered, for the bar on the deal's page.
+"""How much of a Sales Order has been delivered, for the bar on the order's page and on its deal's.
 
 Delivered is what submitted Sales Invoices took against the order. Fabric never weighs exactly what was
 ordered, so each line is complete from 95% of its quantity. Lines are judged one by one: too much of one
@@ -7,9 +7,10 @@ fabric doesn't make up for another that is missing."""
 import frappe
 from frappe.utils import flt
 
-from sales_one import stock
-from sales_one.documents import SALES_ORDER, deal_field
+from sales_one import documents, stock
 
+SALES_ORDER = "Sales Order"
+FIELDS = ["name", "status", "docstatus", "transaction_date", "delivery_date"]
 TOLERANCE = 5  # percent, either way
 # a line taken off a submitted order is left on it with a quantity of 0.001: not something to deliver
 DROPPED = 0.01
@@ -18,16 +19,28 @@ DROPPED = 0.01
 def of(deal: str) -> list[dict]:
 	"""The deal's orders the user may read, newest first, each with its lines and ``percent``. Only
 	quantities come from the invoices, so reading the order is enough."""
-	field = deal_field(SALES_ORDER)
+	field = documents.deal_field(SALES_ORDER)
 	if not field or not frappe.has_permission(SALES_ORDER, "read"):
 		return []
 	orders = frappe.get_list(
 		SALES_ORDER,
 		filters={field: deal, "docstatus": ["<", 2]},
-		fields=["name", "status", "docstatus", "transaction_date", "delivery_date"],
+		fields=FIELDS,
 		order_by="transaction_date desc, creation desc",
 		limit_page_length=20,
 	)
+	return _with_progress(orders)
+
+
+def of_order(order) -> dict | None:
+	"""The same for one submitted order, a document the user may read."""
+	if not order.docstatus.is_submitted():
+		return None
+	found = _with_progress([frappe._dict({field: order.get(field) for field in FIELDS})])
+	return found[0] if found else None
+
+
+def _with_progress(orders: list[dict]) -> list[dict]:
 	if not orders:
 		return []
 	names = [order.name for order in orders]
