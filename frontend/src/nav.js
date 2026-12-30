@@ -47,6 +47,7 @@ export function useTopLinks() {
 				name: "StockRequests",
 				pages: ["StockRequests", "StockRequest"],
 			},
+			{ label: "Reports", name: "Reports", pages: ["Reports"] },
 		].map(({ label, name, count, pages }) => ({
 			label,
 			to: { name },
@@ -89,6 +90,7 @@ export function useNavLinks() {
 				to: { name: "Quotes" },
 				match: ["Quotes", "Orders", "Quotation", "Order", "NewQuotation", "NewOrder"],
 			},
+			{ label: "Reports", icon: "table", to: { name: "Reports" }, match: ["Reports"] },
 			{
 				label: "Visits",
 				icon: "map-pin",

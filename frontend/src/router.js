@@ -54,6 +54,7 @@ const routes = [
 	page("Orders", "/orders", "Quotes", { orders: true }),
 	page("Quotation", "/quotation/:name", "Document", { doctype: "Quotation" }),
 	page("Order", "/order/:name", "Document", { doctype: "Sales Order" }),
+	page("Reports", "/reports", "Reports"),
 	page("Visits", "/visits", "Visits"),
 	page("VisitCheckIn", "/visit/new", "VisitCheckIn", { form: true }),
 	page("Capture", "/capture", "Capture", { form: true }),

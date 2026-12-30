@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from sales_one import stock_jarvis
+from sales_one import jarvis_chat
 from sales_one.api import stock as api
 from sales_one.tests.test_stock import HSN, NO_STOCK, REP, STORES, reserve
 from sales_one.tests.test_stock_board import FABRIC, make_fabric
@@ -129,10 +129,10 @@ class TestStockAsk(FrappeTestCase):
 			self.assertEqual((reply["done"], reply["card"]), (True, None), content)
 		# Jarvis's own blocks, and a block still being written, are not shown
 		self.assertEqual(
-			stock_jarvis.readable('Done.\n```jarvis-goto\n{"x": 1}\n```\n```stock-requ'),
+			jarvis_chat.readable('Done.\n```jarvis-goto\n{"x": 1}\n```\n```stock-requ'),
 			"Done.",
 		)
-		self.assertEqual(stock_jarvis.readable('Done.\n```stock-request\n{"fabric": "MA'), "Done.")
+		self.assertEqual(jarvis_chat.readable('Done.\n```stock-request\n{"fabric": "MA'), "Done.")
 
 	def test_a_reply_still_being_written_is_not_done(self):
 		reply = self.answer("Checking the", streaming=1)

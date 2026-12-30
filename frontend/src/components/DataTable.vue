@@ -145,6 +145,21 @@
 					</tr>
 				</template>
 			</tbody>
+			<tfoot
+				v-if="totals && rows.length"
+				class="border-t border-outline-gray-3 bg-surface-gray-1 font-semibold text-ink-gray-9"
+			>
+				<tr>
+					<td
+						v-for="(column, index) in columns"
+						:key="column.field"
+						class="tabular-nums"
+						:class="column.right && 'text-right'"
+					>
+						{{ totals[column.field] || (index ? "" : "Total") }}
+					</td>
+				</tr>
+			</tfoot>
 		</table>
 		<p
 			v-if="!rows.length"
@@ -203,6 +218,8 @@ const props = defineProps({
 	openEnded: { type: Boolean, default: false },
 	// the whole list's sum: { label, text }
 	total: { type: Object, default: null },
+	// each column's own sum over the whole list, as text by its field, in a last row
+	totals: { type: Object, default: null },
 	sort: { type: String, default: "" },
 	descending: { type: Boolean, default: true },
 	busy: { type: Boolean, default: false },

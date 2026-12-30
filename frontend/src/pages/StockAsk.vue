@@ -144,12 +144,10 @@
 </template>
 
 <script>
-import { reactive } from "vue";
+import { newChat } from "@/utils/jarvisChat";
 
-// The conversation stays while the Sales Person looks at another page and comes back: the turns
-// shown, the Jarvis chat they are in, and the question Jarvis is still answering.
-const state = reactive({ turns: [], conversation: null, busy: false });
-let asking = null;
+// The conversation stays while the Sales Person looks at another page and comes back.
+const state = newChat();
 </script>
 
 <script setup>
@@ -158,146 +156,50 @@ let asking = null;
 // the next question can lean on the one before ("what about rama blue?").
 import dayjs from "dayjs";
 import { Button } from "frappe-ui";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import PageBody from "@/components/PageBody.vue";
 import StockAnswer from "@/components/StockAnswer.vue";
 import StockRow from "@/components/StockRow.vue";
-import { onJarvisEvent, startSocket } from "@/socket";
 import { openCompose } from "@/ui";
 import { errorText, get, post } from "@/utils/api";
+import { useJarvisChat } from "@/utils/jarvisChat";
 import { customerReply, requestRoute } from "@/utils/stockRequest";
 import { canListen, useVoice } from "@/utils/voice";
 
-// the socket can drop on a phone: the saved reply is also read every few seconds
-const CHECK_EVERY = 4000;
-const GIVE_UP_AFTER = 180000;
-// blocks in a reply that are meant for a program, also while one is half written
-const BLOCKS = /```(?:stock-request|jarvis-[a-z]+)[\s\S]*?(?:```|$)/g;
-
 const router = useRouter();
 const text = ref("");
-const end = ref(null);
 let spoken = false;
-let timer = null;
 
 const lastAnswer = computed(() => state.turns.findLastIndex((turn) => turn.kind === "answer"));
 
-async function add(turn) {
-	state.turns.push(turn);
-	await nextTick();
-	end.value?.scrollIntoView({ behavior: "smooth", block: "end" });
-	return state.turns.at(-1);
-}
+const {
+	end,
+	add,
+	send: sendToJarvis,
+} = useJarvisChat(state, {
+	ask: (question) =>
+		post("sales_one.api.stock.ask_stock", {
+			question,
+			conversation: state.conversation || undefined,
+		}),
+	read: (message) =>
+		get("sales_one.api.stock.get_stock_answer", { conversation: state.conversation, message }),
+	// the card comes with the reply once Jarvis has finished
+	async finish(reply, turn) {
+		if (!turn.text && !reply.card) turn.text = "Jarvis gave no answer. Try asking again.";
+		if (reply.card) await add({ kind: "answer", ...reply.card, at: dayjs().format("h:mm A") });
+	},
+});
 
 async function send(words = text.value) {
 	const question = words.trim();
 	if (!question || state.busy) return;
 	text.value = "";
-	state.busy = true;
-	await add({ kind: "question", text: question, voice: spoken });
+	const voice = spoken;
 	spoken = false;
-	const turn = await add({ kind: "jarvis", text: "", status: "Asking Jarvis…", done: false });
-	asking = { turn, since: Date.now() };
-	try {
-		const sent = await post("sales_one.api.stock.ask_stock", {
-			question,
-			conversation: state.conversation || undefined,
-		});
-		if (!sent.ok) return fail(sent.message);
-		state.conversation = sent.conversation;
-		Object.assign(asking, { run: sent.run, message: sent.message });
-		watchReply();
-	} catch (e) {
-		fail(errorText(e, "Jarvis couldn't be reached. Try again."));
-	}
+	await sendToJarvis(question, { voice });
 }
-
-// One step of Jarvis's reply, from the socket. "text" is the whole reply so far.
-function onEvent(event) {
-	if (!asking?.run || event.conversation_id !== state.conversation) return;
-	if (event.run_id && ![asking.run, "recovered"].includes(event.run_id)) return;
-	const { turn } = asking;
-	if (event.kind === "assistant:delta") turn.text = readable(event.text);
-	else if (event.kind === "tool:start") turn.status = "Reading ERPNext…";
-	else if (event.kind === "run:queued" || event.kind === "queue:position")
-		turn.status = "Waiting for Jarvis…";
-	else if (event.kind === "run:status" && event.status === "waking")
-		turn.status = "Waking Jarvis…";
-	else if (["run:end", "run:error", "turn:cancelled"].includes(event.kind)) settle();
-}
-
-function watchReply() {
-	clearInterval(timer);
-	timer = setInterval(settle, CHECK_EVERY);
-}
-
-// Read the saved reply: the card comes with it once Jarvis has finished.
-async function settle() {
-	if (!asking?.message || asking.reading) return;
-	if (Date.now() - asking.since > GIVE_UP_AFTER)
-		return fail("Jarvis is taking too long. The answer will be in your Jarvis chats.");
-	const mine = asking;
-	mine.reading = true;
-	try {
-		const reply = await get("sales_one.api.stock.get_stock_answer", {
-			conversation: state.conversation,
-			message: mine.message,
-		});
-		if (asking !== mine) return;
-		if (reply.done) await finish(reply);
-		else if (reply.text.length > mine.turn.text.length) mine.turn.text = reply.text;
-	} catch (e) {
-		if (asking === mine) fail(errorText(e, "The answer couldn't be read. Try again."));
-	} finally {
-		mine.reading = false;
-	}
-}
-
-async function finish(reply) {
-	const { turn } = asking;
-	stop();
-	turn.text = reply.text || (reply.card ? "" : "Jarvis gave no answer. Try asking again.");
-	if (reply.error && !reply.text) turn.text = "Jarvis couldn't finish this answer. Try again.";
-	turn.done = true;
-	if (reply.card) await add({ kind: "answer", ...reply.card, at: dayjs().format("h:mm A") });
-	if (reply.needs_approval)
-		await add({
-			kind: "note",
-			text: "Jarvis proposed a change. Open Jarvis to review it: Ask AI only reads.",
-		});
-}
-
-function fail(message) {
-	const { turn } = asking;
-	stop();
-	Object.assign(turn, { kind: "error", text: message, done: true });
-}
-
-function stop() {
-	clearInterval(timer);
-	asking = null;
-	state.busy = false;
-}
-
-function readable(reply) {
-	let shown = (reply || "").replace(BLOCKS, "");
-	// a fence with no end yet is a block whose name is still being written
-	if (shown.split("```").length % 2 === 0) shown = shown.slice(0, shown.lastIndexOf("```"));
-	return shown.trim();
-}
-
-let unlisten = null;
-onMounted(() => {
-	startSocket();
-	unlisten = onJarvisEvent(onEvent);
-	// back on the page while Jarvis was still answering
-	if (asking?.message) watchReply();
-});
-onBeforeUnmount(() => {
-	unlisten?.();
-	clearInterval(timer);
-});
 
 async function showAlternatives(answer) {
 	if (state.busy) return;
